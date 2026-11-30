@@ -136,7 +136,11 @@ export async function getProfile(id) {
 }
 export async function profilesByIds(ids) {
   if (!ids.length) return []
-  return check(await sb.from('profiles').select('id, username, first_name, last_name, avatar_url').in('id', ids))
+  return check(await sb.from('profiles').select('id, username, first_name, last_name, avatar_url, truco_voice').in('id', ids))
+}
+/** Tu voz en la mesa: 'tomas' | 'julieta'. */
+export async function setMyVoice(userId, voice) {
+  return check(await sb.from('profiles').update({ truco_voice: voice }).eq('id', userId).select().single())
 }
 export async function uploadAvatar(userId, file) {
   const blob = await resizeImage(file)

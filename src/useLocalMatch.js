@@ -4,6 +4,7 @@ import { createMatch, deal, apply, legalActions, viewFor, teamOf, myEnvidoPoints
 import { chooseAction } from './engine/ai.js'
 import { actionText } from './texts.js'
 import { TURN_MS } from './server/rooms.js'
+import { speak, otherVoice, preloadVoices } from './voices.js'
 
 const KEY = 'truco.local'
 const ME = 0
@@ -27,8 +28,14 @@ function save(state) {
 
 export const savedLocalMatch = () => load()
 
-export function useLocalMatch(initial) {
+/** Voz de cada asiento contra la compu: vos con la tuya; la compu, con la otra (y tu compañero también). */
+const seatVoice = (seat, mine) => (seat === 0 || seat === 3 ? mine : otherVoice(mine))
+
+export function useLocalMatch(initial, myVoice = 'tomas') {
   const [match, setMatch] = useState(() => initial)
+  const voiceRef = useRef(myVoice)
+  voiceRef.current = myVoice
+  useEffect(() => preloadVoices([myVoice, otherVoice(myVoice)]), [myVoice])
   const [bubbles, setBubbles] = useState({}) // asiento -> { text, id }
   const timer = useRef(null)
 
@@ -51,6 +58,7 @@ export function useLocalMatch(initial) {
       }
     })
     if (action.type !== 'declare') say(seat, actionText(action))
+    speak(seatVoice(seat, voiceRef.current), action)
   }, [])
 
   // Turno de la compu: actúa si el jugador no tiene nada para hacer

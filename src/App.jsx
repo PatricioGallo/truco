@@ -12,6 +12,7 @@ import Avatar from './components/Avatar.jsx'
 import Icon from './components/Icon.jsx'
 import EmailReminder from './components/EmailReminder.jsx'
 import { setMusicWanted, TRACKS, useMusicEnabled } from './music.js'
+import { voiceOf } from './voices.js'
 import CpuSetup from './components/CpuSetup.jsx'
 import OnlineHome from './components/OnlineHome.jsx'
 import { RankingScreen, LevelPanel, HomeRanking } from './components/Ranking.jsx'
@@ -123,7 +124,7 @@ function Main({ profile, setProfile }) {
 
   // Partida contra la compu (se guarda en el celular)
   const [initialLocal] = useState(() => savedLocalMatch()?.match ?? null)
-  const local = useLocalMatch(initialLocal)
+  const local = useLocalMatch(initialLocal, voiceOf(profile))
 
   // Amigos
   const [friends, setFriends] = useState({ friends: [], incoming: [], outgoing: [] })

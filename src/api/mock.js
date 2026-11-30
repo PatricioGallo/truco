@@ -144,6 +144,12 @@ export async function profilesByIds(ids) {
   const d = db()
   return ids.map((id) => d.profiles[id]).filter(Boolean)
 }
+export async function setMyVoice(id, voice) {
+  const d = db()
+  d.profiles[id] = { ...d.profiles[id], truco_voice: voice }
+  save(d)
+  return d.profiles[id]
+}
 export async function updateMyProfile(id, { first_name, last_name }) {
   await net()
   const d = db()

@@ -7,6 +7,7 @@ import { displayName } from '../api/shared.js'
 import { actionText } from '../texts.js'
 import Table from './Table.jsx'
 import { useStagedMatch, countPlays } from '../useStagedMatch.js'
+import { speak, voiceOf, preloadVoices } from '../voices.js'
 import { useRoomChat, ChatButton, ChatPanel } from './Chat.jsx'
 import Avatar from './Avatar.jsx'
 import { LevelBadge, RatingResult } from './Ranking.jsx'
@@ -23,6 +24,8 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
   const [quitting, setQuitting] = useState(false) // cartel de "¿Abandonar la partida?"
   // Las jugadas que llegan juntas (la compu por alguien) se muestran de a una
   const staged = useStagedMatch(room.match)
+  const voiceKey = room.seats.map((s) => (s.userId ? voiceOf(people[s.userId], s.userId) : '')).join()
+  useEffect(() => preloadVoices([voiceOf(profile), ...voiceKey.split(',').filter(Boolean)]), [voiceKey]) // eslint-disable-line react-hooks/exhaustive-deps
   // Chat de la partida: mensajes y globitos arriba del nombre de quien habla
   const chat = useRoomChat(room.id, profile.id, (userId) => {
     const i = room.seats.findIndex((s) => s.userId === userId)
@@ -98,6 +101,8 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
     if (prev.handNo === null) return // al abrir la sala no repetimos lo viejo
     for (const e of fresh) {
       if (e.seat === room.mySeat) continue
+      const s = room.seats[e.seat]
+      speak(voiceOf(s?.userId ? people[s.userId] : null, s?.userId ?? `asiento-${e.seat}`), e)
       const text =
         e.t === 'call'
           ? actionText({ type: 'call', call: e.call })
@@ -252,6 +257,7 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
   const match = optimistic?.version === room.version ? optimistic.match : staged.view
   const actions = busy || staged.staging ? [] : legalActions(match, room.mySeat)
   const send = (a) => {
+    speak(voiceOf(profile), a)
     // Mostrar la jugada al instante; el servidor confirma enseguida
     try {
       const next = apply(room.match, room.mySeat, a)

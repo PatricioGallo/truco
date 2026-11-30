@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMusicEnabled } from '../music.js'
+import { VOICES, voiceOf, speak, useVoicesEnabled } from '../voices.js'
 import * as api from '@api'
 import { COUNTRIES, flagOf } from '../countries.js'
 import { pushStatus, enablePush, disablePush, platform } from '../pwa.js'
@@ -385,13 +386,34 @@ function Notifications({ profile, settings, onSettings }) {
   )
 }
 
-/** Música de fondo (se guarda en este celular). */
-function MusicSetting() {
-  const [on, setOn] = useMusicEnabled()
+/** Música y voces. Prender o apagar se guarda en este celular; tu voz, en tu cuenta (la escuchan todos). */
+function SoundSettings({ profile, onProfile }) {
+  const [music, setMusic] = useMusicEnabled()
+  const [voices, setVoices] = useVoicesEnabled()
+  const { busy, msg, run } = useSaving()
+  const mine = voiceOf(profile)
+  const choose = (v) =>
+    run(async () => {
+      onProfile(await api.setMyVoice(profile.id, v))
+      speak(v, { type: 'call', call: 'truco' })
+    })
   return (
     <section className="settings-block">
       <h3>Sonido</h3>
-      <Switch label="Música de fondo" hint="Folclore en el inicio y en las salas de espera. En la partida no suena." checked={on} onChange={setOn} />
+      <Switch label="Música de fondo" hint="Folclore en el inicio y en las salas de espera. En la partida no suena." checked={music} onChange={setMusic} />
+      <Switch label="Voces en la mesa" hint="Se escucha cuando alguien canta truco, envido, quiero…" checked={voices} onChange={setVoices} />
+      <div className="field">
+        <span>Tu voz en la mesa</span>
+        <div className="segmented" role="radiogroup" aria-label="Tu voz en la mesa">
+          {VOICES.map(([id, name]) => (
+            <button key={id} role="radio" aria-checked={mine === id} aria-selected={mine === id} disabled={busy} onClick={() => choose(id)}>
+              {name}
+            </button>
+          ))}
+        </div>
+        <span className="muted small">La escuchan todos los de la mesa cuando cantás. Tocala para escucharla.</span>
+      </div>
+      {msg && <p className="muted small">{msg}</p>}
     </section>
   )
 }
@@ -476,7 +498,7 @@ export default function Settings({ profile, onProfile, onBack }) {
           )}
           {tab === 'privacidad' && <Privacy profile={profile} settings={settings} onSettings={onSettings} />}
           {tab === 'avisos' && <Notifications profile={profile} settings={settings} onSettings={onSettings} />}
-          {tab === 'app' && <MusicSetting />}
+          {tab === 'app' && <SoundSettings profile={profile} onProfile={onProfile} />}
           {tab === 'app' && (
             <section className="settings-block">
               <h3>Instalar la app</h3>
