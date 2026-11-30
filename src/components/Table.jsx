@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { teamOf, TRUCO_NAMES, myEnvidoPoints } from '../engine/game.js'
 import Card from './Card.jsx'
+import MyHand from './MyHand.jsx'
 import Fosforos from './Fosforos.jsx'
 import TurnTimer from './TurnTimer.jsx'
 import { BUTTON_TEXT, CALL_TEXT, REASON_TEXT } from '../texts.js'
@@ -83,9 +84,6 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
       <section className="felt">
         {[...Array(n).keys()].map((seat) => {
           const pos = position(seat, me, n)
-          const played = h.rounds.flatMap((r, ri) =>
-            r.plays.filter((p) => p.seat === seat).map((p) => ({ ...p, round: ri, won: r.winnerSeat === seat }))
-          )
           return (
             <div key={seat} className={`seat seat-${pos} ${h.turn === seat && !h.finished && !h.pending ? 'is-turn' : ''}`}>
               {seat !== me && (
@@ -110,11 +108,6 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
                   <span>{chatBubbles[seat].text}</span>
                 </span>
               )}
-              <div className="played">
-                {played.map((p) => (
-                  <Card key={p.card} id={p.card} size="sm" className={p.won ? 'is-won' : ''} />
-                ))}
-              </div>
               {bubbles[seat] && (
                 <span key={bubbles[seat].id} className={`bubble bubble-${pos}`}>
                   {bubbles[seat].text}
@@ -123,6 +116,25 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
             </div>
           )
         })}
+        {/* Cartas jugadas: una pila por baza; cada carta queda encima de la que contesta,
+            corrida hacia el lado de quien la jugó */}
+        <div className="tricks">
+          {h.rounds
+            .filter((r) => r.plays.length)
+            .map((r, ri) => (
+              <div key={ri} className="trick">
+                {r.plays.map((p, i) => (
+                  <Card
+                    key={p.card}
+                    id={p.card}
+                    size="sm"
+                    className={`trick-card from-${position(p.seat, me, n)} ${r.winnerSeat === p.seat ? 'is-won' : ''}`}
+                    style={{ zIndex: i + 1 }}
+                  />
+                ))}
+              </div>
+            ))}
+        </div>
         {timer && !h.finished && m.winner === null && (
           <TurnTimer deadline={timer.deadline} total={timer.total} mine={actions.length > 0} onExpire={timer.onExpire} />
         )}
@@ -151,17 +163,7 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
         </div>
       )}
 
-      <section className="my-hand">
-        {h.cards[me].map((id) => (
-          <Card
-            key={id}
-            id={id}
-            size="lg"
-            onClick={() => onAct({ type: 'play', card: id })}
-            disabled={!plays.includes(id)}
-          />
-        ))}
-      </section>
+      <MyHand cards={h.cards[me]} playable={plays} onPlay={(id) => onAct({ type: 'play', card: id })} />
 
       <nav className="actions">
         {responses.length > 0 && (
