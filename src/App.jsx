@@ -448,7 +448,7 @@ function Profile({ profile, onChange, onBack, onRanking, onSettings }) {
         <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.es" target="_blank" rel="noreferrer">
           CC BY-SA 3.0
         </a>
-        . Adaptados a imágenes livianas.
+        . Adaptados a imágenes livianas. <a href="./privacidad.html">Privacidad</a>
       </p>
     </main>
   )
