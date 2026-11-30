@@ -5,6 +5,7 @@ import { TURN_MS } from '../server/rooms.js'
 import { displayName } from '../api/shared.js'
 import { actionText } from '../texts.js'
 import Table from './Table.jsx'
+import { useRoomChat, ChatButton, ChatPanel } from './Chat.jsx'
 import Avatar from './Avatar.jsx'
 import { LevelBadge, RatingResult } from './Ranking.jsx'
 
@@ -17,6 +18,11 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
   const [optimistic, setOptimistic] = useState(null) // jugada propia mostrada antes de que conteste el servidor
   const [deadline, setDeadline] = useState(null)
   const [levels, setLevels] = useState({}) // puntos (y nivel) de quienes están en la mesa
+  // Chat de la partida: mensajes y globitos arriba del nombre de quien habla
+  const chat = useRoomChat(room.id, profile.id, (userId) => {
+    const i = room.seats.findIndex((s) => s.userId === userId)
+    return i >= 0 ? i : null
+  })
   const userIds = room.seats.filter((s) => s.type === 'user').map((s) => s.userId).join(',')
   useEffect(() => {
     if (room.visibility !== 'public' || !userIds) return
@@ -214,6 +220,8 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
         actions={actions}
         names={names}
         bubbles={bubbles}
+        chatBubbles={chat.bubbles}
+        headerExtra={<ChatButton chat={chat} />}
         onAct={send}
         onNextHand={() => run(() => api.actRoom(room.id, { type: 'next' }).then(onView).catch(() => {}))}
         timer={{ deadline, total: TURN_MS, onExpire: expire }}
@@ -221,6 +229,16 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
         matchExtra={room.visibility === 'public' ? <RatingResult roomId={room.id} userId={profile.id} /> : null}
         onQuit={() => (room.status === 'finished' ? (api.dismissRoom(room.id), onBack()) : onBack())}
         onBack={onBack}
+      />
+      <ChatPanel
+        chat={chat}
+        roomId={room.id}
+        myId={profile.id}
+        nameOf={(userId) => {
+          const i = room.seats.findIndex((s) => s.userId === userId)
+          const p = people[userId]
+          return (i >= 0 && names[i] !== 'Vos' ? names[i].replace(' (compu)', '') : null) ?? (p ? p.first_name || p.username : 'Jugador')
+        }}
       />
     </>
   )

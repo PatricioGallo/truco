@@ -528,3 +528,30 @@ export async function deleteTask(id) {
   d.tasks = (d.tasks ?? []).filter((t) => t.id !== id)
   save(d)
 }
+
+// ---------- Chat de la partida (modo de prueba) ----------
+const chatListeners = new Map()
+function pushChat(roomId, userId, text) {
+  const d = db()
+  d.chat = d.chat ?? []
+  const msg = { id: (d.chat.at(-1)?.id ?? 0) + 1, room_id: roomId, user_id: userId, text, created_at: new Date().toISOString() }
+  d.chat.push(msg)
+  save(d)
+  for (const cb of chatListeners.get(roomId) ?? []) cb(msg)
+}
+export async function chatMessages(roomId) {
+  return (db().chat ?? []).filter((m) => m.room_id === roomId)
+}
+export async function sendChat(roomId, text) {
+  const t = String(text ?? '').trim()
+  if (!t) return
+  if (t.length > 200) throw new Error('El mensaje es muy largo (hasta 200 letras).')
+  pushChat(roomId, session(), t)
+}
+export function subscribeChat(roomId, cb) {
+  if (!chatListeners.has(roomId)) chatListeners.set(roomId, new Set())
+  chatListeners.get(roomId).add(cb)
+  return () => chatListeners.get(roomId)?.delete(cb)
+}
+// Para probar: simular que escribe otro jugador (window.__mockChat(roomId, userId, texto))
+if (typeof window !== 'undefined') window.__mockChat = pushChat

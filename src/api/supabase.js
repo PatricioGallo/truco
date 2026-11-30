@@ -386,3 +386,25 @@ export async function saveTask(task) {
 export async function deleteTask(id) {
   check(await sb.from('truco_tasks').delete().eq('id', id))
 }
+
+// ---------- Chat de la partida (solo lo ven los de la mesa: lo controla la base) ----------
+export async function chatMessages(roomId) {
+  return check(
+    await sb.from('truco_chat').select('id, user_id, text, created_at').eq('room_id', roomId).order('id').limit(200)
+  )
+}
+export async function sendChat(roomId, text) {
+  const t = String(text ?? '').trim()
+  if (!t) return
+  if (t.length > 200) throw new Error('El mensaje es muy largo (hasta 200 letras).')
+  check(await sb.from('truco_chat').insert({ room_id: roomId, text: t }))
+}
+export function subscribeChat(roomId, cb) {
+  const channel = sb
+    .channel(`truco-chat-${roomId}`)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'truco_chat', filter: `room_id=eq.${roomId}` }, (p) =>
+      cb(p.new)
+    )
+    .subscribe()
+  return () => sb.removeChannel(channel)
+}

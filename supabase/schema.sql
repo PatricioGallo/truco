@@ -763,3 +763,60 @@ begin
 end;
 $$;
 grant execute on function public.truco_admin_list() to authenticated;
+
+-- ---------- Chat de la partida ----------
+-- Vive solo en la partida: lo ven y escriben los jugadores de esa mesa, y se borra a los 2 días.
+create table if not exists public.truco_chat (
+  id bigint generated always as identity primary key,
+  room_id uuid not null references public.truco_rooms (id) on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  text text not null check (length(btrim(text)) between 1 and 200),
+  created_at timestamptz not null default now()
+);
+create index if not exists truco_chat_room on public.truco_chat (room_id, id);
+create index if not exists truco_chat_created on public.truco_chat (created_at);
+alter table public.truco_chat enable row level security;
+
+-- ¿Estoy en esa mesa? (los jugadores tienen su vista de la partida)
+create or replace function public.truco_in_room(p_room uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path to 'public'
+as $$
+  select exists (select 1 from truco_views where room_id = p_room and user_id = auth.uid());
+$$;
+grant execute on function public.truco_in_room(uuid) to authenticated;
+
+create policy "jugadores leen el chat de su mesa" on public.truco_chat
+  for select to authenticated using (truco_in_room(room_id) and created_at > now() - interval '2 days');
+create policy "jugadores escriben en el chat de su mesa" on public.truco_chat
+  for insert to authenticated with check (user_id = auth.uid() and truco_in_room(room_id));
+
+-- Antes de guardar: texto prolijo y no más de 5 mensajes cada 10 segundos
+-- (los mensajes de más de 2 días no se muestran; se borran con el trabajo programado de abajo)
+create or replace function public.truco_chat_before()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+begin
+  new.text := left(btrim(regexp_replace(new.text, '\s+', ' ', 'g')), 200);
+  new.created_at := now();
+  if (select count(*) from truco_chat where user_id = new.user_id and created_at > now() - interval '10 seconds') >= 5 then
+    raise exception 'Más despacio: esperá unos segundos para escribir de nuevo.';
+  end if;
+  return new;
+end;
+$$;
+create trigger truco_chat_before
+before insert on public.truco_chat
+for each row execute function public.truco_chat_before();
+
+-- Que llegue al instante a los demás
+alter publication supabase_realtime add table public.truco_chat;
+
+-- Limpieza diaria del chat (correr a mano en el editor SQL de Supabase; necesita la extensión pg_cron):
+-- select cron.schedule('truco-chat-limpieza', '0 6 * * *', $$delete from public.truco_chat where created_at < now() - interval '2 days'$$);

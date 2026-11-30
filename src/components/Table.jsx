@@ -26,7 +26,7 @@ function pendingText(h, names) {
   return `${who}: ${what}`
 }
 
-export default function Table({ view, me, actions, names, bubbles, onAct, onNextHand, onRestart, onQuit, onBack, timer, matchExtra }) {
+export default function Table({ view, me, actions, names, bubbles, chatBubbles = {}, headerExtra, onAct, onNextHand, onRestart, onQuit, onBack, timer, matchExtra }) {
   const m = view
   const h = m.hand
   const n = m.config.players
@@ -86,6 +86,7 @@ export default function Table({ view, me, actions, names, bubbles, onAct, onNext
               ‹ Inicio
             </button>
           )}
+          {headerExtra}
           <span className="chip">{h.truco.value > 1 ? `Vale ${h.truco.value}` : 'Sin truco'}</span>
           <span className="chip">Mano: {names[m.mano]}</span>
         </div>
@@ -101,13 +102,25 @@ export default function Table({ view, me, actions, names, bubbles, onAct, onNext
             <div key={seat} className={`seat seat-${pos} ${h.turn === seat && !h.finished && !h.pending ? 'is-turn' : ''}`}>
               {seat !== me && (
                 <div className="seat-head">
-                  <span className={`seat-name team-${teamOf(seat) === myTeam ? 'us' : 'them'}`}>{names[seat]}</span>
+                  <span className="seat-name-wrap">
+                    {chatBubbles[seat] && (
+                      <span key={chatBubbles[seat].id} className={`chat-bubble chat-bubble-${pos}`}>
+                        <span>{chatBubbles[seat].text}</span>
+                      </span>
+                    )}
+                    <span className={`seat-name team-${teamOf(seat) === myTeam ? 'us' : 'them'}`}>{names[seat]}</span>
+                  </span>
                   <span className="seat-hand">
                     {h.cards[seat].map((_, i) => (
                       <Card key={i} id={null} size="opp" />
                     ))}
                   </span>
                 </div>
+              )}
+              {seat === me && chatBubbles[seat] && (
+                <span key={chatBubbles[seat].id} className="chat-bubble chat-bubble-me">
+                  <span>{chatBubbles[seat].text}</span>
+                </span>
               )}
               <div className="played">
                 {played.map((p) => (
