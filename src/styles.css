@@ -552,6 +552,20 @@ button:focus-visible { outline: 3px solid var(--brass-2); outline-offset: 2px; }
 .home-top { display: flex; justify-content: space-between; align-items: center; }
 .title-small { font-size: 2.6rem; text-shadow: 2px 2px 0 var(--red), 4px 4px 0 rgb(0 0 0 / 0.35); }
 .greeting { margin: -6px 0 0; font-size: 1.15rem; font-weight: 700; }
+.greeting-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: -6px; }
+.greeting-row .greeting { margin: 0; }
+.music-toggle {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: var(--brass-2);
+  background: rgb(0 0 0 / 0.25);
+  box-shadow: inset 0 0 0 1.5px rgb(201 162 75 / 0.4);
+}
+.music-toggle.is-off { color: var(--text-dim); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.15); }
 .block { display: flex; flex-direction: column; gap: 10px; }
 .block h2 { margin: 0; font-size: 1.05rem; color: var(--brass-2); }
 .mode-friends {

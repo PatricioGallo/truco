@@ -11,6 +11,7 @@ import OnlineRoom from './components/OnlineRoom.jsx'
 import Avatar from './components/Avatar.jsx'
 import Icon from './components/Icon.jsx'
 import EmailReminder from './components/EmailReminder.jsx'
+import { setMusicWanted, TRACKS, useMusicEnabled } from './music.js'
 import CpuSetup from './components/CpuSetup.jsx'
 import OnlineHome from './components/OnlineHome.jsx'
 import { RankingScreen, LevelPanel, HomeRanking } from './components/Ranking.jsx'
@@ -189,6 +190,13 @@ function Main({ profile, setProfile }) {
     (screen.name === 'room' && rooms[screen.roomId]?.status === 'playing')
   useEffect(() => setPlaying(inGame), [inGame])
 
+  // Música de fondo: en el inicio, los menús y las salas de espera; en la mesa no
+  const atTable =
+    (screen.name === 'local' && Boolean(local.match)) ||
+    (screen.name === 'room' && ['playing', 'finished'].includes(rooms[screen.roomId]?.status))
+  useEffect(() => setMusicWanted(!atTable), [atTable])
+  useEffect(() => () => setMusicWanted(false), [])
+
   // ----- Pantallas -----
   if (screen.name === 'local' && local.match) {
     const n = local.match.config.players
@@ -357,6 +365,21 @@ function Main({ profile, setProfile }) {
   )
 }
 
+/** Prender o apagar la música desde el inicio (lo mismo que en Configuración → App). */
+function MusicButton() {
+  const [on, setOn] = useMusicEnabled()
+  return (
+    <button
+      className={`music-toggle ${on ? '' : 'is-off'}`}
+      onClick={() => setOn(!on)}
+      aria-label={on ? 'Apagar la música' : 'Prender la música'}
+      aria-pressed={on}
+    >
+      <Icon name={on ? 'music' : 'music-off'} size={20} strokeWidth={1.8} />
+    </button>
+  )
+}
+
 function Home({ profile, friends, rooms, local, onCpu, onOnline, onRanking, onOpenPlayer, onProfile, onSettings, onAdmin, onOpenRoom, people, notif, notifHandlers }) {
   const invites = rooms.filter((r) => r.status === 'waiting' && r.seats[r.mySeat]?.type === 'user' && !r.seats[r.mySeat].joined)
   const playing = rooms.filter((r) => r.status === 'playing' && !r.seats[r.mySeat]?.left).length
@@ -398,7 +421,10 @@ function Home({ profile, friends, rooms, local, onCpu, onOnline, onRanking, onOp
           </button>
         </span>
       </header>
-      <p className="greeting">Hola, {profile.first_name || profile.username}. ¿Una mano?</p>
+      <div className="greeting-row">
+        <p className="greeting">Hola, {profile.first_name || profile.username}. ¿Una mano?</p>
+        <MusicButton />
+      </div>
 
       <InstallBanner />
 
@@ -525,7 +551,21 @@ function Profile({ profile, onChange, onBack, onRanking, onSettings }) {
         <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.es" target="_blank" rel="noreferrer">
           CC BY-SA 3.0
         </a>
-        . Adaptados a imágenes livianas. <a href="./privacidad.html">Privacidad</a>
+        . Adaptados a imágenes livianas. Música:{' '}
+        {TRACKS.map((t, i) => (
+          <span key={t.file}>
+            {i > 0 && ', '}
+            <a href={t.url} target="_blank" rel="noreferrer">
+              {t.title}
+            </a>{' '}
+            de {t.author}
+          </span>
+        ))}{' '}
+        (RedPanal), con licencia{' '}
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noreferrer">
+          CC BY-SA 4.0
+        </a>
+        . <a href="./privacidad.html">Privacidad</a>
       </p>
     </main>
   )

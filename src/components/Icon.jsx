@@ -114,6 +114,22 @@ const PATHS = {
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
+  // Música prendida / apagada: corchea
+  music: (
+    <>
+      <path d="M9 17.5V5.5l10-2v11.5" />
+      <circle cx="6.5" cy="17.5" r="2.5" />
+      <circle cx="16.5" cy="15" r="2.5" />
+    </>
+  ),
+  'music-off': (
+    <>
+      <path d="M9 17.5V5.5l10-2v11.5" />
+      <circle cx="6.5" cy="17.5" r="2.5" />
+      <circle cx="16.5" cy="15" r="2.5" />
+      <path d="M3.5 3.5l17 17" />
+    </>
+  ),
   chat: (
     <>
       <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A2.5 2.5 0 0 1 3 13.5" />

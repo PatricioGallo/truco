@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useMusicEnabled } from '../music.js'
 import * as api from '@api'
 import { COUNTRIES, flagOf } from '../countries.js'
 import { pushStatus, enablePush, disablePush, platform } from '../pwa.js'
@@ -384,6 +385,17 @@ function Notifications({ profile, settings, onSettings }) {
   )
 }
 
+/** Música de fondo (se guarda en este celular). */
+function MusicSetting() {
+  const [on, setOn] = useMusicEnabled()
+  return (
+    <section className="settings-block">
+      <h3>Sonido</h3>
+      <Switch label="Música de fondo" hint="Folclore en el inicio y en las salas de espera. En la partida no suena." checked={on} onChange={setOn} />
+    </section>
+  )
+}
+
 /** Configuración completa de la cuenta. */
 const TABS = [
   ['cuenta', 'user', 'Cuenta'],
@@ -464,6 +476,7 @@ export default function Settings({ profile, onProfile, onBack }) {
           )}
           {tab === 'privacidad' && <Privacy profile={profile} settings={settings} onSettings={onSettings} />}
           {tab === 'avisos' && <Notifications profile={profile} settings={settings} onSettings={onSettings} />}
+          {tab === 'app' && <MusicSetting />}
           {tab === 'app' && (
             <section className="settings-block">
               <h3>Instalar la app</h3>
