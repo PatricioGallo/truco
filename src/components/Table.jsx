@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { teamOf, TRUCO_NAMES, myEnvidoPoints } from '../engine/game.js'
-import Card from './Card.jsx'
+import Card, { preloadCards, peekFlight, takeFlight } from './Card.jsx'
 import MyHand from './MyHand.jsx'
 import Icon from './Icon.jsx'
 import { useVoicesEnabled } from '../voices.js'
@@ -33,6 +33,7 @@ function pendingText(h, names) {
 export default function Table({ view, me, actions, names, bubbles, chatBubbles = {}, headerExtra, onAct, onNextHand, onRestart, onQuit, onBack, timer, matchExtra }) {
   const m = view
   const h = m.hand
+  useEffect(preloadCards, [])
   const n = m.config.players
   const myTeam = teamOf(me)
   const plays = actions.filter((a) => a.type === 'play').map((a) => a.card)
@@ -128,10 +129,9 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
             .map((r, ri) => (
               <div key={ri} className="trick">
                 {r.plays.map((p, i) => (
-                  <Card
+                  <TrickCard
                     key={p.card}
                     id={p.card}
-                    size="sm"
                     className={`trick-card from-${position(p.seat, me, n)} ${r.winnerSeat === p.seat ? 'is-won' : ''}`}
                     style={{ zIndex: i + 1 }}
                   />
@@ -294,4 +294,28 @@ function MatchOver({ m, me, onRestart, onQuit, extra }) {
       </div>
     </div>
   )
+}
+
+/**
+ * Carta jugada en la mesa. Si sale de tu mano, vuela desde donde la soltaste hasta su lugar
+ * (sin desaparecer en el medio); las de los demás entran desde su lado de la mesa.
+ */
+function TrickCard({ id, className, style }) {
+  const ref = useRef(null)
+  const [fromHand] = useState(() => Boolean(peekFlight(id)))
+  useLayoutEffect(() => {
+    const f = takeFlight(id)
+    const el = ref.current
+    if (!f || !el?.animate) return
+    const to = el.getBoundingClientRect()
+    if (!to.width) return
+    const dx = f.rect.left + f.rect.width / 2 - (to.left + to.width / 2)
+    const dy = f.rect.top + f.rect.height / 2 - (to.top + to.height / 2)
+    const s = f.rect.width / to.width
+    el.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${s})` }, { transform: 'none' }], {
+      duration: 320,
+      easing: 'cubic-bezier(0.2, 0.85, 0.25, 1)',
+    })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return <Card innerRef={ref} id={id} size="sm" className={`${className} ${fromHand ? 'is-flown' : ''}`} style={style} />
 }

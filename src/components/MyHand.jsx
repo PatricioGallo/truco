@@ -1,7 +1,7 @@
 // Tu mano: las cartas se arrastran. Soltarla en la mesa la juega; soltarla entre
 // las otras cartas cambia el orden (el orden es solo tuyo, dura lo que dura la mano).
 import { useEffect, useRef, useState } from 'react'
-import Card from './Card.jsx'
+import Card, { launchCard } from './Card.jsx'
 
 const HINT_KEY = 'truco.dragHint'
 const MOVE_PX = 6 // menos que esto es un toque, no un arrastre
@@ -55,7 +55,7 @@ export default function MyHand({ cards, playable, onPlay }) {
     if (!d?.moved) return
     if (overTable(e.clientY)) {
       if (playable.includes(d.id)) {
-        onPlay(d.id)
+        play(d.id)
         if (showHint) {
           setShowHint(false)
           try {
@@ -77,6 +77,11 @@ export default function MyHand({ cards, playable, onPlay }) {
     setOrder([...others.slice(0, at), d.id, ...others.slice(at)])
   }
   const cancel = () => setDrag(null)
+  // Juega la carta y anota desde dónde sale (la mesa la hace volar desde ahí)
+  const play = (id) => {
+    launchCard(id, slots.current[id]?.querySelector('.card')?.getBoundingClientRect())
+    onPlay(id)
+  }
 
   const myTurn = playable.length > 0
   return (
@@ -102,7 +107,7 @@ export default function MyHand({ cards, playable, onPlay }) {
               // Con teclado, Enter juega la carta
               if ((e.key === 'Enter' || e.key === ' ') && canPlay) {
                 e.preventDefault()
-                onPlay(id)
+                play(id)
               }
             }}
           >

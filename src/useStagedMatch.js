@@ -3,7 +3,7 @@
 // mostrando de a una para que se entienda qué pasó.
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-const STEP_MS = 900
+const STEP_MS = 650
 
 /** Cartas jugadas en la mano actual. */
 export const countPlays = (m) => (m?.hand ? m.hand.rounds.reduce((n, r) => n + r.plays.length, 0) : 0)
@@ -56,14 +56,15 @@ export function useStagedMatch(match) {
       setShown({ handNo, n: 0 })
       return
     }
-    if (shown.n > total) setShown({ handNo, n: total })
-    else if (shown.n < total) timer.current = setTimeout(() => setShown((s) => ({ ...s, n: s.n + 1 })), STEP_MS)
+    // Si ya se mostró de más (la carta propia, antes de que conteste el servidor) no se vuelve atrás:
+    // si no, la carta desaparecía y volvía a aparecer
+    if (shown.n < total) timer.current = setTimeout(() => setShown((s) => ({ ...s, n: s.n + 1 })), STEP_MS)
     return () => clearTimeout(timer.current)
   }, [handNo, total, shown])
 
   const reveal = useCallback((n) => setShown((s) => (s.handNo === handNo && s.n < n ? { ...s, n } : s)), [handNo])
 
-  const n = shown.handNo === handNo ? shown.n : 0 // mano nueva: todavía no se mostró nada
+  const n = shown.handNo === handNo ? Math.min(shown.n, total) : 0 // mano nueva: todavía no se mostró nada
   const staging = Boolean(match?.hand) && n < total
   return { view: staging ? trimPlays(match, n) : match, staging, reveal }
 }
