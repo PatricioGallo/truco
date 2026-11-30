@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { teamOf, TRUCO_NAMES, myEnvidoPoints } from '../engine/game.js'
 import Card from './Card.jsx'
 import MyHand from './MyHand.jsx'
+import Icon from './Icon.jsx'
+import { useVoicesEnabled } from '../voices.js'
 import Fosforos from './Fosforos.jsx'
 import TurnTimer from './TurnTimer.jsx'
 import { BUTTON_TEXT, CALL_TEXT, REASON_TEXT } from '../texts.js'
@@ -77,6 +79,7 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
             </button>
           )}
           {headerExtra}
+          <VoicesButton />
           <span className="chip">{h.truco.value > 1 ? `Vale ${h.truco.value}` : 'Sin truco'}</span>
           <span className="chip">Mano: {names[m.mano]}</span>
         </div>
@@ -198,6 +201,21 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
       {h.finished && m.winner === null && <HandSummary m={m} me={me} names={names} onNext={onNextHand} />}
       {m.winner !== null && <MatchOver m={m} me={me} onRestart={onRestart} onQuit={onQuit} extra={matchExtra} />}
     </main>
+  )
+}
+
+/** Silenciar o prender las voces de la mesa sin salir de la partida (lo mismo que en Configuración). */
+function VoicesButton() {
+  const [on, setOn] = useVoicesEnabled()
+  return (
+    <button
+      className={`chip chip-back chip-icon ${on ? '' : 'is-off'}`}
+      onClick={() => setOn(!on)}
+      aria-label={on ? 'Silenciar las voces' : 'Prender las voces'}
+      aria-pressed={on}
+    >
+      <Icon name={on ? 'voice' : 'voice-off'} size={16} strokeWidth={2} />
+    </button>
   )
 }
 
