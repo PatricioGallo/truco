@@ -573,6 +573,9 @@ button:focus-visible { outline: 3px solid var(--brass-2); outline-offset: 2px; }
     radial-gradient(120% 80% at 0% 0%, rgb(255 255 255 / 0.08), transparent 60%),
     linear-gradient(160deg, #6b2b22, #4a1d17);
 }
+.friends-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.friends-tabs .badge { margin-left: 2px; }
+.tab-count { opacity: 0.6; font-weight: 700; }
 .badge {
   display: inline-grid;
   place-items: center;
