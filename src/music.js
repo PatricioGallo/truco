@@ -16,6 +16,8 @@ let index = Math.floor(Math.random() * TRACKS.length)
 let wanted = false // la pantalla actual quiere música
 let enabled = readEnabled() // la persona la tiene prendida
 let fade = null
+let level = 0 // volumen actual (0 a 1), el que se fue poniendo
+let graph = null // { ctx, gain }: volumen con Web Audio (en iPhone, audio.volume no se puede cambiar)
 let waitingGesture = false
 const listeners = new Set()
 
@@ -41,18 +43,41 @@ function getAudio() {
   return audio
 }
 
+/** Conecta el audio a Web Audio para poder bajarle el volumen en todos lados. Se hace con un toque. */
+function getGraph() {
+  if (graph !== null) return graph
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext
+    const ctx = new Ctx()
+    const gain = ctx.createGain()
+    gain.gain.value = level
+    ctx.createMediaElementSource(getAudio()).connect(gain).connect(ctx.destination)
+    graph = { ctx, gain }
+    getAudio().volume = 1 // el volumen lo maneja `gain`
+  } catch {
+    graph = false // sin Web Audio: se usa audio.volume
+  }
+  return graph
+}
+
+function setLevel(v) {
+  level = Math.max(0, Math.min(1, v))
+  if (graph) graph.gain.gain.value = level
+  else getAudio().volume = level
+}
+
+/** Fundido hasta `target`. Termina por tiempo (aunque el navegador no deje cambiar el volumen). */
 function fadeTo(target, then) {
   clearInterval(fade)
-  const a = getAudio()
-  const step = (target - a.volume) / (FADE_MS / 50)
-  if (!step) return then?.()
+  const from = level
+  const t0 = Date.now()
   fade = setInterval(() => {
-    const v = a.volume + step
-    if ((step > 0 && v >= target) || (step < 0 && v <= target)) {
-      a.volume = target
+    const k = Math.min(1, (Date.now() - t0) / FADE_MS)
+    setLevel(from + (target - from) * k)
+    if (k >= 1) {
       clearInterval(fade)
       then?.()
-    } else a.volume = Math.max(0, Math.min(1, v))
+    }
   }, 50)
 }
 
@@ -75,13 +100,22 @@ function sync() {
   const a = getAudio()
   if (should) {
     if (!a.src) a.src = BASE + TRACKS[index].file
+    const g = getGraph()
+    if (g && g.ctx.state !== 'running') g.ctx.resume().catch(() => {})
     if (a.paused) {
       a.play()
-        .then(() => fadeTo(VOLUME))
+        .then(() => {
+          fadeTo(VOLUME)
+          // Si el audio del navegador sigue dormido, se despierta con el próximo toque
+          if (g && g.ctx.state !== 'running') afterGesture()
+        })
         .catch(() => afterGesture())
     } else fadeTo(VOLUME)
   } else if (!a.paused) {
-    fadeTo(0, () => a.pause())
+    fadeTo(0, () => {
+      // Si mientras tanto la volvieron a pedir, sigue sonando
+      if (!(wanted && enabled && document.visibilityState === 'visible')) a.pause()
+    })
   }
 }
 
