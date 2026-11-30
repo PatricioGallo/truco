@@ -128,6 +128,32 @@ async function save(room: any, prev: number | null, extraViews: { user_id: strin
   if (room.status === 'finished' && room.visibility === 'public') await applyRanking(room)
 }
 
+/**
+ * Una mesa a la vez: saca a estas personas de las otras salas que todavía no arrancaron
+ * (si eran el anfitrión, esa mesa se cierra). Las invitaciones sin aceptar no se tocan.
+ */
+async function leaveOtherWaiting(userIds: string[], keepId: string) {
+  if (!userIds.length) return
+  const { data } = await admin
+    .from('truco_views')
+    .select('room_id, user_id, view')
+    .in('user_id', userIds)
+    .neq('room_id', keepId)
+    .eq('view->>status', 'waiting')
+  for (const row of data ?? []) {
+    const mine = row.view?.seats?.[row.view?.mySeat]
+    if (!mine?.joined) continue
+    try {
+      const prev = await load({ id: row.room_id })
+      if (prev.status !== 'waiting') continue
+      await save(leaveRoom(prev, row.user_id), prev.version)
+      await admin.from('truco_views').delete().eq('room_id', row.room_id).eq('user_id', row.user_id)
+    } catch (e) {
+      console.error('salir de otra sala', row.room_id, e)
+    }
+  }
+}
+
 /** Al terminar una mesa pública, actualiza el ranking de quienes jugaron (una sola vez por partida). */
 async function applyRanking(room: any) {
   try {
@@ -380,7 +406,10 @@ Deno.serve(async (req) => {
       const prev = await load(where)
       const room = fn(prev)
       await save(room, prev.version)
-      if (prev.status === 'waiting' && room.status === 'playing') await notifyStarted(room, userId)
+      if (prev.status === 'waiting' && room.status === 'playing') {
+        await notifyStarted(room, userId)
+        await leaveOtherWaiting(humanUserIds(room), room.id)
+      }
       return json({ view: viewForUser(room, userId) })
     }
 
@@ -401,6 +430,7 @@ Deno.serve(async (req) => {
           const room = createRoom({ id: crypto.randomUUID(), code: newCode(), hostId: userId, players, flor: body.flor !== false, target, visibility, seats, partnerId })
           try {
             await save(room, null)
+            await leaveOtherWaiting([userId], room.id)
             if (invited.length) {
               const who = await nameOf(userId)
               await sendPush(admin, invited, 'invites', {
@@ -425,7 +455,10 @@ Deno.serve(async (req) => {
         if (partnerId && !(await friendIds(userId)).has(partnerId)) throw new UserError('Solo podés ir de compañero con un amigo.')
         let joined: any = null
         const res = await update((prev) => (joined = joinRoom(prev, userId, Date.now(), { partnerId })), { id: body.roomId, code: body.code })
-        if (joined) await notifyJoined(joined, userId)
+        if (joined) {
+          await notifyJoined(joined, userId)
+          await leaveOtherWaiting([userId], joined.id)
+        }
         if (partnerId) {
           await sendPush(admin, [partnerId], 'invites', {
             title: 'Te invitaron a jugar',
@@ -438,7 +471,9 @@ Deno.serve(async (req) => {
 
       case 'decline': {
         const prev = await load({ id: body.roomId })
-        await save(declineRoom(prev, userId), prev.version)
+        const next = declineRoom(prev, userId)
+        await save(next, prev.version)
+        if (next.status === 'playing') await leaveOtherWaiting(humanUserIds(next), next.id)
         await admin.from('truco_views').delete().eq('room_id', body.roomId).eq('user_id', userId)
         return json({ ok: true })
       }

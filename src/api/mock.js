@@ -270,6 +270,20 @@ function persist(d, room) {
   }
   save(d)
 }
+/** Una mesa a la vez: sale de las otras salas que no arrancaron (como el servidor). */
+function leaveOtherWaiting(d, userIds, keepId) {
+  for (const room of Object.values(d.rooms)) {
+    if (room.id === keepId || room.status !== 'waiting') continue
+    for (const uid of userIds) {
+      const seat = rooms.seatOf(room, uid)
+      if (seat === -1 || !room.seats[seat].joined) continue
+      persist(d, rooms.leaveRoom(d.rooms[room.id], uid))
+      if (d.views[room.id]) delete d.views[room.id][uid]
+    }
+  }
+  save(d)
+}
+const startedIds = (prev, room) => (prev.status === 'waiting' && room.status === 'playing' ? rooms.humanUserIds(room) : [])
 const me = () => {
   const id = session()
   if (!id) throw new Error('Iniciá sesión para jugar online.')
@@ -282,6 +296,7 @@ export async function createRoom({ players, flor, target, visibility, seats, par
   const uid = me()
   const room = rooms.createRoom({ id: crypto.randomUUID(), code: rooms.newCode(), hostId: uid, players, flor, target, visibility, seats, partnerId })
   persist(d, room)
+  leaveOtherWaiting(d, [uid], room.id)
   return rooms.viewForUser(room, uid)
 }
 export async function joinRoom({ roomId, code, partnerId }) {
@@ -291,6 +306,7 @@ export async function joinRoom({ roomId, code, partnerId }) {
   if (!prev) throw new Error('No encontramos esa partida.')
   const room = rooms.joinRoom(prev, me(), Date.now(), { partnerId })
   persist(d, room)
+  leaveOtherWaiting(d, [me(), ...startedIds(prev, room)], room.id)
   return rooms.viewForUser(room, me())
 }
 export async function declineRoom(roomId) {
@@ -304,8 +320,10 @@ export async function declineRoom(roomId) {
 export async function startRoom(roomId) {
   await net()
   const d = db()
-  const room = rooms.startRoom(d.rooms[roomId], me())
+  const prev = d.rooms[roomId]
+  const room = rooms.startRoom(prev, me())
   persist(d, room)
+  leaveOtherWaiting(d, startedIds(prev, room), room.id)
   return rooms.viewForUser(room, me())
 }
 export async function kickRoom(roomId, userId) {
