@@ -61,10 +61,13 @@ export function useLocalMatch(initial) {
     const seat = [...Array(match.config.players).keys()].find((s) => s !== ME && legalActions(match, s).length)
     if (seat === undefined) return
     const pending = match.hand.pending && teamOf(seat) !== match.hand.pending.byTeam
+    // De a una carta, con pausa para que se vea; más larga si recién se definió una baza
+    const rounds = match.hand.rounds
+    const newRound = rounds.length > 1 && rounds[rounds.length - 1].plays.length === 0
     timer.current = setTimeout(() => {
       const a = chooseAction(viewFor(match, seat), seat)
       if (a) act(seat, a)
-    }, pending ? 900 : 750)
+    }, pending ? 1000 : newRound ? 1600 : 1100)
     return () => clearTimeout(timer.current)
   }, [match, act])
 

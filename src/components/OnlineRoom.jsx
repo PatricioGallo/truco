@@ -5,6 +5,7 @@ import { TURN_MS } from '../server/rooms.js'
 import { displayName } from '../api/shared.js'
 import { actionText } from '../texts.js'
 import Table from './Table.jsx'
+import { useStagedMatch, countPlays } from '../useStagedMatch.js'
 import { useRoomChat, ChatButton, ChatPanel } from './Chat.jsx'
 import Avatar from './Avatar.jsx'
 import { LevelBadge, RatingResult } from './Ranking.jsx'
@@ -18,6 +19,8 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
   const [optimistic, setOptimistic] = useState(null) // jugada propia mostrada antes de que conteste el servidor
   const [deadline, setDeadline] = useState(null)
   const [levels, setLevels] = useState({}) // puntos (y nivel) de quienes están en la mesa
+  // Las jugadas que llegan juntas (la compu por alguien) se muestran de a una
+  const staged = useStagedMatch(room.match)
   // Chat de la partida: mensajes y globitos arriba del nombre de quien habla
   const chat = useRoomChat(room.id, profile.id, (userId) => {
     const i = room.seats.findIndex((s) => s.userId === userId)
@@ -244,12 +247,14 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
     )
   }
 
-  const match = optimistic?.version === room.version ? optimistic.match : room.match
-  const actions = busy ? [] : legalActions(match, room.mySeat)
+  const match = optimistic?.version === room.version ? optimistic.match : staged.view
+  const actions = busy || staged.staging ? [] : legalActions(match, room.mySeat)
   const send = (a) => {
     // Mostrar la jugada al instante; el servidor confirma enseguida
     try {
-      setOptimistic({ version: room.version, match: apply(room.match, room.mySeat, a) })
+      const next = apply(room.match, room.mySeat, a)
+      staged.reveal(countPlays(next)) // la carta propia se ve al instante
+      setOptimistic({ version: room.version, match: next })
     } catch {
       /* si no se puede anticipar (necesita datos del servidor), se espera la respuesta */
     }
