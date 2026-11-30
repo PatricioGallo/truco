@@ -111,7 +111,6 @@ export default function OnlineHome({ profile, friends, rooms, onNew, onFriends, 
       !(r.status === 'waiting' && !r.seats[r.mySeat]?.joined) &&
       !r.seats[r.mySeat]?.left // abandonó: la compu termina por él, no es una partida suya en curso
   )
-  const finished = rooms.filter((r) => r.status === 'finished').slice(0, 3)
   const row = (t) => <TableRow key={t.room_id} t={t} hosts={hosts} hostLevels={hostLevels} joining={joining} onJoin={join} />
 
   return (
@@ -152,6 +151,41 @@ export default function OnlineHome({ profile, friends, rooms, onNew, onFriends, 
         </button>
       </div>
 
+      <section className="block">
+        <button className="mode mode-friends" onClick={onFriends}>
+          <span className="mode-title">
+            Amigos{friends.incoming.length > 0 && <span className="badge">{friends.incoming.length}</span>}
+          </span>
+          <span className="mode-sub">
+            {friends.friends.length ? `${friends.friends.length} agregados` : 'Buscá y agregá jugadores'}
+          </span>
+        </button>
+        <form
+          className="code-join"
+          onSubmit={async (e) => {
+            e.preventDefault()
+            setCodeError('')
+            try {
+              await onJoinCode(code.trim())
+            } catch (err) {
+              setCodeError(err.message)
+            }
+          }}
+        >
+          <input
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            placeholder="Código de mesa"
+            maxLength={5}
+            autoCapitalize="characters"
+            autoCorrect="off"
+          />
+          <button className="btn btn-ghost" disabled={code.trim().length < 5}>
+            Unirme
+          </button>
+        </form>
+        {codeError && <p className="form-error">{codeError}</p>}
+      </section>
       <section className="block">
         <h2>Mesas abiertas</h2>
         {friends.friends.length > 0 && (
@@ -224,47 +258,6 @@ export default function OnlineHome({ profile, friends, rooms, onNew, onFriends, 
         )}
       </section>
 
-      <section className="block">
-        <h2>Más</h2>
-        <button className="mode mode-friends" onClick={onFriends}>
-          <span className="mode-title">
-            Amigos{friends.incoming.length > 0 && <span className="badge">{friends.incoming.length}</span>}
-          </span>
-          <span className="mode-sub">
-            {friends.friends.length ? `${friends.friends.length} agregados` : 'Buscá y agregá jugadores'}
-          </span>
-        </button>
-        <form
-          className="code-join"
-          onSubmit={async (e) => {
-            e.preventDefault()
-            setCodeError('')
-            try {
-              await onJoinCode(code.trim())
-            } catch (err) {
-              setCodeError(err.message)
-            }
-          }}
-        >
-          <input
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="Código de mesa"
-            maxLength={5}
-            autoCapitalize="characters"
-            autoCorrect="off"
-          />
-          <button className="btn btn-ghost" disabled={code.trim().length < 5}>
-            Unirme
-          </button>
-        </form>
-        {codeError && <p className="form-error">{codeError}</p>}
-        {finished.length > 0 && (
-          <p className="muted small">
-            Últimas: {finished.map((r) => (r.match.winner === r.mySeat % 2 ? 'ganaste' : 'perdiste')).join(', ')}
-          </p>
-        )}
-      </section>
     </main>
   )
 }

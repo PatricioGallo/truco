@@ -607,7 +607,7 @@ button:focus-visible { outline: 3px solid var(--brass-2); outline-offset: 2px; }
   top: calc(var(--safe-t) + 6px);
   z-index: 6;
   display: grid;
-  grid-template-columns: 1.4fr 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
   padding: 8px;
   margin: 0 -8px;
