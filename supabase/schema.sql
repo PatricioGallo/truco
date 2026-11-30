@@ -962,3 +962,35 @@ grant execute on function public.truco_admin_stats() to authenticated;
 --     timeout_milliseconds := 20000
 --   );
 -- $cron$);
+
+-- Límite entre las mismas dos personas -------------------------------------------
+-- Partidas que sumaron puntos entre dos rivales por día (hora de Argentina).
+-- Después de 3 en el día pueden seguir jugando, pero no suman (contra segundas cuentas).
+-- Solo la usa el servidor.
+create table if not exists public.truco_pair_games (
+  day date not null,
+  user_a uuid not null references public.profiles (id) on delete cascade,
+  user_b uuid not null references public.profiles (id) on delete cascade,
+  games integer not null default 0,
+  primary key (day, user_a, user_b),
+  check (user_a < user_b)
+);
+alter table public.truco_pair_games enable row level security;
+
+create or replace function public.truco_pair_count(p_day date, p_pairs jsonb) returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  p jsonb;
+begin
+  for p in select * from jsonb_array_elements(p_pairs) loop
+    insert into truco_pair_games (day, user_a, user_b, games)
+    values (p_day, (p ->> 0)::uuid, (p ->> 1)::uuid, 1)
+    on conflict (day, user_a, user_b) do update set games = truco_pair_games.games + 1;
+  end loop;
+end;
+$$;
+revoke execute on function public.truco_pair_count(date, jsonb) from public, anon, authenticated;
+grant execute on function public.truco_pair_count(date, jsonb) to service_role;

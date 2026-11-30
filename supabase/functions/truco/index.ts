@@ -33,7 +33,7 @@ import {
   humanUserIds,
   seatOf,
 } from './server/rooms.js'
-import { rateRoom, levelOf } from './server/ranking.js'
+import { rateRoom, levelOf, rankingDay, rivalPairs, pairLimitSkip, pairsToCount } from './server/ranking.js'
 import { sendPush } from './push.ts'
 
 const cors = {
@@ -136,10 +136,30 @@ async function applyRanking(room: any) {
     if (already?.length) return
     const { data } = await admin.from('truco_ratings').select('*').in('user_id', ids)
     const ratings = Object.fromEntries((data ?? []).map((r: any) => [r.user_id, r]))
-    const rows = rateRoom(room, ratings)
+    // Límite del día entre las mismas dos personas (contra segundas cuentas)
+    const day = rankingDay()
+    const pairs = rivalPairs(room)
+    const games: Record<string, number> = {}
+    if (pairs.length) {
+      const people = [...new Set(pairs.flat())]
+      const { data: seen } = await admin
+        .from('truco_pair_games')
+        .select('user_a, user_b, games')
+        .eq('day', day)
+        .in('user_a', people)
+        .in('user_b', people)
+      for (const g of seen ?? []) games[`${g.user_a}|${g.user_b}`] = g.games
+    }
+    const skip = pairLimitSkip(pairs, games)
+    const rows = rateRoom(room, ratings, { skip })
     if (!rows.length) return
     const { error } = await admin.rpc('truco_apply_ratings', { p_room: room.id, p_rows: rows })
     if (error) throw error
+    const counted = pairsToCount(pairs, skip, rows)
+    if (counted.length) {
+      const { error: e2 } = await admin.rpc('truco_pair_count', { p_day: day, p_pairs: counted })
+      if (e2) console.error('parejas', e2)
+    }
   } catch (e) {
     console.error('ranking', e)
   }

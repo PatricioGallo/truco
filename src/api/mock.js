@@ -3,7 +3,7 @@
 // pueden abrir dos pestañas con dos usuarios y jugar entre ellos.
 import { normalizeUsername, normalizeEmail, looksLikeEmail, validateSignUp, validateEmail, resizeImage } from './shared.js'
 import * as rooms from '../server/rooms.js'
-import { rateRoom } from '../server/ranking.js'
+import { rateRoom, rankingDay, rivalPairs, pairLimitSkip, pairsToCount } from '../server/ranking.js'
 
 export const configured = true
 const KEY = 'truco.mockdb'
@@ -250,7 +250,15 @@ function persist(d, room) {
   d.ratingLog ??= {}
   if (room.status === 'finished' && room.visibility === 'public' && !d.ratingLog[room.id]) {
     d.ratingLog[room.id] = {}
-    for (const r of rateRoom(room, d.ratings)) {
+    // Límite del día entre las mismas dos personas
+    d.pairGames ??= {}
+    const day = rankingDay()
+    const pairs = rivalPairs(room)
+    const games = Object.fromEntries(pairs.map(([a, b]) => [`${a}|${b}`, d.pairGames[`${day}|${a}|${b}`] ?? 0]))
+    const skip = pairLimitSkip(pairs, games)
+    const rows = rateRoom(room, d.ratings, { skip })
+    for (const [a, b] of pairsToCount(pairs, skip, rows)) d.pairGames[`${day}|${a}|${b}`] = (d.pairGames[`${day}|${a}|${b}`] ?? 0) + 1
+    for (const r of rows) {
       const { user_id, delta, level, ...rest } = r
       d.ratings[user_id] = { user_id, ...rest }
       d.ratingLog[room.id][user_id] = { room_id: room.id, user_id, delta, points_after: r.points, level_after: level }

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { LEVEL_MIN, LEVEL_CARDS, levelOf, rateOne, rateRoom, NEW_PLAYER } from '../src/server/ranking.js'
+import { LEVEL_MIN, LEVEL_CARDS, levelOf, rateOne, rateRoom, NEW_PLAYER, rankingDay, rivalPairs, pairLimitSkip, pairsToCount, PAIR_DAILY_LIMIT } from '../src/server/ranking.js'
 
 test('niveles: 14 cartas, del 4 de copas al ancho de espada, cada vez más caros', () => {
   assert.equal(LEVEL_CARDS.length, 14)
@@ -105,4 +105,46 @@ test('abandono: si la compu ganó por él, ni él suma ni el rival resta', () =>
   // En 2v2 el compañero que se quedó sí suma la victoria
   const rows4 = rateRoom(room([u('a'), u('b'), u('c', { left: true, away: true }), u('d')], 0))
   assert.deepEqual(rows4.map((x) => x.user_id), ['a'])
+})
+
+// ---------- Límite entre las mismas dos personas ----------
+const finished = (seats, winner = 0) => ({
+  visibility: 'public',
+  status: 'finished',
+  seats,
+  match: { winner, config: { target: 30 } },
+})
+const person = (userId, extra = {}) => ({ type: 'user', userId, joined: true, ...extra })
+
+test('límite diario: las parejas son solo rivales y sin los de la casa', () => {
+  assert.deepEqual(rivalPairs(finished([person('b'), person('a')])), [['a', 'b']])
+  // De a cuatro: 0 y 2 contra 1 y 3; el de la casa (asiento 3) no cuenta
+  const four = finished([person('a'), person('c'), person('b'), person('casa', { bot: 'normal' })])
+  assert.deepEqual(rivalPairs(four), [['a', 'c'], ['b', 'c']])
+})
+
+test('límite diario: después de 3 partidas entre los mismos dos, no suman', () => {
+  const room = finished([person('a'), person('b')])
+  const pairs = rivalPairs(room)
+  const games = {}
+  for (let i = 0; i < PAIR_DAILY_LIMIT; i++) {
+    const skip = pairLimitSkip(pairs, games)
+    const rows = rateRoom(room, {}, { skip })
+    assert.equal(rows.length, 2, `la partida ${i + 1} suma`)
+    for (const [a, b] of pairsToCount(pairs, skip, rows)) games[`${a}|${b}`] = (games[`${a}|${b}`] ?? 0) + 1
+  }
+  const skip = pairLimitSkip(pairs, games)
+  assert.deepEqual(rateRoom(room, {}, { skip }), []) // la cuarta no suma ni resta
+  assert.deepEqual(pairsToCount(pairs, skip, []), [])
+})
+
+test('límite diario: en las de a cuatro los demás siguen sumando', () => {
+  const room = finished([person('a'), person('c'), person('b'), person('d')])
+  const skip = pairLimitSkip(rivalPairs(room), { 'a|c': 3 })
+  assert.deepEqual(rateRoom(room, {}, { skip }).map((r) => r.user_id).sort(), ['b', 'd'])
+})
+
+test('límite diario: el día es el de Argentina', () => {
+  assert.equal(rankingDay(Date.parse('2026-12-01T02:59:00Z')), '2026-11-30')
+  assert.equal(rankingDay(Date.parse('2026-12-01T03:00:00Z')), '2026-12-01')
 })

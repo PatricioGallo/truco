@@ -96,7 +96,7 @@ export function rateOne(me, oppMmr, won, target) {
  * @param ratings { [userId]: { points, mmr, games, wins, streak } } (los que falten arrancan de cero)
  * @returns lista de { user_id, delta, points, mmr, games, wins, streak, level }
  */
-export function rateRoom(room, ratings = {}) {
+export function rateRoom(room, ratings = {}, { skip = new Set() } = {}) {
   if (room.visibility !== 'public' || room.status !== 'finished' || !room.match || room.match.winner === null) return []
   const winner = room.match.winner
   const target = room.match.config.target
@@ -113,9 +113,48 @@ export function rateRoom(room, ratings = {}) {
   const rows = []
   for (const h of humans) {
     const won = h.team === winner
+    if (skip.has(h.s.userId)) continue // ya jugó muchas veces hoy contra el mismo rival (ver rivalPairs)
     if (won && gone(h.s)) continue // ganó jugando la compu por él: no suma
     if (!won && winnersHadAbsent) continue // le ganó la compu: no resta
     rows.push({ user_id: h.s.userId, ...rateOne(r(h.s.userId), teamMmr(1 - h.team), won, target) })
   }
   return rows
+}
+
+// ---------- Límite entre las mismas dos personas ----------
+// Para que nadie suba de nivel jugando contra una segunda cuenta suya:
+// dos personas suman puntos entre ellas como mucho PAIR_DAILY_LIMIT partidas por día.
+// Pueden seguir jugando, pero esas partidas no les suman ni les restan.
+
+export const PAIR_DAILY_LIMIT = 3
+
+/** Día del ranking (hora de Argentina, UTC-3), como 'AAAA-MM-DD'. */
+export const rankingDay = (ms = Date.now()) => new Date(ms - 3 * 3600_000).toISOString().slice(0, 10)
+
+/** Parejas de rivales de una mesa, solo personas (sin los de la casa): [[a, b], ...] con a < b. */
+export function rivalPairs(room) {
+  const people = room.seats
+    .map((s, seat) => ({ s, team: seat % 2 }))
+    .filter(({ s }) => s.type === 'user' && !s.bot)
+  const pairs = []
+  for (const x of people)
+    for (const y of people)
+      if (x.team === 0 && y.team === 1) pairs.push([x.s.userId, y.s.userId].sort())
+  return pairs
+}
+
+/**
+ * Quiénes no suman en esta mesa: los dos de cada pareja de rivales que ya llegó al límite del día.
+ * @param games { 'a|b': partidas que ya sumaron hoy }
+ */
+export function pairLimitSkip(pairs, games = {}, limit = PAIR_DAILY_LIMIT) {
+  const skip = new Set()
+  for (const [a, b] of pairs) if ((games[`${a}|${b}`] ?? 0) >= limit) skip.add(a).add(b)
+  return skip
+}
+
+/** Parejas que cuentan como una partida más hoy: las que no estaban en el límite y alguno sumó o restó. */
+export const pairsToCount = (pairs, skip, rows) => {
+  const rated = new Set(rows.map((r) => r.user_id))
+  return pairs.filter(([a, b]) => !skip.has(a) && !skip.has(b) && (rated.has(a) || rated.has(b)))
 }
