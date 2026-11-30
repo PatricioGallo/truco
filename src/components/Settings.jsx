@@ -5,6 +5,7 @@ import { pushStatus, enablePush, disablePush, platform } from '../pwa.js'
 import { InstallGuide } from './InstallBanner.jsx'
 import Icon from './Icon.jsx'
 import GoogleButton, { GoogleLogo } from './GoogleButton.jsx'
+import { CodeInput } from './Login.jsx'
 
 /** Interruptor con título y explicación. */
 function Switch({ label, hint, checked, disabled, onChange }) {
@@ -89,57 +90,123 @@ function PersonalData({ profile, settings, onProfile, onSettings }) {
   )
 }
 
-// ---------- Mail para entrar ----------
-function LoginEmail({ userId }) {
-  const [saved, setSaved] = useState(null)
+// ---------- Mi mail (confirmado con código) ----------
+function MyEmail({ userId }) {
+  const [saved, setSaved] = useState(null) // { email, verified }
+  const [editing, setEditing] = useState(false)
   const [email, setEmail] = useState('')
-  const { busy, msg, run } = useSaving()
+  const [sentTo, setSentTo] = useState('') // con código pedido
+  const [code, setCode] = useState('')
+  const { busy, msg, run, setMsg } = useSaving()
   useEffect(() => {
     let alive = true
     api
       .getMyEmail(userId)
-      .then((e) => alive && (setSaved(e), setEmail(e)))
-      .catch(() => alive && setSaved(''))
+      .then((e) => alive && setSaved(e))
+      .catch(() => alive && setSaved({ email: '', verified: false }))
     return () => {
       alive = false
     }
   }, [userId])
   if (saved === null) return null
-  const changed = email.trim().toLowerCase() !== saved
-  const submit = (e) => {
+
+  const send = (to) =>
+    run(async () => {
+      setSentTo(await api.sendEmailCode(to))
+      setCode('')
+    })
+  const confirm = (e) => {
     e.preventDefault()
-    let value
-    run(
-      async () => {
-        value = await api.setMyEmail(userId, email)
-        setSaved(value)
-        setEmail(value)
-      },
-      email.trim() ? 'Listo: ya podés entrar con este mail.' : 'Mail borrado.'
-    )
+    run(async () => {
+      setSaved(await api.confirmEmail(sentTo, code))
+      setSentTo('')
+      setEditing(false)
+      setEmail('')
+    }, 'Listo: tu mail quedó confirmado.')
   }
+  const cancel = () => (setSentTo(''), setEditing(false), setEmail(''), setMsg(''))
+
   return (
-    <form className="settings-block" onSubmit={submit}>
-      <h3>Mail para entrar</h3>
-      <label className="field">
-        <span>Opcional: podés entrar escribiendo el mail en vez del usuario</span>
-        <input
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          autoComplete="email"
-          autoCapitalize="none"
-          spellCheck="false"
-          placeholder="tu@mail.com"
-        />
-      </label>
-      {msg && <p className="muted small">{msg}</p>}
-      {changed && (
-        <button className="btn btn-primary" disabled={busy}>
-          {busy ? 'Guardando…' : email.trim() ? 'Guardar mail' : 'Borrar mail'}
-        </button>
+    <section className="settings-block">
+      <h3>Tu mail</h3>
+      <p className="muted small">
+        Sirve para recuperar la cuenta si te olvidás la contraseña, y para entrar escribiéndolo en vez del usuario.
+      </p>
+
+      {sentTo ? (
+        <form className="email-code" onSubmit={confirm}>
+          <p className="small">
+            Te mandamos un código a <b>{sentTo}</b>. Si no aparece, mirá en spam o promociones.
+          </p>
+          <CodeInput value={code} onChange={setCode} />
+          <button className="btn btn-primary" disabled={busy || code.length < 6}>
+            {busy ? 'Confirmando…' : 'Confirmar mail'}
+          </button>
+          <span className="login-links">
+            <button type="button" className="link-btn" onClick={() => send(sentTo)} disabled={busy}>
+              Mandar otro código
+            </button>
+            <button type="button" className="link-btn" onClick={cancel}>
+              Cancelar
+            </button>
+          </span>
+        </form>
+      ) : saved.email && !editing ? (
+        <>
+          <p className="email-current">
+            <span>{saved.email}</span>
+            <span className={`email-state ${saved.verified ? 'is-ok' : ''}`}>
+              {saved.verified ? (
+                <>
+                  <Icon name="check" size={14} strokeWidth={2.6} /> Confirmado
+                </>
+              ) : (
+                'Sin confirmar'
+              )}
+            </span>
+          </p>
+          {!saved.verified && (
+            <button className="btn btn-primary" onClick={() => send(saved.email)} disabled={busy}>
+              {busy ? 'Mandando…' : 'Confirmarlo con un código'}
+            </button>
+          )}
+          <button className="btn btn-ghost btn-small" onClick={() => (setEditing(true), setEmail(''), setMsg(''))}>
+            Cambiar el mail
+          </button>
+        </>
+      ) : (
+        <form
+          className="email-code"
+          onSubmit={(e) => {
+            e.preventDefault()
+            send(email)
+          }}
+        >
+          <label className="field">
+            <span>{saved.email ? 'Mail nuevo' : 'Tu mail'}</span>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck="false"
+              placeholder="tu@mail.com"
+              required
+            />
+          </label>
+          <button className="btn btn-primary" disabled={busy || !email.trim()}>
+            {busy ? 'Mandando…' : 'Mandarme el código'}
+          </button>
+          {editing && (
+            <button type="button" className="link-btn" onClick={cancel}>
+              Cancelar
+            </button>
+          )}
+        </form>
       )}
-    </form>
+      {msg && <p className="muted small">{msg}</p>}
+    </section>
   )
 }
 
@@ -374,7 +441,7 @@ export default function Settings({ profile, onProfile, onBack }) {
             <>
               <PersonalData profile={profile} settings={settings} onProfile={onProfile} onSettings={onSettings} />
               {auth && <GoogleLink auth={auth} />}
-              {auth?.password !== false && <LoginEmail userId={profile.id} />}
+              {auth?.password !== false && <MyEmail userId={profile.id} />}
               {auth?.password !== false && <Password profile={profile} />}
               <section className="settings-block">
                 <h3>Sesión</h3>

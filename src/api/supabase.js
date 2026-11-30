@@ -52,26 +52,36 @@ export async function signIn(raw, password) {
   }
   return check(await sb.auth.signInWithPassword({ email: toEmail(username), password })).user
 }
-export async function signUp({ username: raw, password, firstName = '', lastName = '', email: rawEmail = '' }) {
+/** Revisa los datos del registro: el mail es obligatorio. */
+function checkSignUp({ username: raw, password, firstName = '', lastName = '', email: rawEmail = '' }) {
   const username = normalizeUsername(raw)
   const email = normalizeEmail(rawEmail)
+  if (!email) throw new Error('Falta el mail: lo vas a necesitar si te olvidás la contraseña.')
   const invalid = validateSignUp({ username, password, firstName, lastName }) || validateEmail(email)
   if (invalid) throw new Error(invalid)
-  const taken = check(await sb.from('profiles').select('id').eq('username', username).maybeSingle())
-  if (taken) throw new Error('Ese usuario ya existe. Elegí otro.')
-  if (email && check(await sb.rpc('username_for_email', { p_email: email })))
-    throw new Error('Ese mail ya está en uso en otra cuenta.')
-  const data = check(
-    await sb.auth.signUp({
-      email: toEmail(username),
-      password,
-      options: {
-        data: { username, first_name: firstName.trim(), last_name: lastName.trim(), ...(email && { contact_email: email }) },
-      },
-    })
-  )
-  if (!data.session) throw new Error('La cuenta se creó pero falta confirmarla. Probá entrar en un rato.')
-  return data.user
+  return { username, email, password, firstName: firstName.trim(), lastName: lastName.trim() }
+}
+/** Paso 1 del registro: manda un código al mail. */
+export async function sendSignupCode(form) {
+  const f = checkSignUp(form)
+  await server('signup_code', { username: f.username, email: f.email }, 'cuenta')
+  return f.email
+}
+/** Paso 2 del registro: con el código, crea la cuenta y entra. */
+export async function signUpWithCode(form, code) {
+  const f = checkSignUp(form)
+  await server('signup', { ...f, code }, 'cuenta')
+  return signIn(f.username, f.password)
+}
+
+// ---------- Olvidé mi contraseña ----------
+/** Manda un código al mail confirmado de la cuenta (usuario o mail). */
+export const sendRecoveryCode = (ident) => server('recover_code', { ident: normalizeEmail(ident) }, 'cuenta')
+/** Con el código, cambia la contraseña y entra. */
+export async function recoverPassword(ident, code, password) {
+  if (password.length < 6) throw new Error('La contraseña tiene que tener al menos 6 caracteres.')
+  const { username } = await server('recover', { ident: normalizeEmail(ident), code, password }, 'cuenta')
+  return signIn(username, password)
 }
 export const signOut = () => sb.auth.signOut()
 
@@ -101,26 +111,24 @@ export async function authInfo() {
   }
 }
 
-/** El mail para entrar (solo lo ve el dueño). '' si no cargó ninguno. */
+/** Mi mail (solo lo ve el dueño) y si está confirmado. email '' si no cargó ninguno. */
 export async function getMyEmail(userId) {
-  const row = check(await sb.from('account_emails').select('email').eq('user_id', userId).maybeSingle())
-  return row?.email ?? ''
+  const row = check(await sb.from('account_emails').select('email, verified').eq('user_id', userId).maybeSingle())
+  return { email: row?.email ?? '', verified: Boolean(row?.verified) }
 }
-/** Guarda, cambia o (con '') borra el mail para entrar. */
-export async function setMyEmail(userId, rawEmail) {
+/** Manda un código para cargar o cambiar el mail de mi cuenta. */
+export async function sendEmailCode(rawEmail) {
   const email = normalizeEmail(rawEmail)
+  if (!email) throw new Error('Escribí tu mail.')
   const invalid = validateEmail(email)
   if (invalid) throw new Error(invalid)
-  if (!email) {
-    check(await sb.from('account_emails').delete().eq('user_id', userId))
-    return ''
-  }
-  const { error } = await sb
-    .from('account_emails')
-    .upsert({ user_id: userId, email, updated_at: new Date().toISOString() })
-  if (error?.code === '23505') throw new Error('Ese mail ya está en uso en otra cuenta.')
-  if (error) throw new Error(explain(error))
+  await server('email_code', { email }, 'cuenta')
   return email
+}
+/** Con el código, el mail queda guardado y confirmado. */
+export async function confirmEmail(email, code) {
+  await server('email_verify', { email: normalizeEmail(email), code }, 'cuenta')
+  return { email: normalizeEmail(email), verified: true }
 }
 
 export async function getProfile(id) {
@@ -234,9 +242,9 @@ export function subscribeFriendships(myId, cb) {
 }
 
 // ---------- Partidas online ----------
-async function server(op, payload = {}) {
+async function server(op, payload = {}, fn = 'truco') {
   // Se ejecuta en la misma región que la base de datos: cada jugada hace menos viajes largos
-  const { data, error } = await sb.functions.invoke('truco', { body: { op, ...payload }, region: FunctionRegion.UsWest2 })
+  const { data, error } = await sb.functions.invoke(fn, { body: { op, ...payload }, region: FunctionRegion.UsWest2 })
   if (error) {
     let msg = error.message
     try {

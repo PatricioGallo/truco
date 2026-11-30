@@ -10,6 +10,7 @@ import NewOnline from './components/NewOnline.jsx'
 import OnlineRoom from './components/OnlineRoom.jsx'
 import Avatar from './components/Avatar.jsx'
 import Icon from './components/Icon.jsx'
+import EmailReminder from './components/EmailReminder.jsx'
 import CpuSetup from './components/CpuSetup.jsx'
 import OnlineHome from './components/OnlineHome.jsx'
 import { RankingScreen, LevelPanel, HomeRanking } from './components/Ranking.jsx'
@@ -378,6 +379,17 @@ function Home({ profile, friends, rooms, local, onCpu, onOnline, onRanking, onOp
         </section>
       )}
 
+      <EmailReminder
+        userId={profile.id}
+        onOpen={() => {
+          try {
+            localStorage.setItem('truco.settingsTab', 'cuenta')
+          } catch {
+            /* sin storage */
+          }
+          onSettings()
+        }}
+      />
       <HomeRanking
         profile={profile}
         refresh={rooms.filter((r) => r.status === 'finished').length}

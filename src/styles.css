@@ -1048,3 +1048,21 @@ html { background: var(--wood-2); }
 .login-or::before, .login-or::after { content: ''; flex: 1; height: 1px; background: rgb(201 162 75 / 0.3); }
 .google-linked { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 12px; border-radius: 12px; background: rgb(255 255 255 / 0.06); word-break: break-all; }
 .form-error.floating { cursor: pointer; }
+
+/* Mail confirmado con código */
+.login-step-title { margin: 0; font-family: 'Alfa Slab One', serif; font-weight: 400; font-size: 1.35rem; color: var(--cream); }
+.login-form > .muted.small { margin: 0; }
+.code-input { text-align: center; font-family: 'Alfa Slab One', serif; font-size: 1.8rem !important; letter-spacing: 0.4em; padding-left: 0.4em !important; }
+.link-btn { align-self: center; padding: 6px 8px; font-weight: 700; font-size: 0.92rem; color: var(--brass-2); text-decoration: underline; text-underline-offset: 3px; background: none; }
+.link-btn:disabled { opacity: 0.5; }
+.login-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.email-code { display: flex; flex-direction: column; gap: 10px; }
+.email-code .small { margin: 0; }
+.email-current { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 10px 12px; border-radius: 12px; background: rgb(255 255 255 / 0.06); word-break: break-all; }
+.email-state { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 800; background: rgb(194 58 46 / 0.25); color: #ffb4a8; }
+.email-state.is-ok { background: rgb(46 125 79 / 0.3); color: #9fe0b5; }
+.email-state .icon { vertical-align: 0; }
+.email-reminder { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; box-shadow: inset 0 0 0 2px rgb(227 196 120 / 0.55); }
+.email-reminder p { margin: 4px 0 10px; }
+.email-reminder-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: rgb(0 0 0 / 0.3); color: var(--brass-2); }
+.email-reminder-actions { display: flex; gap: 8px; flex-wrap: wrap; }

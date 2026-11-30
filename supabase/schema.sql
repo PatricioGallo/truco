@@ -419,3 +419,60 @@ begin
   return new;
 end;
 $function$;
+
+-- Mail confirmado con código: para recuperar la contraseña.
+-- Solo el servidor (Edge Function "cuenta") puede marcar un mail como confirmado.
+alter table public.account_emails add column if not exists verified boolean not null default false;
+
+create or replace function public.account_emails_guard()
+returns trigger
+language plpgsql
+as $$
+begin
+  -- Desde la app (o el Sudoku) se puede cargar o cambiar el mail, pero queda sin confirmar
+  if current_user in ('anon', 'authenticated') then
+    if tg_op = 'UPDATE' and new.email = old.email then
+      new.verified := old.verified;
+    else
+      new.verified := false;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger account_emails_guard
+before insert or update on public.account_emails
+for each row execute function public.account_emails_guard();
+
+-- Códigos de 6 números que se mandan por mail (se guardan cifrados)
+create table if not exists public.truco_email_codes (
+  id bigint generated always as identity primary key,
+  email text not null,
+  purpose text not null check (purpose in ('signup', 'change', 'recover')),
+  user_id uuid references auth.users (id) on delete cascade,
+  code_hash text not null,
+  attempts int not null default 0,
+  used_at timestamptz,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists truco_email_codes_lookup on public.truco_email_codes (email, purpose, created_at desc);
+alter table public.truco_email_codes enable row level security;
+revoke all on public.truco_email_codes from anon, authenticated;
+
+-- ¿De quién es este mail? (cuenta con mail cargado o cuenta de Google). Solo para el servidor.
+create or replace function public.truco_email_owner(p_email text)
+returns uuid
+language sql
+stable
+security definer
+set search_path to 'public'
+as $$
+  select coalesce(
+    (select user_id from public.account_emails where email = lower(trim(p_email))),
+    (select id from auth.users where lower(email) = lower(trim(p_email)) limit 1)
+  );
+$$;
+revoke execute on function public.truco_email_owner(text) from public, anon, authenticated;
+grant execute on function public.truco_email_owner(text) to service_role;

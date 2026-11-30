@@ -3,29 +3,113 @@ import * as api from '@api'
 import Card from './Card.jsx'
 import GoogleButton from './GoogleButton.jsx'
 
+/** Campo para el código de 6 números que llega por mail. */
+export function CodeInput({ value, onChange }) {
+  return (
+    <label className="field">
+      <span>Código de 6 números</span>
+      <input
+        className="code-input"
+        value={value}
+        onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 6))}
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        pattern="[0-9]{6}"
+        placeholder="000000"
+        autoFocus
+        required
+      />
+    </label>
+  )
+}
+
+const EMPTY = { username: '', password: '', repeat: '', firstName: '', lastName: '', email: '' }
+
+/**
+ * Entrada: con Google o con usuario.
+ * - Entrar: usuario (o mail) y contraseña.
+ * - Crear cuenta: datos + mail obligatorio → código que llega al mail → cuenta creada.
+ * - Olvidé mi contraseña: usuario o mail → código → contraseña nueva.
+ */
 export default function Login() {
-  const [mode, setMode] = useState('login')
-  const [form, setForm] = useState({ username: '', password: '', firstName: '', lastName: '', email: '' })
+  const [mode, setMode] = useState('login') // login | signup | recover
+  const [step, setStep] = useState('form') // form | code
+  const [form, setForm] = useState(EMPTY)
+  const [code, setCode] = useState('')
+  const [sentTo, setSentTo] = useState('')
   const [error, setError] = useState('')
+  const [info, setInfo] = useState('')
   const [loading, setLoading] = useState(false)
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
   const signup = mode === 'signup'
+  const recover = mode === 'recover'
 
-  const submit = async (e) => {
-    e.preventDefault()
+  const go = (m) => {
+    setMode(m)
+    setStep('form')
+    setCode('')
+    setError('')
+    setInfo('')
+  }
+
+  const run = async (fn) => {
     setLoading(true)
     setError('')
+    setInfo('')
     try {
-      if (signup) await api.signUp(form)
-      else await api.signIn(form.username, form.password)
+      await fn()
     } catch (err) {
       setError(err.message)
+    } finally {
       setLoading(false)
     }
   }
 
+  const sendCode = () =>
+    run(async () => {
+      if (signup) setSentTo(await api.sendSignupCode(form))
+      else {
+        if (!form.username.trim()) throw new Error('Escribí tu usuario o tu mail.')
+        await api.sendRecoveryCode(form.username)
+        setSentTo('')
+      }
+      setStep('code')
+      setCode('')
+    })
+
+  const submit = (e) => {
+    e.preventDefault()
+    if (mode === 'login') return run(() => api.signIn(form.username, form.password))
+    if (step === 'form') return sendCode()
+    if (signup) return run(() => api.signUpWithCode(form, code))
+    if (form.password !== form.repeat) return setError('Las dos contraseñas no coinciden.')
+    return run(() => api.recoverPassword(form.username, code, form.password))
+  }
+
+  const resend = () => run(async () => {
+    if (signup) await api.sendSignupCode(form)
+    else await api.sendRecoveryCode(form.username)
+    setInfo('Te mandamos un código nuevo.')
+  })
+
+  const label = loading
+    ? mode === 'login'
+      ? 'Entrando…'
+      : step === 'form'
+        ? 'Mandando el código…'
+        : signup
+          ? 'Creando cuenta…'
+          : 'Cambiando…'
+    : mode === 'login'
+      ? 'Entrar'
+      : step === 'form'
+        ? 'Mandarme el código'
+        : signup
+          ? 'Crear cuenta'
+          : 'Cambiar contraseña y entrar'
+
   return (
-    <div className={`screen login ${signup ? 'is-signup' : ''}`}>
+    <div className={`screen login ${signup || recover ? 'is-signup' : ''}`}>
       <div className="home-hero">
         <div className="hero-cards" aria-hidden="true">
           <Card id="1e" size="lg" className="fan fan-1" />
@@ -36,74 +120,142 @@ export default function Login() {
       </div>
 
       <form className="login-form" onSubmit={submit}>
-        <GoogleButton onClick={api.signInWithGoogle} onError={setError} />
-        <p className="login-or">
-          <span>o con tu usuario</span>
-        </p>
-        <div className="segmented" role="tablist">
-          <button type="button" role="tab" aria-selected={!signup} onClick={() => (setMode('login'), setError(''))}>
-            Entrar
-          </button>
-          <button type="button" role="tab" aria-selected={signup} onClick={() => (setMode('signup'), setError(''))}>
-            Crear cuenta
-          </button>
-        </div>
-        <label className="field">
-          <span>{signup ? 'Usuario' : 'Usuario o mail'}</span>
-          <input
-            value={form.username}
-            onChange={set('username')}
-            autoComplete="username"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck="false"
-            required
-          />
-        </label>
-        {signup && (
-          <div className="field-row">
-            <label className="field">
-              <span>Nombre</span>
-              <input value={form.firstName} onChange={set('firstName')} autoComplete="given-name" maxLength={40} />
-            </label>
-            <label className="field">
-              <span>Apellido</span>
-              <input value={form.lastName} onChange={set('lastName')} autoComplete="family-name" maxLength={40} />
-            </label>
-          </div>
+        {!recover && step === 'form' && (
+          <>
+            <GoogleButton onClick={api.signInWithGoogle} onError={setError} />
+            <p className="login-or">
+              <span>o con tu usuario</span>
+            </p>
+            <div className="segmented" role="tablist">
+              <button type="button" role="tab" aria-selected={!signup} onClick={() => go('login')}>
+                Entrar
+              </button>
+              <button type="button" role="tab" aria-selected={signup} onClick={() => go('signup')}>
+                Crear cuenta
+              </button>
+            </div>
+          </>
         )}
-        {signup && (
+
+        {recover && step === 'form' && (
+          <>
+            <h2 className="login-step-title">¿Olvidaste tu contraseña?</h2>
+            <p className="muted small">
+              Escribí tu usuario o tu mail. Te mandamos un código al mail confirmado de tu cuenta.
+            </p>
+          </>
+        )}
+
+        {step === 'code' && (
+          <>
+            <h2 className="login-step-title">{signup ? 'Revisá tu mail' : 'Elegí una contraseña nueva'}</h2>
+            <p className="muted small">
+              {signup ? (
+                <>
+                  Te mandamos un código a <b>{sentTo}</b>. Si no aparece, mirá en spam o promociones.
+                </>
+              ) : (
+                'Si la cuenta tiene un mail confirmado, te llegó un código. Si no aparece, mirá en spam o promociones.'
+              )}
+            </p>
+            <CodeInput value={code} onChange={setCode} />
+          </>
+        )}
+
+        {step === 'form' && (
           <label className="field">
-            <span>Mail (opcional, para entrar con él)</span>
+            <span>{signup ? 'Usuario' : 'Usuario o mail'}</span>
             <input
-              type="email"
-              value={form.email}
-              onChange={set('email')}
-              autoComplete="email"
+              value={form.username}
+              onChange={set('username')}
+              autoComplete="username"
               autoCapitalize="none"
+              autoCorrect="off"
               spellCheck="false"
+              required
             />
           </label>
         )}
-        <label className="field">
-          <span>Contraseña</span>
-          <input
-            type="password"
-            value={form.password}
-            onChange={set('password')}
-            autoComplete={signup ? 'new-password' : 'current-password'}
-            minLength={signup ? 6 : undefined}
-            required
-          />
-        </label>
+
+        {signup && step === 'form' && (
+          <>
+            <div className="field-row">
+              <label className="field">
+                <span>Nombre</span>
+                <input value={form.firstName} onChange={set('firstName')} autoComplete="given-name" maxLength={40} />
+              </label>
+              <label className="field">
+                <span>Apellido</span>
+                <input value={form.lastName} onChange={set('lastName')} autoComplete="family-name" maxLength={40} />
+              </label>
+            </div>
+            <label className="field">
+              <span>Mail (te mandamos un código para confirmarlo)</span>
+              <input
+                type="email"
+                value={form.email}
+                onChange={set('email')}
+                autoComplete="email"
+                autoCapitalize="none"
+                spellCheck="false"
+                required
+              />
+            </label>
+          </>
+        )}
+
+        {/* Contraseña: al entrar, al crear la cuenta, y la nueva al recuperar */}
+        {((!recover && step === 'form') || (recover && step === 'code')) && (
+          <label className="field">
+            <span>{recover ? 'Contraseña nueva' : 'Contraseña'}</span>
+            <input
+              type="password"
+              value={form.password}
+              onChange={set('password')}
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              minLength={mode === 'login' ? undefined : 6}
+              required
+            />
+          </label>
+        )}
+        {recover && step === 'code' && (
+          <label className="field">
+            <span>Repetila</span>
+            <input type="password" value={form.repeat} onChange={set('repeat')} autoComplete="new-password" minLength={6} required />
+          </label>
+        )}
+
         {error && (
           <p className="form-error" role="alert">
             {error}
           </p>
         )}
-        <button className="btn btn-primary" disabled={loading}>
-          {loading ? (signup ? 'Creando cuenta…' : 'Entrando…') : signup ? 'Crear cuenta' : 'Entrar'}
+        {info && <p className="muted small center">{info}</p>}
+
+        <button className="btn btn-primary" disabled={loading || (step === 'code' && code.length < 6)}>
+          {label}
         </button>
+
+        {mode === 'login' && (
+          <button type="button" className="link-btn" onClick={() => go('recover')}>
+            ¿Olvidaste tu contraseña?
+          </button>
+        )}
+        {step === 'code' && (
+          <span className="login-links">
+            <button type="button" className="link-btn" onClick={resend} disabled={loading}>
+              Mandar otro código
+            </button>
+            <button type="button" className="link-btn" onClick={() => (setStep('form'), setError(''), setInfo(''))}>
+              {signup ? 'Cambiar el mail' : 'Volver'}
+            </button>
+          </span>
+        )}
+        {recover && step === 'form' && (
+          <button type="button" className="link-btn" onClick={() => go('login')}>
+            Volver a entrar
+          </button>
+        )}
       </form>
     </div>
   )

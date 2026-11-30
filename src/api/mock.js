@@ -51,18 +51,29 @@ export async function signIn(raw, password) {
   emitAuth({ id: u.id })
   return { id: u.id }
 }
-export async function signUp({ username: raw, password, firstName = '', lastName = '', email: rawEmail = '' }) {
-  await net()
+function checkSignUp({ username: raw, password, firstName = '', lastName = '', email: rawEmail = '' }) {
   const username = normalizeUsername(raw)
   const email = normalizeEmail(rawEmail)
+  if (!email) throw new Error('Falta el mail: lo vas a necesitar si te olvidás la contraseña.')
   const invalid = validateSignUp({ username, password, firstName, lastName }) || validateEmail(email)
   if (invalid) throw new Error(invalid)
   const d = db()
   if (Object.values(d.users).some((x) => x.username === username)) throw new Error('Ese usuario ya existe. Elegí otro.')
-  if (email && Object.values(d.users).some((x) => x.email === email)) throw new Error('Ese mail ya está en uso en otra cuenta.')
+  if (Object.values(d.users).some((x) => x.email === email)) throw new Error('Ese mail ya está en uso en otra cuenta.')
+  return { username, email, password, firstName: firstName.trim(), lastName: lastName.trim() }
+}
+export async function sendSignupCode(form) {
+  await net()
+  return checkSignUp(form).email
+}
+export async function signUpWithCode(form, code) {
+  await net()
+  checkCode(code)
+  const { username, email, password, firstName, lastName } = checkSignUp(form)
+  const d = db()
   const id = crypto.randomUUID()
-  d.users[id] = { id, username, password, email: email || null }
-  d.profiles[id] = { id, username, first_name: firstName.trim() || null, last_name: lastName.trim() || null, avatar_url: null }
+  d.users[id] = { id, username, password, email, emailVerified: true }
+  d.profiles[id] = { id, username, first_name: firstName || null, last_name: lastName || null, avatar_url: null }
   save(d)
   sessionStorage.setItem(SESSION, id)
   emitAuth({ id })
@@ -81,21 +92,49 @@ export async function signOut() {
   sessionStorage.removeItem(SESSION)
   emitAuth(null)
 }
+// En el modo de prueba no se mandan mails: el código siempre es 123456
+const MOCK_CODE = '123456'
+const checkCode = (code) => {
+  if (String(code).trim() !== MOCK_CODE) throw new Error('Código incorrecto. (En el modo de prueba es 123456.)')
+}
 export async function getMyEmail(id) {
   await net()
-  return db().users[id]?.email || ''
+  const u = db().users[id]
+  return { email: u?.email || '', verified: Boolean(u?.email && u?.emailVerified) }
 }
-export async function setMyEmail(id, rawEmail) {
+export async function sendEmailCode(rawEmail) {
   await net()
   const email = normalizeEmail(rawEmail)
+  if (!email) throw new Error('Escribí tu mail.')
   const invalid = validateEmail(email)
   if (invalid) throw new Error(invalid)
-  const d = db()
-  if (email && Object.values(d.users).some((x) => x.id !== id && x.email === email))
-    throw new Error('Ese mail ya está en uso en otra cuenta.')
-  d.users[id].email = email || null
-  save(d)
+  const me = session()
+  if (Object.values(db().users).some((x) => x.id !== me && x.email === email)) throw new Error('Ese mail ya está en uso en otra cuenta.')
   return email
+}
+export async function confirmEmail(rawEmail, code) {
+  await net()
+  checkCode(code)
+  const d = db()
+  d.users[session()].email = normalizeEmail(rawEmail)
+  d.users[session()].emailVerified = true
+  save(d)
+  return { email: normalizeEmail(rawEmail), verified: true }
+}
+export async function sendRecoveryCode() {
+  await net()
+}
+export async function recoverPassword(ident, code, password) {
+  await net()
+  checkCode(code)
+  if (password.length < 6) throw new Error('La contraseña tiene que tener al menos 6 caracteres.')
+  const d = db()
+  const id = normalizeEmail(ident)
+  const u = Object.values(d.users).find((x) => x.username === id || (x.email === id && x.emailVerified))
+  if (!u) throw new Error('El código venció. Pedí uno nuevo.')
+  u.password = password
+  save(d)
+  return signIn(u.username, password)
 }
 export async function getProfile(id) {
   await net()
