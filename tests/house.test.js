@@ -1,21 +1,50 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createRoom, joinRoom, actRoom, houseRoom, finishRoom, viewForUser, timeoutRoom } from '../src/server/rooms.js'
+import { createRoom, joinRoom, actRoom, houseRoom, finishRoom, viewForUser, timeoutRoom, houseHostDecide, kickedView } from '../src/server/rooms.js'
 import { legalActions } from '../src/engine/game.js'
 import { rateRoom } from '../src/server/ranking.js'
 
 const BOT = 'bot-1', P = 'persona'
 
-/** Mesa pública de la casa con una persona sentada (ya arrancada). */
-function table(now = 1000) {
+/** Mesa pública de la casa con una persona sentada, en la sala de espera. */
+function lobby(now = 1000) {
   const r = createRoom({ id: 'r', code: 'ABCDE', hostId: BOT, players: 2, visibility: 'public', hostBot: 'normal', now })
   return joinRoom(r, P, now)
 }
+/** La misma mesa, ya arrancada por el anfitrión de la casa (en el momento `now`). */
+function table(now = 1000) {
+  return houseHostDecide({ ...lobby(now), houseDecideAt: now }, now, { kickChance: 0 }).room
+}
 
-test('la mesa de la casa arranca cuando se sienta una persona', () => {
-  const r = table()
-  assert.equal(r.status, 'playing')
-  assert.equal(r.seats[0].bot, 'normal')
+test('la mesa de la casa: quien entra espera y el anfitrión decide a los 3 a 10 segundos', () => {
+  const r = lobby(1000)
+  assert.equal(r.status, 'waiting')
+  assert.equal(viewForUser(r, P).hostStarts, true) // para la persona es igual que cualquier mesa
+  assert.ok(r.houseDecideAt >= 4000 && r.houseDecideAt <= 11000, `decide a los ${r.houseDecideAt - 1000} ms`)
+  assert.equal(houseHostDecide(r, r.houseDecideAt - 1), null, 'antes de tiempo no decide')
+  assert.equal(JSON.stringify(viewForUser(r, P)).includes('houseDecideAt'), false)
+  const started = houseHostDecide(r, r.houseDecideAt, { kickChance: 0 })
+  assert.equal(started.room.status, 'playing')
+  assert.equal(started.kicked, null)
+  assert.equal(started.room.seats[0].bot, 'normal')
+})
+
+test('la mesa de la casa: a veces el anfitrión saca a quien entró', () => {
+  const r = lobby(1000)
+  const out = houseHostDecide(r, r.houseDecideAt, { kickChance: 1 })
+  assert.equal(out.kicked, P)
+  assert.equal(out.room.status, 'waiting')
+  assert.equal(out.room.seats[1].type, 'open')
+  assert.equal(out.room.houseDecideAt, undefined)
+  assert.equal(kickedView(out.room, P).status, 'kicked')
+  assert.throws(() => joinRoom(out.room, P), /te sacó/)
+})
+
+test('la mesa de la casa sin nadie de verdad no decide', () => {
+  const r = createRoom({ id: 'r', code: 'X', hostId: BOT, players: 2, visibility: 'public', hostBot: 'normal', now: 0 })
+  const full = joinRoom(r, 'bot-2', 0, { bot: 'normal' })
+  assert.equal(full.houseDecideAt, undefined)
+  assert.equal(houseHostDecide(full, 1e9), null)
 })
 
 test('la marca de la casa nunca le llega a la persona', () => {

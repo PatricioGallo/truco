@@ -20,6 +20,7 @@ import {
   kickRoom,
   kickedView,
   hostStarts,
+  houseHostDecide,
   actRoom,
   timeoutRoom,
   viewForUser,
@@ -80,6 +81,7 @@ async function notifyStarted(room: any, actorId: string) {
 /** Avisa al anfitrión que alguien se sentó en su mesa pública (él decide si arranca o lo saca). */
 async function notifyJoined(room: any, joinerId: string) {
   if (room.status !== 'waiting' || !hostStarts(room) || joinerId === room.hostId) return
+  if (room.seats[0]?.bot) return // anfitrión de la casa: decide solo
   const full = room.seats.every((s: any) => s.type === 'cpu' || (s.type === 'user' && s.joined))
   await sendPush(admin, [room.hostId], 'invites', {
     title: full ? 'Tu mesa está llena' : 'Se sumó alguien a tu mesa',
@@ -152,6 +154,33 @@ async function leaveOtherWaiting(userIds: string[], keepId: string) {
       console.error('salir de otra sala', row.room_id, e)
     }
   }
+}
+
+/**
+ * El anfitrión de la casa decide si arranca o saca a alguien (si ya le toca).
+ * Saca más seguido cuanto más lejos está el nivel de quien entró: como haría una persona.
+ */
+async function decideHouseHost(prev: any, now = Date.now()) {
+  if (prev.status !== 'waiting' || !prev.seats[0]?.bot || prev.houseDecideAt == null || now < prev.houseDecideAt) return null
+  const humans = humanUserIds(prev)
+  const { data } = await admin.from('truco_ratings').select('user_id, points').in('user_id', [prev.hostId, ...humans])
+  const points = new Map((data ?? []).map((r: any) => [r.user_id, r.points]))
+  const lv = (id: string) => levelOf(points.get(id) ?? 0).level
+  let kickId: string | null = null
+  let gap = -1
+  for (const id of humans) {
+    const g = Math.abs(lv(id) - lv(prev.hostId))
+    if (g > gap) (gap = g), (kickId = id)
+  }
+  const kickChance = Math.min(0.45, 0.08 + 0.08 * Math.max(0, gap - 2))
+  const out = houseHostDecide(prev, now, { kickChance, kickId })
+  if (!out) return null
+  await save(out.room, prev.version, out.kicked ? [{ user_id: out.kicked, view: kickedView(out.room, out.kicked) }] : [])
+  if (out.room.status === 'playing') {
+    await notifyStarted(out.room, prev.hostId)
+    await leaveOtherWaiting(humanUserIds(out.room), out.room.id)
+  }
+  return out
 }
 
 /** Al terminar una mesa pública, actualiza el ranking de quienes jugaron (una sola vez por partida). */
@@ -289,6 +318,17 @@ async function botsTick() {
     const winner = Math.random() < p0 ? 0 : 1
     const done = { ...st, status: 'finished', match: { winner, config: { target: st.target } }, version: st.version + 1 }
     await trySave(done, st.version, `fin de mesa en juego ${r.id}`)
+  }
+
+  // 2b. Mesas de la casa llenas: el anfitrión decide (por si nadie está mirando la sala)
+  for (const r of rooms) {
+    if (r.status !== 'waiting' || !r.state.seats?.[0]?.bot || r.state.houseDecideAt == null || now < r.state.houseDecideAt) continue
+    try {
+      const out = await decideHouseHost(r.state, now)
+      if (out) log.push(`${out.kicked ? 'saca a alguien en' : 'arranca'} ${r.id}`)
+    } catch (e) {
+      console.error('casa decide', e)
+    }
   }
 
   // 3. Alguien espera solo en una mesa pública: se sienta alguien de la casa (entre 30 y 60 s)
@@ -512,6 +552,12 @@ Deno.serve(async (req) => {
         // La app de quien espera pregunta si ya jugó el otro (no avisa nada si todavía no)
         const prev = await load({ id: body.roomId })
         if (seatOf(prev, userId) === -1) throw new UserError('No estás en esta partida')
+        if (prev.status === 'waiting') {
+          // En la sala: el anfitrión de la casa decide si arranca o saca a alguien
+          const out = await decideHouseHost(prev)
+          if (!out) return json({ view: null })
+          return json({ view: out.kicked === userId ? kickedView(out.room, userId) : viewForUser(out.room, userId) })
+        }
         const next = houseRoom(prev, Date.now())
         if (!next) return json({ view: null })
         await save(next, prev.version)

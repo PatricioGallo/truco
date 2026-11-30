@@ -61,6 +61,27 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
     }
   }, [room.id, room.version, room.status, myMove, handOver]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // En la sala llena, esperando al anfitrión: cada 2,5 segundos pregunta si ya decidió
+  // (si el anfitrión es de la casa, decide en ese momento: arranca o saca a alguien)
+  const waitingHost =
+    room.status === 'waiting' &&
+    room.hostId !== profile.id &&
+    room.seats.every((s) => s.type === 'cpu' || (s.type === 'user' && s.joined))
+  useEffect(() => {
+    if (!waitingHost) return
+    let alive = true
+    const id = setInterval(() => {
+      api
+        .nudgeRoom(room.id)
+        .then((v) => alive && v && v.version > room.version && onView(v))
+        .catch(() => {})
+    }, 2500)
+    return () => {
+      alive = false
+      clearInterval(id)
+    }
+  }, [room.id, room.version, waitingHost]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Por si se pierde un aviso en tiempo real: cada 4 segundos se fija si hay algo nuevo
   useEffect(() => {
     if (room.status !== 'playing' && room.status !== 'waiting') return

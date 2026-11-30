@@ -69,19 +69,45 @@ const isHouse = (s) => s.type === 'user' && Boolean(s.bot) && !s.away
 /** ¿Están todos sentados? (la compu o personas que ya entraron) */
 export const roomFull = (room) => room.seats.every((s) => s.type === 'cpu' || (s.type === 'user' && s.joined))
 /**
- * En las públicas de una persona, la partida la arranca el anfitrión cuando ve quién se sentó
- * (así nadie cae de sorpresa en una mesa de otro nivel). Las de la casa arrancan solas.
+ * En las públicas, la partida la arranca el anfitrión cuando ve quién se sentó
+ * (así nadie cae de sorpresa en una mesa de otro nivel). Si el anfitrión es de la casa,
+ * decide solo después de unos segundos, como una persona (ver houseHostDecide).
  */
-export const hostStarts = (room) => room.visibility === 'public' && !room.seats[0]?.bot
+export const hostStarts = (room) => room.visibility === 'public'
 
-function maybeStart(room, now = Date.now(), { force = false } = {}) {
+function maybeStart(room, now = Date.now(), { force = false, random = Math.random } = {}) {
   if (room.status === 'waiting' && roomFull(room) && (force || !hostStarts(room))) {
     room.status = 'playing'
     room.match = deal(createMatch({ players: room.players, flor: room.flor, target: room.target ?? 30 }))
+    delete room.houseDecideAt
     runCpu(room)
     scheduleHouse(room, now)
-  }
+  } else if (room.status === 'waiting') scheduleHouseHost(room, now, random)
   return room
+}
+
+// ---------- Anfitrión de la casa ----------
+/** Cuándo decide el anfitrión de la casa (arrancar o sacar a alguien): con la mesa llena, a los 3 a 10 segundos. */
+function scheduleHouseHost(room, now = Date.now(), random = Math.random) {
+  const decides = room.visibility === 'public' && Boolean(room.seats[0]?.bot) && roomFull(room) && humanUserIds(room).length > 0
+  if (!decides) delete room.houseDecideAt
+  else if (room.houseDecideAt == null) room.houseDecideAt = now + 3000 + Math.round(random() * 7000)
+}
+
+/**
+ * El anfitrión de la casa decide: casi siempre arranca; a veces saca a alguien (más seguido si
+ * hay mucha diferencia de nivel; eso lo calcula el servidor y llega en `kickChance` / `kickId`).
+ * Devuelve { room, kicked } o null si todavía no le toca decidir.
+ */
+export function houseHostDecide(prev, now = Date.now(), { kickChance = 0.1, kickId = null, random = Math.random } = {}) {
+  if (prev.status !== 'waiting' || !prev.seats[0]?.bot || prev.houseDecideAt == null || now < prev.houseDecideAt) return null
+  const humans = humanUserIds(prev)
+  if (!roomFull(prev) || !humans.length) return null
+  if (random() < kickChance) {
+    const target = humans.includes(kickId) ? kickId : humans[Math.floor(random() * humans.length)]
+    return { room: kickRoom(prev, prev.hostId, target, now), kicked: target }
+  }
+  return { room: startRoom(prev, prev.hostId, now), kicked: null }
 }
 
 // ---------- Jugadores de la casa ----------
@@ -231,6 +257,7 @@ export function kickRoom(prev, hostId, userId, now = Date.now()) {
   room.seats[seat] = { type: 'open' }
   room.seats = room.seats.map((s) => (s.type === 'user' && !s.joined && s.invitedBy === userId ? { type: 'open' } : s))
   if (room.visibility === 'public') room.kicked = [...(room.kicked ?? []), userId]
+  delete room.houseDecideAt // ya no está llena
   room.version++
   room.turnAt = now
   return room
@@ -250,6 +277,7 @@ export function leaveRoom(prev, userId, now = Date.now()) {
     // Si había invitado a un compañero que todavía no entró, ese lugar también se libera
     room.seats = room.seats.map((s) => (s.type === 'user' && !s.joined && s.invitedBy === userId ? { type: 'open' } : s))
   }
+  delete room.houseDecideAt // ya no está llena
   room.version++
   room.turnAt = now
   return room
