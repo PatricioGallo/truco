@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import * as api from '@api'
 import { legalActions, apply } from '../engine/game.js'
 import { TURN_MS } from '../server/rooms.js'
@@ -19,6 +20,7 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
   const [optimistic, setOptimistic] = useState(null) // jugada propia mostrada antes de que conteste el servidor
   const [deadline, setDeadline] = useState(null)
   const [levels, setLevels] = useState({}) // puntos (y nivel) de quienes están en la mesa
+  const [quitting, setQuitting] = useState(false) // cartel de "¿Abandonar la partida?"
   // Las jugadas que llegan juntas (la compu por alguien) se muestran de a una
   const staged = useStagedMatch(room.match)
   // Chat de la partida: mensajes y globitos arriba del nombre de quien habla
@@ -261,6 +263,13 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
     run(async () => onView(await api.actRoom(room.id, a)))
   }
   const away = room.seats[room.mySeat]?.away && room.status === 'playing'
+  const abandon = () =>
+    run(async () => {
+      await api.actRoom(room.id, { type: 'leave' })
+      await api.dismissRoom(room.id)
+      setQuitting(false)
+      onBack()
+    })
   return (
     <>
       {error && <p className="form-error floating">{error}</p>}
@@ -279,7 +288,16 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
         names={names}
         bubbles={bubbles}
         chatBubbles={chat.bubbles}
-        headerExtra={<ChatButton chat={chat} />}
+        headerExtra={
+          <>
+            <ChatButton chat={chat} />
+            {room.status === 'playing' && (
+              <button className="chip chip-back" onClick={() => setQuitting(true)}>
+                Abandonar
+              </button>
+            )}
+          </>
+        }
         onAct={send}
         onNextHand={() => run(() => api.actRoom(room.id, { type: 'next' }).then(onView).catch(() => {}))}
         timer={{ deadline, total: TURN_MS, onExpire: expire }}
@@ -288,6 +306,9 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
         onQuit={() => (room.status === 'finished' ? (api.dismissRoom(room.id), onBack()) : onBack())}
         onBack={onBack}
       />
+      {quitting && room.status === 'playing' && (
+        <AbandonSheet isPublic={room.visibility === 'public'} busy={busy} error={error} onCancel={() => setQuitting(false)} onConfirm={abandon} />
+      )}
       <ChatPanel
         chat={chat}
         roomId={room.id}
@@ -299,5 +320,31 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
         }}
       />
     </>
+  )
+}
+
+/** Cartel para confirmar que se abandona la partida. */
+function AbandonSheet({ isPublic, busy, error, onCancel, onConfirm }) {
+  return createPortal(
+    <div className="sheet-backdrop" onClick={busy ? undefined : onCancel}>
+      <div className="sheet" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <h2>¿Abandonar la partida?</h2>
+        <p className="muted">
+          {isPublic
+            ? 'La partida sigue y la compu juega por vos. Si tu equipo pierde, perdés puntos; si gana, no sumás.'
+            : 'La partida se termina para todos.'}
+        </p>
+        {error && <p className="form-error">{error}</p>}
+        <div className="sheet-actions">
+          <button className="btn btn-ghost" onClick={onCancel} disabled={busy}>
+            Seguir jugando
+          </button>
+          <button className="btn btn-danger" onClick={onConfirm} disabled={busy}>
+            {busy ? 'Saliendo…' : 'Abandonar'}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
   )
 }

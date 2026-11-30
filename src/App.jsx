@@ -359,7 +359,7 @@ function Main({ profile, setProfile }) {
 
 function Home({ profile, friends, rooms, local, onCpu, onOnline, onRanking, onOpenPlayer, onProfile, onSettings, onAdmin, onOpenRoom, people, notif, notifHandlers }) {
   const invites = rooms.filter((r) => r.status === 'waiting' && r.seats[r.mySeat]?.type === 'user' && !r.seats[r.mySeat].joined)
-  const playing = rooms.filter((r) => r.status === 'playing').length
+  const playing = rooms.filter((r) => r.status === 'playing' && !r.seats[r.mySeat]?.left).length
   const hostName = (r) => {
     const p = people[r.seats[r.mySeat]?.invitedBy ?? r.hostId]
     return p ? displayName(p) : 'Un amigo'

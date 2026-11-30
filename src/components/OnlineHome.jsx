@@ -69,7 +69,10 @@ export default function OnlineHome({ profile, friends, rooms, onNew, onFriends, 
     }
   }
   const active = rooms.filter(
-    (r) => ['waiting', 'playing'].includes(r.status) && !(r.status === 'waiting' && !r.seats[r.mySeat]?.joined)
+    (r) =>
+      ['waiting', 'playing'].includes(r.status) &&
+      !(r.status === 'waiting' && !r.seats[r.mySeat]?.joined) &&
+      !r.seats[r.mySeat]?.left // abandonó: la compu termina por él, no es una partida suya en curso
   )
   const finished = rooms.filter((r) => r.status === 'finished').slice(0, 3)
 
