@@ -64,7 +64,7 @@ export default function App() {
 function Splash() {
   return (
     <div className="screen splash">
-      <h1 className="title">Truco</h1>
+      <h1 className="title">Trucazo</h1>
     </div>
   )
 }
@@ -313,7 +313,7 @@ function Home({ profile, friends, rooms, local, onCpu, onOnline, onRanking, onOp
   return (
     <main className="home">
       <header className="home-top">
-        <h1 className="title title-small">Truco</h1>
+        <h1 className="title title-small">Trucazo</h1>
         <span className="top-actions">
           <Bell notif={notif} {...notifHandlers} />
           <button className="bell" onClick={onSettings} aria-label="Configuración">

@@ -1,6 +1,6 @@
 # truco
 
-Truco argentino en React + Vite: contra la compu (1v1 y 2v2) y online con amigos.
+Trucazo (eltrucazo.com): truco argentino en React + Vite: contra la compu (1v1 y 2v2) y online con amigos.
 
 - Login con las mismas cuentas que el Sudoku (mismo proyecto de Supabase)
 - Buscador de jugadores, pedidos de amistad y lista de amigos

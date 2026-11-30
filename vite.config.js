@@ -13,8 +13,8 @@ export default defineConfig(({ mode }) => ({
       injectRegister: false, // se registra en main.jsx para buscar actualizaciones al volver a la app
       includeAssets: ['favicon.png', 'apple-touch-icon.png', 'naipes/*.webp'],
       manifest: {
-        name: 'Truco',
-        short_name: 'Truco',
+        name: 'Trucazo',
+        short_name: 'Trucazo',
         lang: 'es',
         start_url: './',
         scope: './',

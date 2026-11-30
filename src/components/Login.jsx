@@ -31,7 +31,7 @@ export default function Login() {
           <Card id="1b" size="lg" className="fan fan-2" />
           <Card id="7e" size="lg" className="fan fan-3" />
         </div>
-        <h1 className="title">Truco</h1>
+        <h1 className="title">Trucazo</h1>
       </div>
 
       <form className="login-form" onSubmit={submit}>

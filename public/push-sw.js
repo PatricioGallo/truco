@@ -9,7 +9,7 @@ self.addEventListener('push', (event) => {
     data = { body: event.data ? event.data.text() : '' }
   }
   event.waitUntil(
-    self.registration.showNotification(data.title || 'Truco', {
+    self.registration.showNotification(data.title || 'Trucazo', {
       body: data.body || '',
       icon: 'icon-192.png',
       badge: 'favicon.png',

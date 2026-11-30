@@ -38,7 +38,7 @@ export function InstallSteps({ os }) {
           Bajá y elegí <b>Agregar a inicio</b> (o "Agregar a pantalla de inicio").
         </li>
         <li>
-          Tocá <b>Agregar</b>. Listo: el Truco queda como una app más, con su ícono.
+          Tocá <b>Agregar</b>. Listo: el Trucazo queda como una app más, con su ícono.
         </li>
       </ol>
     )
@@ -52,7 +52,7 @@ export function InstallSteps({ os }) {
         Elegí <b>Instalar app</b> (o "Agregar a la pantalla principal").
       </li>
       <li>
-        Confirmá con <b>Instalar</b>. El Truco queda con su ícono, a pantalla completa y anda sin conexión contra la compu.
+        Confirmá con <b>Instalar</b>. El Trucazo queda con su ícono, a pantalla completa y anda sin conexión contra la compu.
       </li>
     </ol>
   )
@@ -119,7 +119,7 @@ export default function InstallBanner() {
       <div className="install-head">
         <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" className="install-icon" />
         <span className="install-text">
-          <b>Instalá el Truco en tu {os === 'ios' ? 'iPhone' : 'celular'}</b>
+          <b>Instalá el Trucazo en tu {os === 'ios' ? 'iPhone' : 'celular'}</b>
           <span>Se abre a pantalla completa, con su ícono, y te llegan los avisos.</span>
         </span>
         <button className="notif-close" onClick={dismiss} aria-label="Ahora no">

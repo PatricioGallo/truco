@@ -259,7 +259,7 @@ Deno.serve(async (req) => {
         return json({ ok: true })
 
       case 'push_test':
-        await sendPush(admin, [userId], 'test', { title: 'Truco', body: '¡Listo! Las notificaciones funcionan en este celular.' })
+        await sendPush(admin, [userId], 'test', { title: 'Trucazo', body: '¡Listo! Las notificaciones funcionan en este celular.' })
         return json({ ok: true, configured: Boolean(Deno.env.get('VAPID_PRIVATE_KEY')) })
 
       case 'dismiss':
