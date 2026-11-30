@@ -12,7 +12,7 @@ import Avatar from './components/Avatar.jsx'
 import Icon from './components/Icon.jsx'
 import EmailReminder from './components/EmailReminder.jsx'
 import { setMusicWanted, TRACKS, useMusicEnabled } from './music.js'
-import { voiceOf } from './voices.js'
+import { voiceOf, takePendingVoice } from './voices.js'
 import CpuSetup from './components/CpuSetup.jsx'
 import OnlineHome from './components/OnlineHome.jsx'
 import { RankingScreen, LevelPanel, HomeRanking } from './components/Ranking.jsx'
@@ -106,6 +106,11 @@ function Splash() {
 
 function Main({ profile, setProfile }) {
   const [screen, setScreen] = useState({ name: 'home' })
+  // Recién registrado: se guarda la voz que salió del formulario
+  useEffect(() => {
+    const v = takePendingVoice()
+    if (v && !profile.truco_voice) api.setMyVoice(profile.id, v).then(setProfile).catch(() => {})
+  }, [profile.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const go = (name, extra = {}) => setScreen({ name, ...extra })
   const openPlayer = (userId) => setScreen((s) => ({ name: 'player', userId, back: s }))
 

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SEX_OPTIONS, voiceForSex, setPendingVoice, takePendingVoice } from '../voices.js'
 import * as api from '@api'
 import Card from './Card.jsx'
 import GoogleButton from './GoogleButton.jsx'
@@ -23,7 +24,7 @@ export function CodeInput({ value, onChange }) {
   )
 }
 
-const EMPTY = { username: '', password: '', repeat: '', firstName: '', lastName: '', email: '' }
+const EMPTY = { username: '', password: '', repeat: '', firstName: '', lastName: '', email: '', sex: '' }
 
 /**
  * Entrada: con Google o con usuario.
@@ -80,8 +81,21 @@ export default function Login() {
   const submit = (e) => {
     e.preventDefault()
     if (mode === 'login') return run(() => api.signIn(form.username, form.password))
-    if (step === 'form') return sendCode()
-    if (signup) return run(() => api.signUpWithCode(form, code))
+    if (step === 'form') {
+      if (signup && !form.sex) return setError('Elegí una opción en "Sexo" (sirve para tu voz en la mesa).')
+      return sendCode()
+    }
+    if (signup)
+      return run(async () => {
+        // La voz inicial se aplica cuando carga el perfil (el sexo no se guarda)
+        setPendingVoice(voiceForSex(form.sex))
+        try {
+          await api.signUpWithCode(form, code)
+        } catch (err) {
+          takePendingVoice()
+          throw err
+        }
+      })
     if (form.password !== form.repeat) return setError('Las dos contraseñas no coinciden.')
     return run(() => api.recoverPassword(form.username, code, form.password))
   }
@@ -188,6 +202,24 @@ export default function Login() {
                 <span>Apellido</span>
                 <input value={form.lastName} onChange={set('lastName')} autoComplete="family-name" maxLength={40} />
               </label>
+            </div>
+            <div className="field">
+              <span>Sexo</span>
+              <div className="segmented" role="radiogroup" aria-label="Sexo">
+                {SEX_OPTIONS.map(([id, name]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={form.sex === id}
+                    aria-selected={form.sex === id}
+                    onClick={() => setForm((f) => ({ ...f, sex: id }))}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+              <span className="muted small">Solo para elegir tu voz en la mesa (no se guarda). La podés cambiar en Configuración.</span>
             </div>
             <label className="field">
               <span>Mail (te mandamos un código para confirmarlo)</span>

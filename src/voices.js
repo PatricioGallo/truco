@@ -37,16 +37,44 @@ export function voiceFile(a) {
   return TYPE_FILE[type] ?? null
 }
 
-/** Voz de un jugador: la que eligió o, si no eligió, una fija según su cuenta. */
-export function voiceOf(profile, fallbackId) {
+/** Voz de un jugador: la que eligió o le tocó al registrarse; si no tiene (entró con Google), Tomás. */
+// eslint-disable-next-line no-unused-vars
+export function voiceOf(profile, _fallbackId) {
   const v = profile?.truco_voice
-  if (v === 'tomas' || v === 'julieta') return v
-  const id = String(profile?.id ?? fallbackId ?? '')
-  let h = 0
-  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0
-  return h % 2 ? 'julieta' : 'tomas'
+  return v === 'tomas' || v === 'julieta' ? v : 'tomas'
 }
 export const otherVoice = (v) => (v === 'tomas' ? 'julieta' : 'tomas')
+
+// ---------- Voz por defecto ----------
+// Al registrarse (o la primera vez, si entró con Google) se pregunta el sexo solo para elegir
+// la voz inicial: mujer → Julieta, hombre → Tomás, otro → una al azar. El sexo no se guarda:
+// queda solo la voz, que se puede cambiar en Configuración.
+export const SEX_OPTIONS = [
+  ['mujer', 'Mujer'],
+  ['hombre', 'Hombre'],
+  ['otro', 'Otro'],
+]
+export const voiceForSex = (sex) =>
+  sex === 'mujer' ? 'julieta' : sex === 'hombre' ? 'tomas' : Math.random() < 0.5 ? 'tomas' : 'julieta'
+
+// Entre que se crea la cuenta y se carga el perfil, la voz elegida espera acá
+const PENDING_KEY = 'truco.pendingVoice'
+export function setPendingVoice(voice) {
+  try {
+    localStorage.setItem(PENDING_KEY, voice)
+  } catch {
+    /* sin storage */
+  }
+}
+export function takePendingVoice() {
+  try {
+    const v = localStorage.getItem(PENDING_KEY)
+    localStorage.removeItem(PENDING_KEY)
+    return v === 'tomas' || v === 'julieta' ? v : null
+  } catch {
+    return null
+  }
+}
 
 // ---------- Reproducción ----------
 let enabled = readEnabled()
