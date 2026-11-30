@@ -694,12 +694,17 @@ button:focus-visible { outline: 3px solid var(--brass-2); outline-offset: 2px; }
   top: 0;
   left: 0;
   right: 0;
-  height: env(safe-area-inset-top, 0px);
+  height: var(--safe-t);
   background: var(--wood);
   z-index: 40;
   pointer-events: none;
 }
 html { background: var(--wood); }
+/* App instalada: iOS 26 difumina una franja más alta que el notch.
+   Bajamos toda la app un poco más y la franja sólida cubre también ese margen. */
+@media (display-mode: standalone) {
+  :root { --safe-t: calc(env(safe-area-inset-top, 0px) + 18px); }
+}
 
 .credits { margin: 12px 0 0; font-size: 0.78rem; line-height: 1.4; color: var(--text-dim); text-align: center; }
 .credits a { color: var(--brass-2); }
