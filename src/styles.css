@@ -1174,3 +1174,39 @@ html { background: var(--wood); }
   .home-top:has(.bell-admin) .title-small { font-size: 2.15rem; }
   .top-actions:has(.bell-admin) .bell { width: 38px; height: 38px; border-radius: 12px; }
 }
+
+/* Tabla de usuarios (administración) */
+.admin-count { margin: 0; }
+.admin-count span { opacity: 0.75; }
+.users-table-wrap { overflow-x: auto; border-radius: 16px; border: 1px solid rgb(201 162 75 / 0.22); background: rgb(0 0 0 / 0.25); -webkit-overflow-scrolling: touch; }
+.users-table { width: 100%; min-width: 820px; border-collapse: separate; border-spacing: 0; font-size: 0.86rem; }
+.users-table th { position: sticky; top: 0; z-index: 2; background: #1d140f; text-align: left; padding: 0; border-bottom: 1px solid rgb(201 162 75 / 0.3); white-space: nowrap; }
+.users-table th button { display: flex; align-items: center; gap: 4px; width: 100%; padding: 10px 10px; font-size: 0.74rem; font-weight: 800; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.03em; }
+.users-table th[aria-sort] button { color: var(--brass-2); }
+.sort-arrow { font-size: 0.6rem; min-width: 8px; }
+.users-table td { padding: 8px 10px; border-bottom: 1px solid rgb(255 255 255 / 0.06); vertical-align: middle; white-space: nowrap; }
+.users-table tbody tr:hover td { background: rgb(255 255 255 / 0.04); }
+.users-table tbody tr:last-child td { border-bottom: 0; }
+/* La primera columna (usuario) queda fija al deslizar de costado */
+.users-table .col-user, .users-table th:first-child { position: sticky; left: 0; z-index: 1; background: #21170f; box-shadow: 1px 0 0 rgb(201 162 75 / 0.2); }
+.users-table th:first-child { z-index: 3; background: #1d140f; }
+.user-cell { display: flex; align-items: center; gap: 8px; text-align: left; max-width: 190px; }
+.user-cell > span { display: flex; flex-direction: column; min-width: 0; }
+.user-cell b { display: flex; align-items: center; gap: 5px; overflow: hidden; text-overflow: ellipsis; }
+.user-cell .tag { padding: 1px 6px; font-size: 0.65rem; }
+.user-cell .muted { font-size: 0.76rem; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; }
+.col-email { max-width: 220px; }
+.col-email > span:first-child { display: block; overflow: hidden; text-overflow: ellipsis; }
+.email-mini { font-size: 0.68rem; font-weight: 800; color: #ffb4a8; }
+.email-mini.is-ok { color: #9fe0b5; }
+.users-table .muted { color: var(--text-dim); }
+.users-table .block { display: block; font-size: 0.74rem; }
+.col-actions { width: 44px; text-align: right; }
+.icon-btn { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; color: var(--text-dim); background: rgb(255 255 255 / 0.06); }
+.icon-btn.danger { color: #ffb4a8; }
+.icon-btn.danger:hover { background: rgb(194 58 46 / 0.35); color: var(--cream); }
+.users-empty { margin: 0; padding: 16px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.search input[type='search'] { width: 100%; }
+/* En la compu, la administración usa más ancho (la tabla entra entera) */
+.screen:has(> .admin) { max-width: 1100px; }

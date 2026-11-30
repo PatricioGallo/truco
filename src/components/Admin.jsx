@@ -56,19 +56,26 @@ function Confirm({ title, children, confirmLabel, busy, error, onCancel, onConfi
 }
 
 // =============== Usuarios ===============
-const SORTS = [
-  ['seen', 'Último ingreso'],
-  ['created', 'Más nuevos'],
-  ['points', 'Ranking'],
-  ['played', 'Tiempo jugado'],
-]
 const lastIn = (u) => Math.max(new Date(u.last_seen_at ?? 0).getTime(), new Date(u.last_sign_in_at ?? 0).getTime())
+const PAGE = 50 // filas que se muestran de a una tanda
+
+// Columnas de la tabla: cómo se ordena cada una y hacia dónde arranca
+const COLUMNS = [
+  { key: 'name', label: 'Usuario', dir: 1, get: (u) => displayName(u).toLowerCase() },
+  { key: 'email', label: 'Mail', dir: 1, get: (u) => u.email ?? '\uffff' },
+  { key: 'created', label: 'Registro', dir: -1, get: (u) => new Date(u.created_at).getTime() },
+  { key: 'seen', label: 'Último ingreso', dir: -1, get: lastIn },
+  { key: 'played', label: 'Jugado', dir: -1, get: (u) => u.play_seconds ?? 0 },
+  { key: 'rank', label: 'Ranking', dir: 1, get: (u) => (u.rank_pos ? u.rank_pos : Number.MAX_SAFE_INTEGER) },
+  { key: 'games', label: 'Partidas', dir: -1, get: (u) => u.games ?? 0 },
+]
 
 function UsersTab({ profile, onOpenPlayer }) {
   const [users, setUsers] = useState(null)
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
-  const [sort, setSort] = useState('seen')
+  const [sort, setSort] = useState({ key: 'seen', dir: -1 })
+  const [limit, setLimit] = useState(PAGE)
   const [toDelete, setToDelete] = useState(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
@@ -89,14 +96,18 @@ function UsersTab({ profile, onOpenPlayer }) {
           [u.username, u.first_name, u.last_name, u.email].some((x) => (x ?? '').toLowerCase().includes(t))
         )
       : users
-    const by = {
-      seen: (a, b) => lastIn(b) - lastIn(a),
-      created: (a, b) => new Date(b.created_at) - new Date(a.created_at),
-      points: (a, b) => (b.games ? b.points : -1) - (a.games ? a.points : -1),
-      played: (a, b) => (b.play_seconds ?? 0) - (a.play_seconds ?? 0),
-    }[sort]
-    return [...f].sort(by)
+    const col = COLUMNS.find((c) => c.key === sort.key)
+    return [...f].sort((a, b) => {
+      const x = col.get(a)
+      const y = col.get(b)
+      return (x < y ? -1 : x > y ? 1 : 0) * sort.dir
+    })
   }, [users, q, sort])
+
+  const sortBy = (c) => {
+    setSort((s) => (s.key === c.key ? { key: c.key, dir: -s.dir } : { key: c.key, dir: c.dir }))
+    setLimit(PAGE)
+  }
 
   const remove = async () => {
     setDeleting(true)
@@ -115,112 +126,129 @@ function UsersTab({ profile, onOpenPlayer }) {
   if (error) return <p className="form-error">{error}</p>
   if (!users) return <p className="muted">Cargando usuarios…</p>
 
+  const shown = list.slice(0, limit)
+
   return (
     <>
-      <div className="admin-toolbar">
-        <label className="search">
-          <span className="search-icon" aria-hidden="true">
-            <Icon name="search" size={20} strokeWidth={2} />
-          </span>
-          <input
-            className="field-input"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Buscar por nombre, usuario o mail"
-            aria-label="Buscar usuarios"
-          />
-        </label>
-        <label className="field admin-sort">
-          <span>Ordenar por</span>
-          <select value={sort} onChange={(e) => setSort(e.target.value)}>
-            {SORTS.map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <p className="muted small">
-        {list.length === users.length ? `${users.length} usuarios registrados` : `${list.length} de ${users.length} usuarios`}
+      <label className="search">
+        <span className="search-icon" aria-hidden="true">
+          <Icon name="search" size={20} strokeWidth={2} />
+        </span>
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => (setQ(e.target.value), setLimit(PAGE))}
+          placeholder="Buscar por nombre, usuario o mail"
+          aria-label="Buscar usuarios"
+        />
+      </label>
+      <p className="muted small admin-count">
+        {list.length === users.length ? `${num(users.length)} usuarios registrados` : `${num(list.length)} de ${num(users.length)} usuarios`}
+        <span> · Tocá una columna para ordenar</span>
       </p>
 
-      <ul className="admin-users">
-        {list.map((u) => {
-          const google = u.providers?.includes('google')
-          const lv = u.games ? levelOf(u.points) : null
-          return (
-            <li key={u.id} className="admin-user">
-              <div className="admin-user-head">
-                <Avatar profile={u} size={44} />
-                <span className="person-text">
-                  <b>
-                    {displayName(u)} {u.is_admin && <span className="tag tag-gold">Admin</span>}
-                  </b>
-                  <span className="muted small">
-                    @{u.username} ·{' '}
-                    {google ? (
-                      <span className="admin-provider">
-                        <GoogleLogo size={12} /> Google
-                      </span>
-                    ) : (
-                      'Usuario y contraseña'
-                    )}
-                  </span>
-                </span>
-              </div>
-              <p className="admin-email">
-                {u.email ? (
-                  <>
-                    <span>{u.email}</span>
-                    <span className={`email-state ${u.email_verified ? 'is-ok' : ''}`}>
-                      {u.email_verified ? 'Confirmado' : 'Sin confirmar'}
+      <div className="users-table-wrap">
+        <table className="users-table">
+          <thead>
+            <tr>
+              {COLUMNS.map((c) => (
+                <th
+                  key={c.key}
+                  aria-sort={sort.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}
+                >
+                  <button onClick={() => sortBy(c)}>
+                    {c.label}
+                    <span className="sort-arrow" aria-hidden="true">
+                      {sort.key === c.key ? (sort.dir === 1 ? '▲' : '▼') : ''}
                     </span>
-                  </>
-                ) : (
-                  <span className="muted">Sin mail</span>
-                )}
-              </p>
-              <dl className="admin-facts">
-                <div>
-                  <dt>Registrado</dt>
-                  <dd>{fmtDate(u.created_at)}</dd>
-                </div>
-                <div>
-                  <dt>Último ingreso</dt>
-                  <dd title={fmtDateTime(new Date(lastIn(u) || 0).toISOString())}>{ago(lastIn(u) ? new Date(lastIn(u)).toISOString() : null)}</dd>
-                </div>
-                <div>
-                  <dt>Tiempo jugado</dt>
-                  <dd>{duration(u.play_seconds)}</dd>
-                </div>
-                <div>
-                  <dt>Ranking</dt>
-                  <dd>{u.rank_pos ? `#${u.rank_pos} · ${u.points} pts` : 'Sin partidas'}</dd>
-                </div>
-                <div>
-                  <dt>Nivel</dt>
-                  <dd>{lv ? lv.card.name : '—'}</dd>
-                </div>
-                <div>
-                  <dt>Partidas online</dt>
-                  <dd>{u.games ? `${u.games} (${u.wins} ganadas)` : '0'}</dd>
-                </div>
-              </dl>
-              <div className="admin-user-actions">
-                <button className="btn btn-ghost btn-small" onClick={() => onOpenPlayer(u.id)}>
-                  Ver perfil
-                </button>
-                {u.id !== profile.id && !u.is_admin && (
-                  <button className="btn btn-danger btn-small" onClick={() => (setToDelete(u), setDeleteError(''))}>
-                    <Icon name="trash" size={16} strokeWidth={2} /> Eliminar
                   </button>
-                )}
-              </div>
-            </li>
-          )
-        })}
-      </ul>
+                </th>
+              ))}
+              <th className="col-actions">
+                <span className="sr-only">Acciones</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((u) => {
+              const google = u.providers?.includes('google')
+              const lv = u.games ? levelOf(u.points) : null
+              const last = lastIn(u)
+              return (
+                <tr key={u.id}>
+                  <td className="col-user">
+                    <button className="user-cell" onClick={() => onOpenPlayer(u.id)} title="Ver perfil">
+                      <Avatar profile={u} size={30} />
+                      <span>
+                        <b>
+                          {displayName(u)}
+                          {u.is_admin && <span className="tag tag-gold">Admin</span>}
+                        </b>
+                        <span className="muted">
+                          @{u.username}
+                          {google && (
+                            <span className="admin-provider" title="Entra con Google">
+                              {' '}
+                              · <GoogleLogo size={11} />
+                            </span>
+                          )}
+                        </span>
+                      </span>
+                    </button>
+                  </td>
+                  <td className="col-email">
+                    {u.email ? (
+                      <>
+                        <span>{u.email}</span>
+                        <span className={`email-mini ${u.email_verified ? 'is-ok' : ''}`}>
+                          {u.email_verified ? 'Confirmado' : 'Sin confirmar'}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="muted">—</span>
+                    )}
+                  </td>
+                  <td>{fmtDate(u.created_at)}</td>
+                  <td title={last ? fmtDateTime(new Date(last).toISOString()) : ''}>
+                    {ago(last ? new Date(last).toISOString() : null)}
+                  </td>
+                  <td>{duration(u.play_seconds)}</td>
+                  <td>
+                    {u.rank_pos ? (
+                      <>
+                        <b>#{u.rank_pos}</b> <span className="muted">· {u.points} pts</span>
+                        <span className="muted block">{lv.card.name}</span>
+                      </>
+                    ) : (
+                      <span className="muted">—</span>
+                    )}
+                  </td>
+                  <td>{u.games ? `${u.games} (${u.wins} G)` : '0'}</td>
+                  <td className="col-actions">
+                    {u.id !== profile.id && !u.is_admin && (
+                      <button
+                        className="icon-btn danger"
+                        onClick={() => (setToDelete(u), setDeleteError(''))}
+                        aria-label={`Eliminar a ${displayName(u)}`}
+                        title="Eliminar"
+                      >
+                        <Icon name="trash" size={18} strokeWidth={2} />
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+        {list.length === 0 && <p className="muted center users-empty">No hay usuarios que coincidan con la búsqueda.</p>}
+      </div>
+
+      {list.length > limit && (
+        <button className="btn btn-ghost" onClick={() => setLimit((l) => l + PAGE)}>
+          Mostrar {Math.min(PAGE, list.length - limit)} más ({num(list.length - limit)} restantes)
+        </button>
+      )}
 
       {toDelete && (
         <Confirm
