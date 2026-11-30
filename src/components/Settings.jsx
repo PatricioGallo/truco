@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMusicEnabled } from '../music.js'
+import { NETWORKS, BIO_MAX, cleanLink } from '../profileLinks.js'
 import { VOICES, voiceOf, speak, useVoicesEnabled } from '../voices.js'
 import * as api from '@api'
 import { COUNTRIES, flagOf } from '../countries.js'
@@ -386,6 +387,65 @@ function Notifications({ profile, settings, onSettings }) {
   )
 }
 
+/** Biografía y redes: aparecen en tu perfil (lo ve todo el mundo). */
+function ProfileSettings({ profile, onProfile }) {
+  const fromProfile = (p) => ({ bio: p.truco_bio ?? '', ...Object.fromEntries(NETWORKS.map((n) => [n.id, p.truco_links?.[n.id] ?? ''])) })
+  const [form, setForm] = useState(() => fromProfile(profile))
+  const { busy, msg, run, setMsg } = useSaving()
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+  const changed = JSON.stringify(form) !== JSON.stringify(fromProfile(profile))
+  const submit = (e) => {
+    e.preventDefault()
+    const links = {}
+    for (const n of NETWORKS) {
+      const r = cleanLink(n, form[n.id])
+      if (r.error) return setMsg(r.error)
+      if (r.value) links[n.id] = r.value
+    }
+    run(async () => {
+      const p = await api.updateMyBio(profile.id, { bio: form.bio.trim().slice(0, BIO_MAX), links })
+      onProfile(p)
+      setForm(fromProfile(p))
+    }, 'Perfil guardado.')
+  }
+  return (
+    <form className="settings-block" onSubmit={submit}>
+      <h3>Tu perfil</h3>
+      <p className="muted small">Lo que pongas acá aparece en tu perfil y lo ve cualquier jugador.</p>
+      <label className="field">
+        <span>
+          Sobre vos <span className="muted small">({form.bio.length}/{BIO_MAX})</span>
+        </span>
+        <textarea value={form.bio} onChange={set('bio')} maxLength={BIO_MAX} rows={3} placeholder="Ej.: Juego desde los 10 años. Siempre con flor." />
+      </label>
+      <h3 className="settings-sub">Tus redes</h3>
+      {NETWORKS.map((n) => (
+        <label key={n.id} className="field">
+          <span className="field-label-icon">
+            <Icon name={n.icon} size={16} strokeWidth={2} /> {n.label}
+          </span>
+          <input
+            value={form[n.id]}
+            onChange={set(n.id)}
+            placeholder={n.placeholder}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck="false"
+            inputMode={n.id === 'web' ? 'url' : 'text'}
+            maxLength={200}
+          />
+        </label>
+      ))}
+      {msg && <p className="muted small">{msg}</p>}
+      {changed && (
+        <button className="btn btn-primary" disabled={busy}>
+          {busy ? 'Guardando…' : 'Guardar'}
+        </button>
+      )}
+    </form>
+  )
+}
+
 /** Música y voces. Prender o apagar se guarda en este celular; tu voz, en tu cuenta (la escuchan todos). */
 function SoundSettings({ profile, onProfile }) {
   const [music, setMusic] = useMusicEnabled()
@@ -420,7 +480,8 @@ function SoundSettings({ profile, onProfile }) {
 
 /** Configuración completa de la cuenta. */
 const TABS = [
-  ['cuenta', 'user', 'Cuenta'],
+  ['perfil', 'user', 'Perfil'],
+  ['cuenta', 'gear', 'Cuenta'],
   ['privacidad', 'lock', 'Privacidad'],
   ['avisos', 'bell', 'Avisos'],
   ['app', 'install', 'App'],
@@ -482,6 +543,7 @@ export default function Settings({ profile, onProfile, onBack }) {
         !error && <p className="muted">Cargando…</p>
       ) : (
         <div className="settings-panel" role="tabpanel" key={tab}>
+          {tab === 'perfil' && <ProfileSettings profile={profile} onProfile={onProfile} />}
           {tab === 'cuenta' && (
             <>
               <PersonalData profile={profile} settings={settings} onProfile={onProfile} onSettings={onSettings} />

@@ -994,3 +994,30 @@ end;
 $$;
 revoke execute on function public.truco_pair_count(date, jsonb) from public, anon, authenticated;
 grant execute on function public.truco_pair_count(date, jsonb) to service_role;
+
+-- Voz en la mesa y perfil del truco (biografía y redes) ---------------------------
+alter table public.profiles add column if not exists truco_voice text check (truco_voice is null or truco_voice in ('tomas', 'julieta'));
+alter table public.profiles add column if not exists truco_bio text
+  check (truco_bio is null or char_length(truco_bio) <= 160);
+alter table public.profiles add column if not exists truco_links jsonb not null default '{}'::jsonb
+  check (
+    jsonb_typeof(truco_links) = 'object'
+    and octet_length(truco_links::text) <= 600
+    and (truco_links->>'instagram' is null or truco_links->>'instagram' ~ '^[A-Za-z0-9._]{1,30}$')
+    and (truco_links->>'facebook' is null or truco_links->>'facebook' ~ '^[A-Za-z0-9.\-]{1,50}$')
+    and (truco_links->>'twitter' is null or truco_links->>'twitter' ~ '^[A-Za-z0-9_]{1,15}$')
+    and (truco_links->>'web' is null or truco_links->>'web' ~ '^https?://[^\s<>"]{1,200}$')
+  );
+
+-- Cantidad de amigos de cualquier jugador (las amistades en sí siguen siendo privadas)
+create or replace function public.truco_friend_count(p_user uuid) returns integer
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select count(*)::int from friendships
+  where status = 'accepted' and (requester = p_user or addressee = p_user);
+$$;
+revoke execute on function public.truco_friend_count(uuid) from public, anon;
+grant execute on function public.truco_friend_count(uuid) to authenticated;

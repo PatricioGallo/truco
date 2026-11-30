@@ -16,7 +16,7 @@ import { voiceOf, takePendingVoice } from './voices.js'
 import CpuSetup from './components/CpuSetup.jsx'
 import OnlineHome from './components/OnlineHome.jsx'
 import { RankingScreen, LevelPanel, HomeRanking } from './components/Ranking.jsx'
-import PlayerProfile, { PlayerHeader, StatsGrid, usePlayerStats } from './components/PlayerProfile.jsx'
+import PlayerProfile, { PlayerHeader, StatsGrid, usePlayerStats, ProfileExtras } from './components/PlayerProfile.jsx'
 import Settings from './components/Settings.jsx'
 import Admin from './components/Admin.jsx'
 import { startVisits, setPlaying } from './visits.js'
@@ -542,6 +542,7 @@ function Profile({ profile, onChange, onBack, onRanking, onSettings }) {
         <input type="file" accept="image/*" hidden onChange={onPhoto} />
       </label>
       <PlayerHeader profile={profile} country={stats?.country} hideAvatar />
+      <ProfileExtras profile={profile} />
       {msg && <p className="muted center">{msg}</p>}
       <LevelPanel rating={stats} onOpenRanking={onRanking} />
       <StatsGrid stats={stats} />

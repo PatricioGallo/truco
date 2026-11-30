@@ -144,6 +144,16 @@ export async function profilesByIds(ids) {
   const d = db()
   return ids.map((id) => d.profiles[id]).filter(Boolean)
 }
+export async function updateMyBio(id, { bio, links }) {
+  await net()
+  const d = db()
+  d.profiles[id] = { ...d.profiles[id], truco_bio: bio || null, truco_links: links }
+  save(d)
+  return d.profiles[id]
+}
+export async function friendCount(id) {
+  return db().friendships.filter((f) => f.status === 'accepted' && (f.requester === id || f.addressee === id)).length
+}
 export async function setMyVoice(id, voice) {
   const d = db()
   d.profiles[id] = { ...d.profiles[id], truco_voice: voice }

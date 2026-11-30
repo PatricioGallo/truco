@@ -5,6 +5,7 @@ import { flagOf, countryName } from '../countries.js'
 import Avatar from './Avatar.jsx'
 import Icon from './Icon.jsx'
 import { LevelPanel } from './Ranking.jsx'
+import { profileLinks } from '../profileLinks.js'
 
 const EMPTY = { points: 0, games: 0, wins: 0, streak: 0 }
 
@@ -82,6 +83,42 @@ export function PlayerHeader({ profile, country, big = false, hideAvatar = false
   )
 }
 
+/** Biografía, redes y cantidad de amigos (lo que cada uno carga en Configuración → Perfil). */
+export function ProfileExtras({ profile }) {
+  const [friends, setFriends] = useState(null)
+  useEffect(() => {
+    let alive = true
+    api
+      .friendCount(profile.id)
+      .then((n) => alive && setFriends(n))
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [profile.id])
+  const links = profileLinks(profile)
+  return (
+    <section className="profile-extras">
+      {friends !== null && (
+        <p className="friend-count">
+          <Icon name="users" size={16} strokeWidth={2} /> <b>{friends}</b> {friends === 1 ? 'amigo' : 'amigos'}
+        </p>
+      )}
+      {profile.truco_bio && <p className="bio">{profile.truco_bio}</p>}
+      {links.length > 0 && (
+        <div className="social-links">
+          {links.map((l) => (
+            <a key={l.id} className="social-link" href={l.href} target="_blank" rel="noopener noreferrer nofollow" aria-label={`${l.label}: ${l.text}`}>
+              <Icon name={l.icon} size={16} strokeWidth={2} />
+              <span>{l.text}</span>
+            </a>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
 /** Perfil de otro jugador: foto, nombre, nacionalidad, nivel, estadísticas y amistad. */
 export default function PlayerProfile({ userId, me, friends, reloadFriends, onPlayWith, onBack }) {
   const [profile, setProfile] = useState(null)
@@ -127,6 +164,7 @@ export default function PlayerProfile({ userId, me, friends, reloadFriends, onPl
       ) : (
         <>
           <PlayerHeader profile={profile} country={stats?.country} />
+          <ProfileExtras profile={profile} />
           {!isMe && (
             <div className="player-actions">
               {friend ? (

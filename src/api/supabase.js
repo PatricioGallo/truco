@@ -138,6 +138,16 @@ export async function profilesByIds(ids) {
   if (!ids.length) return []
   return check(await sb.from('profiles').select('id, username, first_name, last_name, avatar_url, truco_voice').in('id', ids))
 }
+/** Biografía y redes de tu perfil (las ve todo el mundo). */
+export async function updateMyBio(userId, { bio, links }) {
+  return check(
+    await sb.from('profiles').update({ truco_bio: bio || null, truco_links: links }).eq('id', userId).select().single()
+  )
+}
+/** Cuántos amigos tiene un jugador. */
+export async function friendCount(userId) {
+  return check(await sb.rpc('truco_friend_count', { p_user: userId })) ?? 0
+}
 /** Tu voz en la mesa: 'tomas' | 'julieta'. */
 export async function setMyVoice(userId, voice) {
   return check(await sb.from('profiles').update({ truco_voice: voice }).eq('id', userId).select().single())
