@@ -127,6 +127,10 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
     const isPublic = room.visibility === 'public'
     const mine = room.seats[room.mySeat]
     const invitedNotJoined = mine?.type === 'user' && !mine.joined
+    // Públicas: quien entra espera en la sala; el anfitrión mira su nivel y arranca o lo saca
+    const hostStarts = Boolean(room.hostStarts)
+    const full = room.seats.every((s) => s.type === 'cpu' || (s.type === 'user' && s.joined))
+    const kick = (userId) => run(async () => onView(await api.kickRoom(room.id, userId)))
     return (
       <main className="lobby">
         <button className="back" onClick={onBack}>
@@ -158,9 +162,15 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
                 </span>
                 {isPublic && s.type === 'user' && <LevelBadge points={levels[s.userId]?.points ?? 0} />}
               </span>
-              <span className={`tag ${s.type === 'cpu' || s.joined ? 'tag-ok' : ''}`}>
-                {s.type === 'cpu' ? 'Lista' : s.type === 'open' ? (isPublic ? 'Libre' : 'Con el código') : s.joined ? 'Adentro' : 'Invitado'}
-              </span>
+              {isHost && i !== room.mySeat && s.type === 'user' ? (
+                <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => kick(s.userId)}>
+                  Sacar
+                </button>
+              ) : (
+                <span className={`tag ${s.type === 'cpu' || s.joined ? 'tag-ok' : ''}`}>
+                  {s.type === 'cpu' ? 'Lista' : s.type === 'open' ? (isPublic ? 'Libre' : 'Con el código') : s.joined ? 'Adentro' : 'Invitado'}
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -177,10 +187,23 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
         ) : (
           <>
             <p className="muted">
-              {isPublic
-                ? 'La mesa está en la lista de mesas abiertas. Arranca sola cuando se llene.'
-                : 'Esperando a que entren todos. La partida arranca sola cuando estén.'}
+              {!isPublic
+                ? 'Esperando a que entren todos. La partida arranca sola cuando estén.'
+                : !hostStarts
+                  ? 'Esperando a que se llene la mesa.'
+                  : isHost
+                    ? full
+                      ? 'Ya están todos. Mirá el nivel de cada uno: arrancá la partida o sacá a quien no quieras.'
+                      : 'La mesa está en la lista de mesas abiertas. Cuando se sume alguien vas a ver su nivel y elegís si jugar o sacarlo.'
+                    : full
+                      ? 'Ya están todos. Esperando que el anfitrión arranque la partida.'
+                      : 'Esperando a que se llene la mesa. Después arranca el anfitrión.'}
             </p>
+            {isHost && isPublic && full && (
+              <button className="btn btn-primary" disabled={busy} onClick={() => run(async () => onView(await api.startRoom(room.id)))}>
+                Jugar
+              </button>
+            )}
             {isHost && !isPublic && (
               <button className="btn btn-ghost" disabled={busy} onClick={() => run(() => api.startRoom(room.id))}>
                 Arrancar ya, la compu completa
@@ -191,6 +214,18 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
             </button>
           </>
         )}
+      </main>
+    )
+  }
+
+  if (room.status === 'kicked') {
+    return (
+      <main className="lobby">
+        <h2 className="page-title">Te sacaron de la mesa</h2>
+        <p className="muted">El anfitrión prefirió jugar con otra persona. Buscá otra mesa en la lista.</p>
+        <button className="btn btn-primary" onClick={() => (api.dismissRoom(room.id), onBack())}>
+          Volver al inicio
+        </button>
       </main>
     )
   }

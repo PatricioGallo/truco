@@ -296,8 +296,18 @@ export async function declineRoom(roomId) {
 export async function startRoom(roomId) {
   await net()
   const d = db()
-  const room = rooms.startWithCpu(d.rooms[roomId], me())
+  const room = rooms.startRoom(d.rooms[roomId], me())
   persist(d, room)
+  return rooms.viewForUser(room, me())
+}
+export async function kickRoom(roomId, userId) {
+  await net()
+  const d = db()
+  const room = rooms.kickRoom(d.rooms[roomId], me(), userId)
+  persist(d, room)
+  d.views[roomId] ??= {}
+  if (d.views[roomId][userId] !== 'dismissed') d.views[roomId][userId] = rooms.kickedView(room, userId)
+  save(d)
   return rooms.viewForUser(room, me())
 }
 export async function actRoom(roomId, action) {

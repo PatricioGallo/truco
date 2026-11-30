@@ -16,7 +16,10 @@ import {
   createRoom,
   joinRoom,
   declineRoom,
-  startWithCpu,
+  startRoom,
+  kickRoom,
+  kickedView,
+  hostStarts,
   actRoom,
   timeoutRoom,
   viewForUser,
@@ -74,6 +77,17 @@ async function notifyStarted(room: any, actorId: string) {
   })
 }
 
+/** Avisa al anfitrión que alguien se sentó en su mesa pública (él decide si arranca o lo saca). */
+async function notifyJoined(room: any, joinerId: string) {
+  if (room.status !== 'waiting' || !hostStarts(room) || joinerId === room.hostId) return
+  const full = room.seats.every((s: any) => s.type === 'cpu' || (s.type === 'user' && s.joined))
+  await sendPush(admin, [room.hostId], 'invites', {
+    title: full ? 'Tu mesa está llena' : 'Se sumó alguien a tu mesa',
+    body: `${await nameOf(joinerId)} se sentó. Entrá a ver su nivel y arrancá la partida o sacalo.`,
+    tag: room.id,
+  })
+}
+
 /** El token ya lo validó Supabase antes de llegar acá (verify_jwt): solo leemos el usuario. */
 function userIdFrom(req: Request): string | null {
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
@@ -95,9 +109,9 @@ async function load(where: { id?: string; code?: string }) {
 }
 
 /** Guarda la sala y la vista de cada invitado en una sola llamada. `prev` evita pisar jugadas simultáneas. */
-async function save(room: any, prev: number | null) {
+async function save(room: any, prev: number | null, extraViews: { user_id: string; view: any }[] = []) {
   // Solo las personas tienen vista (los de la casa no la necesitan)
-  const views = humanUserIds(room).map((uid: string) => ({ user_id: uid, view: viewForUser(room, uid) }))
+  const views = [...humanUserIds(room).map((uid: string) => ({ user_id: uid, view: viewForUser(room, uid) })), ...extraViews]
   const { data, error } = await admin.rpc('truco_save', {
     p_id: room.id,
     p_code: room.code,
@@ -242,7 +256,10 @@ async function botsTick() {
     if (!bot) break
     try {
       const next = joinRoom(st, bot, now, { bot: ai.get(bot) })
-      if ((await trySave(next, st.version, `se sienta en ${r.id}`)) && next.status === 'playing') await notifyStarted(next, bot)
+      if (await trySave(next, st.version, `se sienta en ${r.id}`)) {
+        if (next.status === 'playing') await notifyStarted(next, bot)
+        else await notifyJoined(next, bot)
+      }
     } catch (e) {
       console.error('casa sentar', e)
     }
@@ -386,7 +403,9 @@ Deno.serve(async (req) => {
       case 'join': {
         const partnerId = body.partnerId ? String(body.partnerId) : null
         if (partnerId && !(await friendIds(userId)).has(partnerId)) throw new UserError('Solo podés ir de compañero con un amigo.')
-        const res = await update((prev) => joinRoom(prev, userId, Date.now(), { partnerId }), { id: body.roomId, code: body.code })
+        let joined: any = null
+        const res = await update((prev) => (joined = joinRoom(prev, userId, Date.now(), { partnerId })), { id: body.roomId, code: body.code })
+        if (joined) await notifyJoined(joined, userId)
         if (partnerId) {
           await sendPush(admin, [partnerId], 'invites', {
             title: 'Te invitaron a jugar',
@@ -405,7 +424,17 @@ Deno.serve(async (req) => {
       }
 
       case 'start':
-        return await update((prev) => startWithCpu(prev, userId), { id: body.roomId })
+        return await update((prev) => startRoom(prev, userId), { id: body.roomId })
+
+      case 'kick': {
+        // El anfitrión saca a alguien de la sala antes de arrancar; al sacado le queda el aviso
+        const prev = await load({ id: body.roomId })
+        const target = String(body.userId ?? '')
+        const room = kickRoom(prev, userId, target)
+        const isPerson = humanUserIds(prev).includes(target)
+        await save(room, prev.version, isPerson ? [{ user_id: target, view: kickedView(room, target) }] : [])
+        return json({ view: viewForUser(room, userId) })
+      }
 
       case 'act':
         return await update((prev) => actRoom(prev, userId, body.action), { id: body.roomId })

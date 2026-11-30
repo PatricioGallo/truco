@@ -19,6 +19,7 @@ export function newCode(random = Math.random) {
  * Crea una mesa.
  * @param visibility 'private': con invitados, código y la compu si falta gente.
  *                   'public': aparece en la lista de mesas abiertas y arranca solo con personas.
+ *                   Quien entra queda en la sala: el anfitrión lo saca o arranca (startRoom).
  * @param seats (solo privadas) lista por asiento: { userId } invitado, 'cpu' o null (libre para quien tenga el código)
  * @param partnerId (solo públicas de a cuatro) amigo que va de compañero: se le reserva el asiento 2
  * El anfitrión siempre es el asiento 0.
@@ -65,8 +66,16 @@ const isBot = (s) => s.type === 'cpu' || (s.type === 'user' && s.away)
 /** Jugador de la casa: para los demás es una persona más; juega solo, con demora de persona. */
 const isHouse = (s) => s.type === 'user' && Boolean(s.bot) && !s.away
 
-function maybeStart(room, now = Date.now()) {
-  if (room.status === 'waiting' && room.seats.every((s) => s.type === 'cpu' || (s.type === 'user' && s.joined))) {
+/** ¿Están todos sentados? (la compu o personas que ya entraron) */
+export const roomFull = (room) => room.seats.every((s) => s.type === 'cpu' || (s.type === 'user' && s.joined))
+/**
+ * En las públicas de una persona, la partida la arranca el anfitrión cuando ve quién se sentó
+ * (así nadie cae de sorpresa en una mesa de otro nivel). Las de la casa arrancan solas.
+ */
+export const hostStarts = (room) => room.visibility === 'public' && !room.seats[0]?.bot
+
+function maybeStart(room, now = Date.now(), { force = false } = {}) {
+  if (room.status === 'waiting' && roomFull(room) && (force || !hostStarts(room))) {
     room.status = 'playing'
     room.match = deal(createMatch({ players: room.players, flor: room.flor, target: room.target ?? 30 }))
     runCpu(room)
@@ -157,6 +166,7 @@ export const pairOpen = (room) => room.players === 4 && room.seats[1]?.type === 
 export function joinRoom(prev, userId, now = Date.now(), { partnerId = null, bot = null } = {}) {
   const room = clone(prev)
   if (room.status !== 'waiting') throw new Error('La partida ya empezó')
+  if (room.kicked?.includes(userId)) throw new Error('El anfitrión te sacó de esta mesa')
   let seat = seatOf(room, userId)
   if (partnerId) {
     if (seat !== -1) throw new Error('Ya estás en esta mesa')
@@ -188,16 +198,42 @@ export function declineRoom(prev, userId, now = Date.now()) {
   return maybeStart(room, now)
 }
 
-/** El anfitrión completa con la compu los asientos que faltan y arranca. */
-export function startWithCpu(prev, userId, now = Date.now()) {
+/**
+ * El anfitrión arranca la partida.
+ * Privadas: la compu completa los asientos que faltan. Públicas: solo con la mesa llena de personas.
+ */
+export function startRoom(prev, userId, now = Date.now()) {
   const room = clone(prev)
   if (room.hostId !== userId) throw new Error('Solo el anfitrión puede arrancar')
   if (room.status !== 'waiting') throw new Error('La partida ya empezó')
-  if (room.visibility === 'public') throw new Error('Las mesas públicas arrancan solo con personas')
-  room.seats = room.seats.map((s) => (s.type === 'user' && s.joined ? s : { type: 'cpu' }))
+  if (room.visibility === 'public') {
+    if (!roomFull(room)) throw new Error('Todavía faltan jugadores')
+  } else {
+    room.seats = room.seats.map((s) => (s.type === 'user' && s.joined ? s : { type: 'cpu' }))
+  }
   room.version++
   room.turnAt = now
-  return maybeStart(room, now)
+  return maybeStart(room, now, { force: true })
+}
+/** Nombre viejo (privadas: arrancar con la compu). */
+export const startWithCpu = startRoom
+
+/**
+ * El anfitrión saca a alguien de la mesa antes de arrancar. Su lugar queda libre
+ * (y el de un compañero que haya invitado y todavía no entró). En las públicas no puede volver a entrar.
+ */
+export function kickRoom(prev, hostId, userId, now = Date.now()) {
+  const room = clone(prev)
+  if (room.hostId !== hostId) throw new Error('Solo el anfitrión puede sacar jugadores')
+  if (room.status !== 'waiting') throw new Error('La partida ya empezó')
+  const seat = seatOf(room, userId)
+  if (seat <= 0) throw new Error('Ese jugador no está en la mesa')
+  room.seats[seat] = { type: 'open' }
+  room.seats = room.seats.map((s) => (s.type === 'user' && !s.joined && s.invitedBy === userId ? { type: 'open' } : s))
+  if (room.visibility === 'public') room.kicked = [...(room.kicked ?? []), userId]
+  room.version++
+  room.turnAt = now
+  return room
 }
 
 /** Salir de una mesa que todavía no arrancó. Si sale el anfitrión, la mesa se cierra. */
@@ -328,6 +364,7 @@ export function viewForUser(room, userId) {
     visibility: room.visibility ?? 'private',
     hostId: room.hostId,
     status: room.status,
+    hostStarts: hostStarts(room),
     seats: room.seats.map(({ bot, ...rest }) => rest), // la marca de la casa no sale del servidor
     mySeat: seat,
     version: room.version,
@@ -337,9 +374,13 @@ export function viewForUser(room, userId) {
   }
 }
 
+/** Lo que ve quien fue sacado de la mesa (para avisarle). */
+export const kickedView = (room, userId) => ({ ...viewForUser(room, userId), status: 'kicked', match: null })
+
 /** Fila para la lista de mesas abiertas (sin cartas). null si la mesa no tiene que aparecer. */
 export function lobbyEntry(room) {
   if (room.visibility !== 'public' || room.status !== 'waiting') return null
+  if (!room.seats.some((s) => s.type === 'open')) return null // llena, esperando que arranque el anfitrión
   return {
     room_id: room.id,
     code: room.code,

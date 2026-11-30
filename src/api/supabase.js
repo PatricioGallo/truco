@@ -260,6 +260,8 @@ export const createRoom = (opts) => server('create', opts).then((d) => d.view)
 export const joinRoom = (where) => server('join', where).then((d) => d.view)
 export const declineRoom = (roomId) => server('decline', { roomId })
 export const startRoom = (roomId) => server('start', { roomId }).then((d) => d.view)
+/** El anfitrión saca a alguien de la sala (antes de arrancar). */
+export const kickRoom = (roomId, userId) => server('kick', { roomId, userId }).then((d) => d.view)
 export const actRoom = (roomId, action) => server('act', { roomId, action }).then((d) => d.view)
 export const dismissRoom = (roomId) => server('dismiss', { roomId })
 export const timeoutRoom = (roomId) => server('timeout', { roomId }).then((d) => d.view)

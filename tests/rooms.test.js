@@ -90,12 +90,16 @@ test('mesa pública: todos los lugares libres, a 15, y no arranca con la compu',
   const { lobbyEntry } = await import('../src/server/rooms.js')
   let r = createRoom({ id: 'p', code: 'PUB01', hostId: A, players: 4, target: 15, visibility: 'public', seats: [null, 'cpu', { userId: B }, 'cpu'] })
   assert.deepEqual(r.seats.map((s) => s.type), ['user', 'open', 'open', 'open'])
-  assert.throws(() => startWithCpu(r, A), /solo con personas/)
+  assert.throws(() => startWithCpu(r, A), /faltan jugadores/)
   assert.deepEqual(lobbyEntry(r), { room_id: 'p', code: 'PUB01', host_id: A, players: 4, target: 15, flor: true, taken: 1, pair_open: true })
   r = joinRoom(r, B)
   r = joinRoom(r, C)
   assert.equal(lobbyEntry(r).taken, 3)
   r = joinRoom(r, 'user-d')
+  assert.equal(r.status, 'waiting') // llena, pero arranca el anfitrión
+  assert.equal(lobbyEntry(r), null) // llena: ya no aparece en la lista
+  assert.throws(() => startWithCpu(r, B), /anfitrión/)
+  r = startWithCpu(r, A)
   assert.equal(r.status, 'playing')
   assert.equal(r.match.config.target, 15)
   assert.equal(lobbyEntry(r), null) // ya no aparece en la lista
@@ -117,7 +121,7 @@ test('salir de una mesa que no arrancó: libera el lugar; si sale el anfitrión,
 test('ausente: después del tiempo la compu juega por él hasta que vuelve', async () => {
   const { timeoutRoom, backRoom, TURN_MS } = await import('../src/server/rooms.js')
   let r = createRoom({ id: 'p', code: 'X', hostId: A, players: 2, visibility: 'public', now: 0 })
-  r = joinRoom(r, B, 0)
+  r = startWithCpu(joinRoom(r, B, 0), A, 0)
   const absentSeat = r.match.hand.turn
   const absent = absentSeat === 0 ? A : B
   const present = absentSeat === 0 ? B : A
@@ -138,7 +142,7 @@ test('ausente: después del tiempo la compu juega por él hasta que vuelve', asy
 
 test('en una pública, irse no cancela: la compu termina la partida por quien se fue', () => {
   let r = createRoom({ id: 'p', code: 'X', hostId: A, players: 2, visibility: 'public' })
-  r = joinRoom(r, B)
+  r = startWithCpu(joinRoom(r, B), A)
   r = actRoom(r, B, { type: 'leave' })
   assert.equal(r.status, 'playing')
   assert.equal(r.seats[1].left, true)
@@ -187,9 +191,43 @@ test('dupla: sumarse con un amigo ocupa los dos lugares del equipo rival', async
   // Si el que armó la dupla se va antes de empezar, se libera también el lugar del amigo
   const gone = leaveRoom(r, C)
   assert.deepEqual(gone.seats.map((s) => s.type), ['user', 'open', 'open', 'open'])
-  // Cuando entran todos, arranca
-  r = joinRoom(solo, D)
+  // Cuando entran todos, arranca el anfitrión
+  r = startWithCpu(joinRoom(solo, D), A)
   assert.equal(r.status, 'playing')
   assert.equal(r.seats[1].userId, C)
   assert.equal(r.seats[3].userId, D) // mismo equipo: asientos 1 y 3
+})
+
+test('mesa pública: quien entra queda en la sala y el anfitrión lo saca o arranca', async () => {
+  const { kickRoom, kickedView, lobbyEntry } = await import('../src/server/rooms.js')
+  let r = createRoom({ id: 'k', code: 'X', hostId: A, players: 2, visibility: 'public' })
+  r = joinRoom(r, B)
+  assert.equal(r.status, 'waiting')
+  assert.equal(viewForUser(r, A).hostStarts, true)
+  // Solo el anfitrión saca, y no a sí mismo
+  assert.throws(() => kickRoom(r, B, A), /anfitrión/)
+  assert.throws(() => kickRoom(r, A, A), /no está/)
+  const kicked = kickRoom(r, A, B)
+  assert.equal(kicked.seats[1].type, 'open')
+  assert.equal(lobbyEntry(kicked).taken, 1) // vuelve a la lista
+  assert.equal(kickedView(kicked, B).status, 'kicked')
+  assert.throws(() => joinRoom(kicked, B), /te sacó/) // no puede volver a entrar
+  r = startWithCpu(joinRoom(kicked, C), A)
+  assert.equal(r.status, 'playing')
+  assert.throws(() => kickRoom(r, A, C), /empezó/)
+})
+
+test('sacar a quien armó una dupla libera también el lugar de su compañero', async () => {
+  const { kickRoom } = await import('../src/server/rooms.js')
+  let r = createRoom({ id: 'k', code: 'X', hostId: A, players: 4, visibility: 'public' })
+  r = joinRoom(r, C, Date.now(), { partnerId: 'user-d' })
+  r = kickRoom(r, A, C)
+  assert.deepEqual(r.seats.map((s) => s.type), ['user', 'open', 'open', 'open'])
+})
+
+test('las privadas siguen arrancando solas cuando entran todos', () => {
+  let r = createRoom({ id: 'q', code: 'X', hostId: A, players: 2, seats: [null, null] })
+  assert.equal(viewForUser(r, A).hostStarts, false)
+  r = joinRoom(r, B)
+  assert.equal(r.status, 'playing')
 })
