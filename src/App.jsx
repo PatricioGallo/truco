@@ -151,14 +151,38 @@ function Main({ profile, setProfile }) {
     (v) => v && setRooms((r) => (r[v.id] && r[v.id].version > v.version ? r : { ...r, [v.id]: v })),
     []
   )
+  // Saca una sala de la lista (salí, rechacé o el servidor ya no me tiene ahí)
+  const dropRoom = useCallback(
+    (id) =>
+      setRooms((r) => {
+        if (!r[id]) return r
+        const { [id]: _gone, ...rest } = r
+        return rest
+      }),
+    []
+  )
+  // Lista completa desde el servidor: las salas de las que me sacaron (o que se borraron) desaparecen.
+  // El tiempo real solo avisa altas y cambios, no cuando se borra mi vista de una sala.
+  const reloadRooms = useCallback(
+    () =>
+      api
+        .myRooms(profile.id)
+        .then((list) =>
+          setRooms((r) =>
+            Object.fromEntries(list.map((v) => [v.id, r[v.id] && r[v.id].version > v.version ? r[v.id] : v]))
+          )
+        )
+        .catch(() => {}),
+    [profile.id]
+  )
   useEffect(() => {
-    const upsert = upsertRoom
-    api
-      .myRooms(profile.id)
-      .then((list) => setRooms(Object.fromEntries(list.map((v) => [v.id, v]))))
-      .catch(() => {})
-    return api.subscribeRooms(profile.id, upsert)
-  }, [profile.id])
+    reloadRooms()
+    return api.subscribeRooms(profile.id, upsertRoom)
+  }, [profile.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Al volver a la lista de partidas, se actualiza
+  useEffect(() => {
+    if (screen.name === 'online') reloadRooms()
+  }, [screen.name]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Nombres y fotos de quienes aparecen en las salas
   const roomUserIds = useMemo(
@@ -234,6 +258,7 @@ function Main({ profile, setProfile }) {
           people={people}
           onView={upsertRoom}
           onOpenPlayer={openPlayer}
+          onGone={() => (dropRoom(screen.roomId), go('online'))}
           onBack={() => go('online')}
         />
       </div>

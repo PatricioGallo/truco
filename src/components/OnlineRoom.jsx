@@ -13,7 +13,7 @@ import Avatar from './Avatar.jsx'
 import { LevelBadge, RatingResult } from './Ranking.jsx'
 
 /** Sala online: espera de jugadores y mesa. `room` es mi vista (llega en tiempo real). */
-export default function OnlineRoom({ room, profile, people, onBack, onView, onOpenPlayer }) {
+export default function OnlineRoom({ room, profile, people, onBack, onGone = onBack, onView, onOpenPlayer }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [bubbles, setBubbles] = useState({})
@@ -88,7 +88,7 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
     const id = setInterval(() => {
       api
         .getRoomView(room.id, profile.id)
-        .then((v) => v && v.version > room.version && onView(v))
+        .then((v) => (v ? v.version > room.version && onView(v) : onGone())) // sin vista: ya no estoy en esta mesa
         .catch(() => {})
     }, 4000)
     return () => clearInterval(id)
@@ -152,6 +152,16 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
     }
   }
 
+  // Salir de la sala. Si el servidor ya no me tiene en esa mesa (o la mesa no existe), igual la saco de la lista.
+  const leave = async () => {
+    try {
+      await api.leaveRoom(room.id)
+    } catch (e) {
+      if (!/No estás en esta partida|No encontramos esa partida/i.test(e.message)) throw e
+    }
+    onGone()
+  }
+
   // ----- Sala de espera -----
   if (room.status === 'waiting') {
     const isHost = room.hostId === profile.id
@@ -211,7 +221,7 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
             <button className="btn btn-primary" disabled={busy} onClick={() => run(() => api.joinRoom({ roomId: room.id }))}>
               Entrar a jugar
             </button>
-            <button className="btn btn-ghost" disabled={busy} onClick={() => run(async () => (await api.declineRoom(room.id), onBack()))}>
+            <button className="btn btn-ghost" disabled={busy} onClick={() => run(async () => (await api.declineRoom(room.id), onGone()))}>
               No puedo
             </button>
           </div>
@@ -240,7 +250,7 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
                 Arrancar ya, la compu completa
               </button>
             )}
-            <button className="btn btn-mazo" disabled={busy} onClick={() => run(async () => (await api.leaveRoom(room.id), onBack()))}>
+            <button className="btn btn-mazo" disabled={busy} onClick={() => run(() => leave())}>
               {isHost ? 'Cerrar la mesa' : 'Salir de la mesa'}
             </button>
           </>
@@ -254,7 +264,7 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
       <main className="lobby">
         <h2 className="page-title">Te sacaron de la mesa</h2>
         <p className="muted">El anfitrión prefirió jugar con otra persona. Buscá otra mesa en la lista.</p>
-        <button className="btn btn-primary" onClick={() => (api.dismissRoom(room.id), onBack())}>
+        <button className="btn btn-primary" onClick={() => (api.dismissRoom(room.id), onGone())}>
           Volver al inicio
         </button>
       </main>
@@ -268,7 +278,7 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
         <p className="muted">
           {room.leftBy === profile.id ? 'Te fuiste de la partida.' : 'Alguien se fue de la partida.'}
         </p>
-        <button className="btn btn-primary" onClick={() => (api.dismissRoom(room.id), onBack())}>
+        <button className="btn btn-primary" onClick={() => (api.dismissRoom(room.id), onGone())}>
           Volver al inicio
         </button>
       </main>
@@ -295,7 +305,7 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
       await api.actRoom(room.id, { type: 'leave' })
       await api.dismissRoom(room.id)
       setQuitting(false)
-      onBack()
+      onGone()
     })
   return (
     <>
@@ -330,7 +340,7 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
         timer={{ deadline, total: TURN_MS, onExpire: expire }}
         onRestart={null}
         matchExtra={room.visibility === 'public' ? <RatingResult roomId={room.id} userId={profile.id} /> : null}
-        onQuit={() => (room.status === 'finished' ? (api.dismissRoom(room.id), onBack()) : onBack())}
+        onQuit={() => (room.status === 'finished' ? (api.dismissRoom(room.id), onGone()) : onBack())}
         onBack={onBack}
       />
       {quitting && room.status === 'playing' && (
