@@ -256,21 +256,6 @@ button:focus-visible { outline: 3px solid var(--brass-2); outline-offset: 2px; }
 }
 .played .card { animation: card-in 0.28s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
 @keyframes card-in { from { opacity: 0; transform: translateY(16px) scale(0.9); } }
-.turn-text {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  margin: 0;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: rgb(0 0 0 / 0.18);
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: rgb(255 255 255 / 0.7);
-  white-space: nowrap;
-}
-
 .bubble {
   position: absolute;
   z-index: 5;

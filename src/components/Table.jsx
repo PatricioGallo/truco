@@ -35,7 +35,6 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
   const declaring = h.pending?.kind === 'declare'
   const myDeclare = declaring && actions.some((a) => a.type === 'declare' || a.type === 'buenas')
   const pending = declaring ? (myDeclare ? h.pending : null) : h.pending && h.pending.byTeam !== myTeam ? h.pending : null
-  const waiting = declaring ? !myDeclare : h.pending && h.pending.byTeam === myTeam
   const calls = actions.filter((a) => a.type === 'call')
   const envidoCalls = calls.filter((a) => ['envido', 'real', 'falta'].includes(a.call))
   const otherCalls = calls.filter((a) => !['envido', 'real', 'falta'].includes(a.call))
@@ -44,7 +43,6 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
     ({ accept: 'Quiero', reject: 'No quiero', achico: 'Me achico', buenas: 'Son buenas' })[a.type] ??
     `Tengo ${myEnvidoPoints(m, me)}`
   const mazo = actions.find((a) => a.type === 'mazo')
-  const myTurn = plays.length > 0
 
   // Tanto (envido o flor querido): se muestra unos segundos y después desaparece
   const tantoIdx = m.log.findLastIndex((e) => e.t === 'envido' || e.t === 'flor')
@@ -58,16 +56,6 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
     return () => clearTimeout(t)
   }, [tantoKey])
   const sideName = (us) => (n === 2 ? (us ? 'Vos' : names[(me + 1) % 2]) : us ? 'Nosotros' : 'Ellos')
-
-  const turnText = h.finished
-    ? null
-    : pending
-      ? null // ya lo dice el cartel de abajo
-      : waiting
-        ? 'Esperando respuesta…'
-        : myTurn
-          ? 'Te toca'
-          : `Juega ${names[h.turn]}`
 
   return (
     <main className={`table players-${n}`}>
@@ -135,7 +123,6 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
             </div>
           )
         })}
-        {turnText && bigTanto !== tantoKey && <p className="turn-text">{turnText}</p>}
         {timer && !h.finished && m.winner === null && (
           <TurnTimer deadline={timer.deadline} total={timer.total} mine={actions.length > 0} onExpire={timer.onExpire} />
         )}
