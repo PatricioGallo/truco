@@ -146,7 +146,7 @@ export default function OnlineHome({ profile, friends, rooms, onNew, onFriends, 
         <button className="btn btn-primary" disabled={joining !== null} onClick={() => (best ? join(best) : onNew())}>
           {joining !== null ? 'Entrando…' : 'Jugar ya'}
         </button>
-        <button className="btn btn-ghost" onClick={onNew}>
+        <button className="btn" onClick={onNew}>
           Crear mesa
         </button>
       </div>

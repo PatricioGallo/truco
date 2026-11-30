@@ -620,6 +620,8 @@ button:focus-visible { outline: 3px solid var(--brass-2); outline-offset: 2px; }
   background: rgb(26 17 12 / 0.92);
   box-shadow: inset 0 0 0 1px rgb(201 162 75 / 0.25), 0 6px 14px rgb(0 0 0 / 0.3);
 }
+/* Los dos botones iguales: mismo alto y mismo relieve (cada uno con su color) */
+.lobby-actions .btn { min-height: 50px; font-size: 1.05rem; }
 .table-section { display: flex; flex-direction: column; gap: 8px; }
 .table-section h3 { margin: 4px 0 0; font-size: 0.95rem; }
 .table-section > .btn { align-self: center; }
