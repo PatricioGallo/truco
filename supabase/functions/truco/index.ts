@@ -3,7 +3,12 @@
 // Guarda el estado completo en truco_rooms (privado) y a cada jugador
 // le escribe solo su vista en truco_views (que le llega en tiempo real).
 //
-// Al desplegar se suben también: server/rooms.js, engine/game.js, engine/cards.js, engine/ai.js
+// Al desplegar se suben también: server/rooms.js, server/ranking.js, engine/game.js, engine/cards.js, engine/ai.js
+//
+// Jugadores de la casa: cuentas normales que juega el servidor (tabla truco_bots).
+// Un trabajo programado llama a op 'bots_tick' cada 30 segundos: mantiene entre 10 y 15
+// mesas en la lista, sienta a alguien de la casa con quien espera solo, y cierra partidas
+// abandonadas. La marca de la casa nunca sale del servidor.
 // La app la llama en la región us-west-2, la misma de la base, para que cada jugada sea rápida.
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
@@ -20,8 +25,12 @@ import {
   leaveRoom,
   backRoom,
   lobbyEntry,
+  houseRoom,
+  finishRoom,
+  humanUserIds,
+  seatOf,
 } from './server/rooms.js'
-import { rateRoom } from './server/ranking.js'
+import { rateRoom, levelOf } from './server/ranking.js'
 import { sendPush } from './push.ts'
 
 const cors = {
@@ -57,7 +66,7 @@ async function nameOf(userId: string) {
 
 /** Avisa a los demás de la mesa que la partida arrancó. */
 async function notifyStarted(room: any, actorId: string) {
-  const others = invitedUserIds(room).filter((id: string) => id !== actorId)
+  const others = humanUserIds(room).filter((id: string) => id !== actorId)
   await sendPush(admin, others, 'invites', {
     title: '¡Arrancó la partida!',
     body: room.players === 2 ? 'Ya están los dos: a jugar el mano a mano.' : 'Se llenó la mesa de a cuatro: a jugar.',
@@ -87,7 +96,8 @@ async function load(where: { id?: string; code?: string }) {
 
 /** Guarda la sala y la vista de cada invitado en una sola llamada. `prev` evita pisar jugadas simultáneas. */
 async function save(room: any, prev: number | null) {
-  const views = invitedUserIds(room).map((uid: string) => ({ user_id: uid, view: viewForUser(room, uid) }))
+  // Solo las personas tienen vista (los de la casa no la necesitan)
+  const views = humanUserIds(room).map((uid: string) => ({ user_id: uid, view: viewForUser(room, uid) }))
   const { data, error } = await admin.rpc('truco_save', {
     p_id: room.id,
     p_code: room.code,
@@ -123,20 +133,211 @@ async function applyRanking(room: any) {
 
 /** Mantiene la lista de mesas abiertas: aparece mientras la mesa pública espera gente. */
 async function syncLobby(room: any) {
-  const entry = lobbyEntry(room)
+  const entry = room.fake && room.status === 'playing'
+    ? {
+        room_id: room.id,
+        code: room.code,
+        host_id: room.hostId,
+        players: room.players,
+        target: room.target,
+        flor: room.flor,
+        taken: room.players,
+        pair_open: false,
+        busy: true,
+      }
+    : lobbyEntry(room)
   const { error } = entry
     ? await admin.from('truco_lobby').upsert({ ...entry, updated_at: new Date().toISOString() })
     : await admin.from('truco_lobby').delete().eq('room_id', room.id)
   if (error) console.error('lobby', error)
 }
 
+// ================= Jugadores de la casa =================
+const hashNum = (str: string) => {
+  let h = 2166136261
+  for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
+  return h >>> 0
+}
+const shuffle = <T,>(a: T[]) => {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+const MIN_TABLES = 10
+const MAX_TABLES = 15
+
+async function botsTick() {
+  const now = Date.now()
+  const [botsRes, roomsRes, ratingsRes] = await Promise.all([
+    admin.from('truco_bots').select('user_id, ai'),
+    admin.from('truco_rooms').select('id, status, state, created_at, updated_at').in('status', ['waiting', 'playing']),
+    admin.from('truco_ratings').select('user_id, points'),
+  ])
+  const ai = new Map((botsRes.data ?? []).map((b: any) => [b.user_id, b.ai]))
+  if (!ai.size) return { skipped: 'sin jugadores de la casa' }
+  const points = new Map((ratingsRes.data ?? []).map((r: any) => [r.user_id, r.points]))
+  const rooms = (roomsRes.data ?? []).filter((r: any) => r.state?.seats)
+  const log: string[] = []
+
+  // Quién de la casa está libre
+  const busy = new Set<string>()
+  for (const r of rooms) for (const st of r.state.seats) if (st.userId && ai.has(st.userId)) busy.add(st.userId)
+  const free = shuffle([...ai.keys()].filter((id) => !busy.has(id)))
+  const levelOfId = (id: string) => levelOf(points.get(id) ?? 0).level
+  const take = (nearLevel?: number) => {
+    if (!free.length) return null
+    let i = 0
+    if (nearLevel !== undefined) {
+      // El más parecido en nivel (con un poco de azar, para que no sea siempre el mismo)
+      let best = Infinity
+      free.forEach((id, k) => {
+        const d = Math.abs(levelOfId(id) - nearLevel) + Math.random() * 1.5
+        if (d < best) (best = d), (i = k)
+      })
+    }
+    return free.splice(i, 1)[0]
+  }
+  const isHouseId = (id?: string) => Boolean(id && ai.has(id))
+  const hasHumans = (st: any) => st.seats.some((x: any) => x.type === 'user' && x.joined && !isHouseId(x.userId))
+  const idleMs = (r: any) => now - (r.state.turnAt ?? Date.parse(r.updated_at))
+  const trySave = async (room: any, prev: number | null, what: string) => {
+    try {
+      await save(room, prev)
+      log.push(what)
+      return true
+    } catch (e) {
+      console.error('casa', what, e)
+      return false
+    }
+  }
+
+  // 1. Partidas con la casa que quedaron trabadas (la persona cerró la app): se terminan y cuentan
+  for (const r of rooms) {
+    if (r.status !== 'playing' || r.state.fake || !r.state.seats.some((x: any) => x.bot)) continue
+    if (idleMs(r) > 4 * 60_000) await trySave(finishRoom(r.state, now), r.state.version, `terminada ${r.id}`)
+  }
+
+  // 2. Mesas "en juego" de la casa que ya terminaron: resultado según el nivel (mueve su ranking)
+  for (const r of rooms) {
+    if (!r.state.fake || r.status !== 'playing' || now < r.state.endsAt) continue
+    const st = r.state
+    const team = (t: number) => st.seats.filter((_: any, i: number) => i % 2 === t)
+    const lv = (t: number) => team(t).reduce((n: number, x: any) => n + levelOfId(x.userId), 0) / team(t).length
+    const p0 = 1 / (1 + 10 ** ((lv(1) - lv(0)) / 4))
+    const winner = Math.random() < p0 ? 0 : 1
+    const done = { ...st, status: 'finished', match: { winner, config: { target: st.target } }, version: st.version + 1 }
+    await trySave(done, st.version, `fin de mesa en juego ${r.id}`)
+  }
+
+  // 3. Alguien espera solo en una mesa pública: se sienta alguien de la casa (entre 30 y 60 s)
+  const waiting = rooms.filter((r: any) => r.status === 'waiting' && r.state.visibility === 'public')
+  for (const r of waiting) {
+    const st = r.state
+    if (!hasHumans(st) || !st.seats.some((x: any) => x.type === 'open')) continue
+    if (idleMs(r) < 30_000 + (hashNum(r.id + st.version) % 30_000)) continue
+    const human = st.seats.find((x: any) => x.type === 'user' && !isHouseId(x.userId))
+    const bot = take(levelOfId(human.userId))
+    if (!bot) break
+    try {
+      const next = joinRoom(st, bot, now, { bot: ai.get(bot) })
+      if ((await trySave(next, st.version, `se sienta en ${r.id}`)) && next.status === 'playing') await notifyStarted(next, bot)
+    } catch (e) {
+      console.error('casa sentar', e)
+    }
+  }
+
+  // 4. La lista: entre 10 y 15 mesas. Si hay gente de verdad suficiente, la casa no abre mesas.
+  const realOpen = waiting.filter((r: any) => !isHouseId(r.state.hostId)).length
+  let houseOpen = waiting.filter((r: any) => isHouseId(r.state.hostId) && !hasHumans(r.state))
+  const fakes = rooms.filter((r: any) => r.state.fake && r.status === 'playing' && now < r.state.endsAt)
+  const cancel = async (r: any, why: string) => {
+    const st = { ...r.state, status: 'cancelled', leftBy: r.state.hostId, version: r.state.version + 1 }
+    await trySave(st, r.state.version, `${why} ${r.id}`)
+  }
+  // Las mesas de la casa sin nadie se van renovando (como gente que se cansa de esperar): 7 a 16 minutos
+  for (const r of houseOpen) {
+    const life = 7 * 60_000 + (hashNum(r.id) % (9 * 60_000))
+    if (now - Date.parse(r.created_at) > life) await cancel(r, 'se fue')
+  }
+  houseOpen = houseOpen.filter((r: any) => now - Date.parse(r.created_at) <= 7 * 60_000 + (hashNum(r.id) % (9 * 60_000)))
+  const goal = MIN_TABLES + (hashNum(String(Math.floor(now / 600_000))) % (MAX_TABLES - MIN_TABLES + 1))
+  let total = realOpen + houseOpen.length + fakes.length
+  if (realOpen >= MIN_TABLES) {
+    // Hay movimiento de verdad: la casa se va retirando de a poco
+    for (const r of houseOpen.slice(0, 2)) await cancel(r, 'hay gente')
+  } else if (total > MAX_TABLES) {
+    for (const r of houseOpen.slice(0, Math.min(2, total - MAX_TABLES))) await cancel(r, 'sobran')
+  } else {
+    let toOpen = Math.min(3, Math.max(0, goal - total))
+    while (toOpen-- > 0) {
+      const asBusy = fakes.length < 4 && Math.random() < 0.35
+      const players = Math.random() < 0.65 ? 2 : 4
+      const target = Math.random() < 0.6 ? 30 : 15
+      const flor = Math.random() < 0.7
+      const host = take()
+      if (!host) break
+      const id = crypto.randomUUID()
+      if (asBusy) {
+        const seats = [host]
+        for (let k = 1; k < players; k++) {
+          const b = take(levelOfId(host))
+          if (!b) break
+          seats.push(b)
+        }
+        if (seats.length < players) break
+        const room = {
+          id,
+          code: newCode(),
+          hostId: host,
+          players,
+          flor,
+          target,
+          visibility: 'public',
+          status: 'playing',
+          fake: true,
+          seats: seats.map((u) => ({ type: 'user', userId: u, joined: true, bot: ai.get(u) })),
+          match: null,
+          version: 0,
+          turnAt: now,
+          endsAt: now + (target === 30 ? 9 : 5) * 60_000 + Math.random() * 8 * 60_000,
+        }
+        if (await trySave(room, null, `mesa en juego ${id}`)) fakes.push({ state: room })
+      } else {
+        let room = createRoom({ id, code: newCode(), hostId: host, players, flor, target, visibility: 'public', hostBot: ai.get(host), now })
+        // En las de a cuatro, a veces ya hay otro sentado
+        if (players === 4 && Math.random() < 0.5) {
+          const b = take(levelOfId(host))
+          if (b) room = joinRoom(room, b, now, { bot: ai.get(b) })
+        }
+        await trySave(room, null, `mesa abierta ${id}`)
+      }
+      total++
+    }
+  }
+  return { goal, realOpen, houseOpen: houseOpen.length, fakes: fakes.length, log }
+}
+
+/** La clave del trabajo programado (la guarda la base; solo la ve el servidor). */
+async function cronKeyOk(req: Request) {
+  const given = req.headers.get('x-cron-key') ?? ''
+  if (!given) return false
+  const { data } = await admin.from('truco_config').select('value').eq('key', 'cron_key').maybeSingle()
+  return Boolean(data?.value) && data.value === given
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
 
   try {
+    const body = await req.json()
+    if (body?.op === 'bots_tick') {
+      if (!(await cronKeyOk(req))) return json({ error: 'No autorizado' }, 403)
+      return json(await botsTick())
+    }
     const userId = userIdFrom(req)
     if (!userId) return json({ error: 'Iniciá sesión para jugar online.' }, 401)
-    const body = await req.json()
 
     const update = async (fn: (prev: any) => any, where: { id?: string; code?: string }) => {
       const prev = await load(where)
@@ -222,6 +423,16 @@ Deno.serve(async (req) => {
 
       case 'back':
         return await update((prev) => backRoom(prev, userId), { id: body.roomId })
+
+      case 'house': {
+        // La app de quien espera pregunta si ya jugó el otro (no avisa nada si todavía no)
+        const prev = await load({ id: body.roomId })
+        if (seatOf(prev, userId) === -1) throw new UserError('No estás en esta partida')
+        const next = houseRoom(prev, Date.now())
+        if (!next) return json({ view: null })
+        await save(next, prev.version)
+        return json({ view: viewForUser(next, userId) })
+      }
 
       case 'friend_request': {
         // Aviso de solicitud de amistad (la solicitud ya la creó la app)

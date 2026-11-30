@@ -80,29 +80,36 @@ function UsersTab({ profile, onOpenPlayer }) {
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
 
+  const [bots, setBots] = useState(() => new Set())
+  const [showBots, setShowBots] = useState(false)
   const load = useCallback(() => {
     api
       .adminUsers()
       .then(setUsers)
       .catch((e) => setError(e.message))
+    api
+      .adminBotIds()
+      .then((ids) => setBots(new Set(ids)))
+      .catch(() => {})
   }, [])
   useEffect(load, [load])
 
   const list = useMemo(() => {
     if (!users) return []
     const t = q.trim().toLowerCase()
+    const base = showBots ? users : users.filter((u) => !bots.has(u.id))
     const f = t
-      ? users.filter((u) =>
+      ? base.filter((u) =>
           [u.username, u.first_name, u.last_name, u.email].some((x) => (x ?? '').toLowerCase().includes(t))
         )
-      : users
+      : base
     const col = COLUMNS.find((c) => c.key === sort.key)
     return [...f].sort((a, b) => {
       const x = col.get(a)
       const y = col.get(b)
       return (x < y ? -1 : x > y ? 1 : 0) * sort.dir
     })
-  }, [users, q, sort])
+  }, [users, q, sort, bots, showBots])
 
   const sortBy = (c) => {
     setSort((s) => (s.key === c.key ? { key: c.key, dir: -s.dir } : { key: c.key, dir: c.dir }))
@@ -142,8 +149,12 @@ function UsersTab({ profile, onOpenPlayer }) {
           aria-label="Buscar usuarios"
         />
       </label>
+      <label className="toggle admin-bots-toggle">
+        <input type="checkbox" checked={showBots} onChange={(e) => (setShowBots(e.target.checked), setLimit(PAGE))} />
+        <span>Mostrar jugadores de la casa ({bots.size})</span>
+      </label>
       <p className="muted small admin-count">
-        {list.length === users.length ? `${num(users.length)} usuarios registrados` : `${num(list.length)} de ${num(users.length)} usuarios`}
+        {num(list.length)} {showBots ? 'cuentas' : 'personas registradas'}
         <span> · Tocá una columna para ordenar</span>
       </p>
 
@@ -183,6 +194,7 @@ function UsersTab({ profile, onOpenPlayer }) {
                         <b>
                           {displayName(u)}
                           {u.is_admin && <span className="tag tag-gold">Admin</span>}
+                          {bots.has(u.id) && <span className="tag tag-bot">Casa</span>}
                         </b>
                         <span className="muted">
                           @{u.username}

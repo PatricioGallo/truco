@@ -1278,3 +1278,11 @@ html { background: var(--wood); }
 .chat-form .btn { min-height: 48px; padding: 0 18px; font-size: 1rem; }
 .chat-error { margin: 0; color: var(--red); font-weight: 700; font-size: 0.88rem; }
 .chat-note { margin: 0; font-size: 0.74rem; color: var(--ink-soft); text-align: center; }
+
+/* Mesas "en juego" en la lista (llenas, no se puede entrar) */
+.table-row.is-busy { opacity: 0.62; }
+.table-row.is-busy:disabled { cursor: default; }
+.tag-playing { background: rgb(46 125 79 / 0.35); color: #b8f0cc; }
+/* Administración: jugadores de la casa */
+.tag-bot { background: rgb(120 140 200 / 0.3); color: #c9d6ff; }
+.admin-bots-toggle { align-self: flex-start; }

@@ -35,6 +35,24 @@ export default function OnlineRoom({ room, profile, people, onBack, onView, onOp
     setDeadline(room.status === 'playing' ? Date.now() + TURN_MS : null)
   }, [room.version, room.status])
 
+  // Mientras le toca a otro, cada 2,5 segundos pregunta si ya jugó
+  const myMove = room.status === 'playing' && room.match ? legalActions(room.match, room.mySeat).length > 0 : false
+  const handOver = Boolean(room.match?.hand?.finished)
+  useEffect(() => {
+    if (room.status !== 'playing' || myMove || handOver) return
+    let alive = true
+    const id = setInterval(() => {
+      api
+        .nudgeRoom(room.id)
+        .then((v) => alive && v && v.version > room.version && onView(v))
+        .catch(() => {})
+    }, 2500)
+    return () => {
+      alive = false
+      clearInterval(id)
+    }
+  }, [room.id, room.version, room.status, myMove, handOver]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Por si se pierde un aviso en tiempo real: cada 4 segundos se fija si hay algo nuevo
   useEffect(() => {
     if (room.status !== 'playing' && room.status !== 'waiting') return

@@ -49,12 +49,15 @@ export default function OnlineHome({ profile, friends, rooms, onNew, onFriends, 
   const [partner, setPartner] = useState('') // amigo con quien sumarse en dupla
   const { tables, hosts, hostLevels } = useOpenTables()
   const mine = new Set(rooms.map((r) => r.id))
-  const visible = (tables ?? []).filter(
-    (t) =>
-      !mine.has(t.room_id) &&
-      t.host_id !== profile.id &&
-      (partner ? t.players === 4 && t.pair_open : !filter || t.players === filter)
-  )
+  const visible = (tables ?? [])
+    .filter(
+      (t) =>
+        !mine.has(t.room_id) &&
+        t.host_id !== profile.id &&
+        (partner ? t.players === 4 && t.pair_open && !t.busy : !filter || t.players === filter)
+    )
+    // Primero las que tienen lugar; las que están jugando, al final
+    .sort((a, b) => Number(Boolean(a.busy)) - Number(Boolean(b.busy)))
   const join = async (t) => {
     setJoining(t.room_id)
     setJoinError('')
@@ -142,7 +145,12 @@ export default function OnlineHome({ profile, friends, rooms, onNew, onFriends, 
         ) : (
           <div className="room-list">
             {visible.map((t) => (
-              <button key={t.room_id} className="room-row table-row" disabled={joining !== null} onClick={() => join(t)}>
+              <button
+                key={t.room_id}
+                className={`room-row table-row ${t.busy ? 'is-busy' : ''}`}
+                disabled={joining !== null || t.busy}
+                onClick={() => !t.busy && join(t)}
+              >
                 <Avatar profile={hosts[t.host_id] ?? { username: '?' }} size={38} />
                 <span className="person-text">
                   <b>{hosts[t.host_id] ? displayName(hosts[t.host_id]) : 'Jugador'}</b>
@@ -151,7 +159,11 @@ export default function OnlineHome({ profile, friends, rooms, onNew, onFriends, 
                   </span>
                   <LevelBadge points={hostLevels[t.host_id]?.points ?? 0} />
                 </span>
-                <span className="tag tag-gold">{joining === t.room_id ? '…' : `${t.taken}/${t.players}`}</span>
+                {t.busy ? (
+                  <span className="tag tag-playing">En juego</span>
+                ) : (
+                  <span className="tag tag-gold">{joining === t.room_id ? '…' : `${t.taken}/${t.players}`}</span>
+                )}
               </button>
             ))}
           </div>

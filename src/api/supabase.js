@@ -265,6 +265,8 @@ export const dismissRoom = (roomId) => server('dismiss', { roomId })
 export const timeoutRoom = (roomId) => server('timeout', { roomId }).then((d) => d.view)
 export const leaveRoom = (roomId) => server('leave', { roomId })
 export const backRoom = (roomId) => server('back', { roomId }).then((d) => d.view)
+/** Mientras espero, pregunto si el otro ya jugó (devuelve la vista nueva o null). */
+export const nudgeRoom = (roomId) => server('house', { roomId }).then((d) => d.view ?? null)
 
 // ---------- Notificaciones push ----------
 export const pushSubscribe = (subscription) => server('push_subscribe', { subscription })
@@ -407,4 +409,9 @@ export function subscribeChat(roomId, cb) {
     )
     .subscribe()
   return () => sb.removeChannel(channel)
+}
+
+/** Administración: cuáles cuentas son jugadores de la casa. */
+export async function adminBotIds() {
+  return check(await sb.rpc('truco_admin_bot_ids')) ?? []
 }

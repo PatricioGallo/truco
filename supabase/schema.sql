@@ -820,3 +820,145 @@ alter publication supabase_realtime add table public.truco_chat;
 
 -- Limpieza diaria del chat (correr a mano en el editor SQL de Supabase; necesita la extensión pg_cron):
 -- select cron.schedule('truco-chat-limpieza', '0 6 * * *', $$delete from public.truco_chat where created_at < now() - interval '2 days'$$);
+
+-- ================= Jugadores de la casa (bots) =================
+-- Son cuentas normales (perfil, puntos, ranking) que juega el servidor.
+-- Solo los administradores saben cuáles son.
+create table if not exists public.truco_bots (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  ai text not null default 'normal' check (ai in ('facil', 'normal', 'dificil')),
+  created_at timestamptz not null default now()
+);
+alter table public.truco_bots enable row level security;
+revoke all on public.truco_bots from anon, authenticated;
+
+-- Configuración interna del servidor (por ejemplo, la clave del trabajo programado)
+create table if not exists public.truco_config (
+  key text primary key,
+  value text not null
+);
+alter table public.truco_config enable row level security;
+revoke all on public.truco_config from anon, authenticated;
+insert into public.truco_config (key, value)
+values ('cron_key', replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''))
+on conflict (key) do nothing;
+
+-- Mesas "en juego" en la lista (llenas: no se puede entrar)
+alter table public.truco_lobby add column if not exists busy boolean not null default false;
+
+-- Para la administración: cuáles son de la casa
+create or replace function public.truco_admin_bot_ids()
+returns setof uuid
+language plpgsql
+stable
+security definer
+set search_path to 'public'
+as $$
+begin
+  if not truco_is_admin() then
+    raise exception 'Solo para administradores';
+  end if;
+  return query select user_id from truco_bots;
+end;
+$$;
+grant execute on function public.truco_admin_bot_ids() to authenticated;
+
+-- Estadísticas de la administración sin los jugadores de la casa ni sus mesas
+create or replace function public.truco_admin_stats()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path to 'public'
+as $$
+declare
+  ar_today date := (now() at time zone 'America/Argentina/Buenos_Aires')::date;
+  t0 timestamptz := (ar_today::timestamp at time zone 'America/Argentina/Buenos_Aires');
+  y0 timestamptz := t0 - interval '1 day';
+  m0 timestamptz := (date_trunc('month', ar_today)::timestamp at time zone 'America/Argentina/Buenos_Aires');
+  res jsonb;
+begin
+  if not truco_is_admin() then
+    raise exception 'Solo para administradores';
+  end if;
+  select jsonb_build_object(
+    'users_total', (select count(*) from profiles p where not exists (select 1 from truco_bots b where b.user_id = p.id)),
+    'users_today', (select count(*) from auth.users u where created_at >= t0 and not exists (select 1 from truco_bots b where b.user_id = u.id)),
+    'users_week', (select count(*) from auth.users u where created_at >= now() - interval '7 days' and not exists (select 1 from truco_bots b where b.user_id = u.id)),
+    'users_month', (select count(*) from auth.users u where created_at >= m0 and not exists (select 1 from truco_bots b where b.user_id = u.id)),
+    'users_google', (select count(distinct user_id) from auth.identities where provider = 'google'),
+    'users_with_email', (select count(*) from account_emails where verified),
+    'online_now', (select count(distinct coalesce(user_id::text, session_id)) from truco_visits where last_seen_at > now() - interval '2 minutes'),
+    'online_users', (select count(distinct user_id) from truco_visits where user_id is not null and last_seen_at > now() - interval '2 minutes'),
+    'playing_now', (select count(distinct coalesce(user_id::text, session_id)) from truco_visits where playing and last_seen_at > now() - interval '2 minutes'),
+    'rooms_playing', (select count(*) from truco_rooms where status = 'playing' and updated_at > now() - interval '15 minutes' and not coalesce((state->>'fake')::boolean, false)),
+    'rooms_waiting', (select count(*) from truco_rooms r where status = 'waiting' and updated_at > now() - interval '1 hour' and not exists (select 1 from truco_bots b where b.user_id = r.host_id)),
+    'online_games_total', (select count(*) from truco_rooms where status = 'finished' and not coalesce((state->>'fake')::boolean, false)),
+    'online_games_today', (select count(*) from truco_rooms where status = 'finished' and updated_at >= t0 and not coalesce((state->>'fake')::boolean, false)),
+    'visits_today', (select count(*) from truco_visits where created_at >= t0),
+    'visits_yesterday', (select count(*) from truco_visits where created_at >= y0 and created_at < t0),
+    'visits_month', (select count(*) from truco_visits where created_at >= m0),
+    'visits_total', (select count(*) from truco_visits),
+    'visitors_today', (select count(distinct coalesce(user_id::text, session_id)) from truco_visits where created_at >= t0),
+    'visitors_month', (select count(distinct coalesce(user_id::text, session_id)) from truco_visits where created_at >= m0),
+    'active_users_today', (select count(distinct user_id) from truco_visits where user_id is not null and last_seen_at >= t0),
+    'active_users_month', (select count(distinct user_id) from truco_visits where user_id is not null and last_seen_at >= m0),
+    'play_hours_month', (select round(coalesce(sum(play_seconds), 0) / 3600.0, 1) from truco_visits where created_at >= m0),
+    'avg_minutes_visit', (select round(coalesce(avg(active_seconds), 0) / 60.0, 1) from truco_visits where created_at >= now() - interval '30 days' and active_seconds > 0),
+    'installed_share', (select round(100.0 * count(*) filter (where installed) / greatest(count(*), 1)) from truco_visits where created_at >= now() - interval '30 days'),
+    'by_day', (
+      select coalesce(jsonb_agg(jsonb_build_object('day', d::date, 'visits', coalesce(v.n, 0), 'signups', coalesce(s.n, 0)) order by d), '[]'::jsonb)
+      from generate_series(ar_today - 29, ar_today, interval '1 day') d
+      left join (select (created_at at time zone 'America/Argentina/Buenos_Aires')::date as day, count(*) n from truco_visits group by 1) v on v.day = d::date
+      left join (select (created_at at time zone 'America/Argentina/Buenos_Aires')::date as day, count(*) n from auth.users u where not exists (select 1 from truco_bots b where b.user_id = u.id) group by 1) s on s.day = d::date
+    ),
+    'sources', (
+      select coalesce(jsonb_agg(x order by (x->>'visits')::int desc), '[]'::jsonb) from (
+        select jsonb_build_object(
+          'source', coalesce(utm_source, case when referrer is null then 'Directo' else split_part(split_part(referrer, '://', 2), '/', 1) end),
+          'campaign', utm_campaign,
+          'visits', count(*),
+          'signed', count(distinct user_id)
+        ) x
+        from truco_visits where created_at >= now() - interval '30 days'
+        group by coalesce(utm_source, case when referrer is null then 'Directo' else split_part(split_part(referrer, '://', 2), '/', 1) end), utm_campaign
+      ) s
+    ),
+    'devices', (
+      select coalesce(jsonb_object_agg(coalesce(device, 'otro'), n), '{}'::jsonb)
+      from (select device, count(*) n from truco_visits where created_at >= now() - interval '30 days' group by 1) d
+    ),
+    'recent', (
+      select coalesce(jsonb_agg(x), '[]'::jsonb) from (
+        select jsonb_build_object(
+          'at', v.created_at, 'seen', v.last_seen_at, 'user', p.username, 'name', coalesce(p.first_name, p.username),
+          'source', coalesce(v.utm_source, case when v.referrer is null then null else split_part(split_part(v.referrer, '://', 2), '/', 1) end),
+          'device', v.device, 'minutes', round(v.active_seconds / 60.0)
+        ) x
+        from truco_visits v left join profiles p on p.id = v.user_id
+        order by v.created_at desc limit 25
+      ) r
+    )
+  ) into res;
+  return res;
+end;
+$$;
+grant execute on function public.truco_admin_stats() to authenticated;
+
+-- Los 50 jugadores de la casa están en supabase/bots_seed.sql
+-- Turno de la casa cada 30 segundos (necesita pg_cron y pg_net; la clave pública va en lugar de <CLAVE_PUBLICA>):
+-- create extension if not exists pg_net;
+-- select cron.schedule('truco-casa', '30 seconds', $cron$
+--   select net.http_post(
+--     url := 'https://piuqvrtqooqppcurueid.supabase.co/functions/v1/truco',
+--     headers := jsonb_build_object(
+--       'Content-Type', 'application/json',
+--       'Authorization', 'Bearer <CLAVE_PUBLICA>',
+--       'apikey', '<CLAVE_PUBLICA>',
+--       'x-region', 'us-west-2',
+--       'x-cron-key', (select value from public.truco_config where key = 'cron_key')
+--     ),
+--     body := '{"op":"bots_tick"}'::jsonb,
+--     timeout_milliseconds := 20000
+--   );
+-- $cron$);

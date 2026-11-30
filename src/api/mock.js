@@ -555,3 +555,10 @@ export function subscribeChat(roomId, cb) {
 }
 // Para probar: simular que escribe otro jugador (window.__mockChat(roomId, userId, texto))
 if (typeof window !== 'undefined') window.__mockChat = pushChat
+
+export async function nudgeRoom() {
+  return null
+}
+export async function adminBotIds() {
+  return []
+}

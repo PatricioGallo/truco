@@ -23,7 +23,7 @@ export function newCode(random = Math.random) {
  * @param partnerId (solo públicas de a cuatro) amigo que va de compañero: se le reserva el asiento 2
  * El anfitrión siempre es el asiento 0.
  */
-export function createRoom({ id, code, hostId, players = 2, flor = true, target = 30, visibility = 'private', seats, partnerId = null, now = Date.now() }) {
+export function createRoom({ id, code, hostId, players = 2, flor = true, target = 30, visibility = 'private', seats, partnerId = null, hostBot = null, now = Date.now() }) {
   if (players !== 2 && players !== 4) throw new Error('Se juega de a 2 o de a 4')
   if (target !== 15 && target !== 30) throw new Error('Se juega a 15 o a 30')
   const isPublic = visibility === 'public'
@@ -51,21 +51,98 @@ export function createRoom({ id, code, hostId, players = 2, flor = true, target 
     version: 0,
     turnAt: now,
   }
-  return maybeStart(room)
+  if (hostBot) room.seats[0].bot = hostBot // jugador de la casa (no se le muestra a nadie)
+  return maybeStart(room, now)
 }
 
 export const seatOf = (room, userId) => room.seats.findIndex((s) => s.type === 'user' && s.userId === userId)
 export const invitedUserIds = (room) => room.seats.filter((s) => s.type === 'user').map((s) => s.userId)
+/** Personas de verdad en la mesa (sin los jugadores de la casa). */
+export const humanUserIds = (room) => room.seats.filter((s) => s.type === 'user' && !s.bot).map((s) => s.userId)
 export const memberIds = (room) => room.seats.filter((s) => s.type === 'user' && s.joined).map((s) => s.userId)
 /** Asientos que juega la compu: los suyos y los de quien está ausente. */
 const isBot = (s) => s.type === 'cpu' || (s.type === 'user' && s.away)
+/** Jugador de la casa: para los demás es una persona más; juega solo, con demora de persona. */
+const isHouse = (s) => s.type === 'user' && Boolean(s.bot) && !s.away
 
-function maybeStart(room) {
+function maybeStart(room, now = Date.now()) {
   if (room.status === 'waiting' && room.seats.every((s) => s.type === 'cpu' || (s.type === 'user' && s.joined))) {
     room.status = 'playing'
     room.match = deal(createMatch({ players: room.players, flor: room.flor, target: room.target ?? 30 }))
     runCpu(room)
+    scheduleHouse(room, now)
   }
+  return room
+}
+
+// ---------- Jugadores de la casa ----------
+/** Demora "de persona" antes de que juegue un jugador de la casa (ms). */
+function houseDelay(m, seat, random = Math.random) {
+  const acts = legalActions(m, seat)
+  const answering = acts.some((a) => ['accept', 'reject', 'declare', 'buenas', 'achico'].includes(a.type))
+  const first = m.hand.rounds.length <= 1 && m.hand.rounds[0]?.plays.length === 0
+  const base = answering ? 1800 : first ? 3500 : 2200
+  return Math.round(base + random() * (answering ? 2600 : 4200))
+}
+
+/** Asiento de la casa que tiene que jugar ahora (o -1). Si una persona del mismo equipo también puede, decide ella. */
+function houseSeat(room) {
+  const m = room.match
+  if (!m || m.winner !== null || m.hand.finished) return -1
+  const seat = room.seats.findIndex((s, i) => isHouse(s) && legalActions(m, i).length)
+  if (seat === -1) return -1
+  const humanCan = room.seats.some(
+    (s, i) => !isBot(s) && !isHouse(s) && teamOf(i) === teamOf(seat) && legalActions(m, i).length
+  )
+  return humanCan ? -1 : seat
+}
+
+/** Anota cuándo le toca jugar a la casa (si le toca). */
+function scheduleHouse(room, now = Date.now(), random = Math.random) {
+  const seat = room.status === 'playing' ? houseSeat(room) : -1
+  if (seat === -1) delete room.houseAt
+  else room.houseAt = now + houseDelay(room.match, seat, random)
+}
+
+/**
+ * Juega la casa si ya pasó su demora. Lo pide la app de quien espera (cada pocos segundos).
+ * Devuelve la sala nueva, o null si todavía no le toca.
+ */
+export function houseRoom(prev, now = Date.now(), random = Math.random) {
+  if (prev.status !== 'playing') return null
+  const seat = houseSeat(prev)
+  if (seat === -1 || now < (prev.houseAt ?? 0)) return null
+  const room = clone(prev)
+  const level = room.seats[seat].bot
+  room.match = apply(room.match, seat, chooseAction(viewFor(room.match, seat), seat, random, level))
+  runCpu(room)
+  if (room.match.winner !== null) room.status = 'finished'
+  room.version++
+  room.turnAt = now
+  scheduleHouse(room, now, random)
+  return room
+}
+
+/** Termina de una la partida (alguien cerró la app y nadie sigue): juega la compu por todos. */
+export function finishRoom(prev, now = Date.now(), random = Math.random) {
+  const room = clone(prev)
+  if (room.status !== 'playing') return room
+  room.seats = room.seats.map((s) => (s.type === 'user' && !s.bot ? { ...s, away: true, left: true } : s))
+  let guard = 0
+  while (room.match.winner === null && guard++ < 3000) {
+    const m = room.match
+    if (m.hand.finished) {
+      room.match = deal(m)
+      continue
+    }
+    const seat = room.seats.findIndex((_, i) => legalActions(m, i).length)
+    if (seat === -1) break
+    room.match = apply(m, seat, chooseAction(viewFor(m, seat), seat, random, room.seats[seat].bot ?? 'normal'))
+  }
+  if (room.match.winner !== null) room.status = 'finished'
+  delete room.houseAt
+  room.version++
+  room.turnAt = now
   return room
 }
 
@@ -77,7 +154,7 @@ export const pairOpen = (room) => room.players === 4 && room.seats[1]?.type === 
  * Con `partnerId` (mesas públicas de a cuatro) se sienta con un amigo de compañero:
  * ocupa el asiento 1 y al amigo se le reserva el 3 (le llega la invitación).
  */
-export function joinRoom(prev, userId, now = Date.now(), { partnerId = null } = {}) {
+export function joinRoom(prev, userId, now = Date.now(), { partnerId = null, bot = null } = {}) {
   const room = clone(prev)
   if (room.status !== 'waiting') throw new Error('La partida ya empezó')
   let seat = seatOf(room, userId)
@@ -93,11 +170,11 @@ export function joinRoom(prev, userId, now = Date.now(), { partnerId = null } = 
     const order = room.players === 4 ? [2, 1, 3] : [1]
     seat = order.find((s) => room.seats[s]?.type === 'open') ?? -1
     if (seat === -1) throw new Error('La sala está completa')
-    room.seats[seat] = { type: 'user', userId, joined: true }
+    room.seats[seat] = { type: 'user', userId, joined: true, ...(bot ? { bot } : {}) }
   } else room.seats[seat].joined = true
   room.version++
   room.turnAt = now
-  return maybeStart(room)
+  return maybeStart(room, now)
 }
 
 /** Rechazar una invitación: en las privadas el asiento lo ocupa la compu; en las públicas queda libre. */
@@ -108,7 +185,7 @@ export function declineRoom(prev, userId, now = Date.now()) {
   room.seats[seat] = room.visibility === 'public' ? { type: 'open' } : { type: 'cpu' }
   room.version++
   room.turnAt = now
-  return maybeStart(room)
+  return maybeStart(room, now)
 }
 
 /** El anfitrión completa con la compu los asientos que faltan y arranca. */
@@ -120,7 +197,7 @@ export function startWithCpu(prev, userId, now = Date.now()) {
   room.seats = room.seats.map((s) => (s.type === 'user' && s.joined ? s : { type: 'cpu' }))
   room.version++
   room.turnAt = now
-  return maybeStart(room)
+  return maybeStart(room, now)
 }
 
 /** Salir de una mesa que todavía no arrancó. Si sale el anfitrión, la mesa se cierra. */
@@ -151,6 +228,7 @@ export function backRoom(prev, userId, now = Date.now()) {
   delete room.seats[seat].away
   room.version++
   room.turnAt = now
+  scheduleHouse(room, now)
   return room
 }
 
@@ -200,6 +278,7 @@ export function actRoom(prev, userId, action, now = Date.now()) {
   if (room.match?.winner !== null && room.match?.winner !== undefined) room.status = 'finished'
   room.version++
   room.turnAt = now
+  scheduleHouse(room, now)
   return room
 }
 
@@ -216,8 +295,15 @@ export function timeoutRoom(prev, userId, now = Date.now()) {
   if (m.hand.finished) {
     if (m.winner === null) room.match = deal(m)
   } else {
-    const seat = room.seats.findIndex((s, i) => s.type === 'user' && legalActions(m, i).length)
-    if (seat === -1) throw new Error('No hay ninguna jugada pendiente')
+    const seat = room.seats.findIndex((s, i) => s.type === 'user' && !isHouse(s) && legalActions(m, i).length)
+    if (seat === -1) {
+      // Solo falta la casa (no se cuenta como tiempo agotado: juega y listo)
+      const played = houseRoom(prev, Number.MAX_SAFE_INTEGER)
+      if (!played) throw new Error('No hay ninguna jugada pendiente')
+      played.turnAt = now
+      scheduleHouse(played, now)
+      return played
+    }
     room.match = apply(m, seat, chooseAction(viewFor(m, seat), seat))
     room.match.log.push({ t: 'timeout', seat })
     room.seats[seat].away = true // hasta que vuelva, juega la compu por él
@@ -226,6 +312,7 @@ export function timeoutRoom(prev, userId, now = Date.now()) {
   if (room.match.winner !== null) room.status = 'finished'
   room.version++
   room.turnAt = now
+  scheduleHouse(room, now)
   return room
 }
 
@@ -241,7 +328,7 @@ export function viewForUser(room, userId) {
     visibility: room.visibility ?? 'private',
     hostId: room.hostId,
     status: room.status,
-    seats: room.seats,
+    seats: room.seats.map(({ bot, ...rest }) => rest), // la marca de la casa no sale del servidor
     mySeat: seat,
     version: room.version,
     match: room.match && seat !== -1 ? viewFor(room.match, seat) : null,
