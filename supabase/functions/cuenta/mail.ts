@@ -1,7 +1,9 @@
 // Mails de la cuenta (códigos de confirmación y de recuperación), enviados con Resend.
-// Secretos: RESEND_API_KEY (obligatorio) y MAIL_FROM (opcional).
+// Secretos: RESEND_API_KEY (obligatorio), MAIL_FROM y MAIL_REPLY_TO (opcionales).
 
-const FROM = Deno.env.get('MAIL_FROM') || 'Trucazo <no-responder@eltrucazo.com>'
+const FROM = Deno.env.get('MAIL_FROM') || 'Trucazo <codigos@eltrucazo.com>'
+// Si alguien responde el mail, le llega a una casilla real (no a un no-responder)
+const REPLY_TO = Deno.env.get('MAIL_REPLY_TO') || 'contacto@eltrucazo.com'
 
 const SUBJECT: Record<string, string> = {
   signup: 'Tu código para crear la cuenta',
@@ -39,6 +41,7 @@ export async function sendCode(to: string, purpose: string, code: string) {
     body: JSON.stringify({
       from: FROM,
       to: [to],
+      reply_to: REPLY_TO,
       subject: `${SUBJECT[purpose]}: ${code}`,
       html: html(purpose, code),
       text: `${INTRO[purpose]}\n\n${code}\n\nVence en 15 minutos. Si no fuiste vos, ignorá este mail.`,
