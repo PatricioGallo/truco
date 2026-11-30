@@ -21,9 +21,23 @@ import { useNotifications, Toast, Bell } from './components/Notifications.jsx'
 const LOCAL_NAMES = { 2: ['Vos', 'La compu'], 4: ['Vos', 'Compu 1', 'Compañero', 'Compu 2'] }
 const PROFILE_KEY = 'truco.profile'
 
+/** Si Google o Supabase devolvieron un error en la dirección, lo toma y limpia la dirección. */
+function takeAuthError() {
+  const params = new URLSearchParams(window.location.search + '&' + window.location.hash.slice(1))
+  const desc = params.get('error_description') || params.get('error')
+  if (!desc) return ''
+  window.history.replaceState(null, '', window.location.pathname)
+  const msg = desc.replace(/\+/g, ' ')
+  if (/already linked|identity.*(exists|linked)/i.test(msg)) return 'Esa cuenta de Google ya está usada en otra cuenta del Trucazo.'
+  if (/manual linking/i.test(msg)) return 'Todavía no se puede vincular Google. Probá más tarde.'
+  if (/access_denied|cancel/i.test(msg)) return ''
+  return 'No se pudo entrar con Google. Probá de nuevo.'
+}
+
 export default function App() {
   const [user, setUser] = useState(undefined)
   const [profile, setProfile] = useState(null)
+  const [authError, setAuthError] = useState(takeAuthError)
 
   useEffect(() => {
     api.getSessionUser().then(setUser)
@@ -56,8 +70,19 @@ export default function App() {
       })
   }, [user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const authErrorBox = authError && (
+    <p className="form-error floating" role="alert" onClick={() => setAuthError('')}>
+      {authError} <b>✕</b>
+    </p>
+  )
   if (user === undefined || (user && !profile)) return <Splash />
-  if (!user) return <Login />
+  if (!user)
+    return (
+      <>
+        {authErrorBox}
+        <Login />
+      </>
+    )
   return <Main profile={profile} setProfile={setProfile} />
 }
 

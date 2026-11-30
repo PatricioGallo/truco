@@ -1040,3 +1040,11 @@ html { background: var(--wood-2); }
 /* Entrada: naipes, título y formulario juntos, centrados en la pantalla */
 .login { justify-content: center; gap: 22px; padding-top: calc(var(--safe-t) + 20px); padding-bottom: calc(var(--safe-b) + 20px); }
 .login .home-hero { flex: none; padding-top: 0; }
+
+/* Entrar con Google */
+.btn-google { display: flex; align-items: center; justify-content: center; gap: 10px; background: #fff; color: #1f1f1f; box-shadow: 0 3px 0 rgb(0 0 0 / 0.35); font-weight: 700; }
+.btn-google:disabled { opacity: 0.8; }
+.login-or { display: flex; align-items: center; gap: 10px; margin: 2px 0; color: var(--text-dim); font-size: 0.85rem; }
+.login-or::before, .login-or::after { content: ''; flex: 1; height: 1px; background: rgb(201 162 75 / 0.3); }
+.google-linked { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 12px; border-radius: 12px; background: rgb(255 255 255 / 0.06); word-break: break-all; }
+.form-error.floating { cursor: pointer; }

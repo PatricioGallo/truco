@@ -23,6 +23,9 @@ function explain(error) {
   if (/already registered|already exists/i.test(msg)) return 'Ese usuario ya existe. Elegí otro.'
   if (/database error saving new user/i.test(msg)) return 'No se pudo crear la cuenta. Puede que ese mail ya esté en uso.'
   if (/password should be at least/i.test(msg)) return 'La contraseña tiene que tener al menos 6 caracteres.'
+  if (/already linked|identity.*exists|identity_already_exists/i.test(msg))
+    return 'Esa cuenta de Google ya está usada en otra cuenta del Trucazo.'
+  if (/manual linking/i.test(msg)) return 'Todavía no se puede vincular Google. Probá más tarde.'
   if (/fetch|network|load failed/i.test(msg)) return 'Sin conexión. Revisá internet y probá de nuevo.'
   return msg || 'Algo salió mal. Probá de nuevo.'
 }
@@ -71,6 +74,32 @@ export async function signUp({ username: raw, password, firstName = '', lastName
   return data.user
 }
 export const signOut = () => sb.auth.signOut()
+
+// ---------- Google ----------
+// Vuelve a la misma página de la app (sirve igual en eltrucazo.com que en pruebas locales)
+const backHere = () => window.location.origin + window.location.pathname
+
+/** Entrar (o crear la cuenta) con Google: lleva a la pantalla de Google y vuelve logueado. */
+export async function signInWithGoogle() {
+  check(await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: backHere() } }))
+}
+
+/** Suma Google a la cuenta actual, para después poder entrar con cualquiera de los dos. */
+export async function linkGoogle() {
+  check(await sb.auth.linkIdentity({ provider: 'google', options: { redirectTo: backHere() } }))
+}
+
+/** Cómo entra esta cuenta: con contraseña, con Google o con los dos. */
+export async function authInfo() {
+  const { data } = await sb.auth.getUser()
+  const ids = data.user?.identities ?? []
+  const google = ids.find((i) => i.provider === 'google')
+  return {
+    password: ids.some((i) => i.provider === 'email'),
+    google: Boolean(google),
+    googleEmail: google?.identity_data?.email ?? null,
+  }
+}
 
 /** El mail para entrar (solo lo ve el dueño). '' si no cargó ninguno. */
 export async function getMyEmail(userId) {

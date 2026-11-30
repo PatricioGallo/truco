@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import * as api from '@api'
 import Card from './Card.jsx'
+import GoogleButton from './GoogleButton.jsx'
 
 export default function Login() {
   const [mode, setMode] = useState('login')
@@ -35,6 +36,10 @@ export default function Login() {
       </div>
 
       <form className="login-form" onSubmit={submit}>
+        <GoogleButton onClick={api.signInWithGoogle} onError={setError} />
+        <p className="login-or">
+          <span>o con tu usuario</span>
+        </p>
         <div className="segmented" role="tablist">
           <button type="button" role="tab" aria-selected={!signup} onClick={() => (setMode('login'), setError(''))}>
             Entrar

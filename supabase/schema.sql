@@ -375,3 +375,47 @@ grant execute on function public.truco_rank_position(integer) to authenticated;
 
 -- Las estadísticas ajenas solo se leen por las funciones de arriba
 alter policy "ver ranking" on public.truco_ratings using (auth.uid() = user_id);
+-- Cuentas nuevas: con usuario y contraseña (Truco y Sudoku) o con Google.
+-- Con Google no hay usuario elegido: se arma uno único a partir del mail o del nombre,
+-- y se toman nombre, apellido y foto de la cuenta de Google.
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  m jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
+  v_user text := lower(nullif(trim(m ->> 'username'), ''));
+  v_full text := nullif(trim(coalesce(m ->> 'full_name', m ->> 'name', '')), '');
+  v_first text := nullif(trim(coalesce(m ->> 'first_name', m ->> 'given_name', split_part(coalesce(v_full, ''), ' ', 1))), '');
+  v_last text := nullif(trim(coalesce(
+    m ->> 'last_name',
+    m ->> 'family_name',
+    nullif(substr(coalesce(v_full, ''), length(split_part(coalesce(v_full, ''), ' ', 1)) + 2), '')
+  )), '');
+  v_avatar text := nullif(coalesce(m ->> 'avatar_url', m ->> 'picture'), '');
+  v_base text;
+  v_n int := 1;
+begin
+  if v_user is null then
+    -- Base: lo que está antes de la @ del mail (o el nombre), sin tildes ni símbolos
+    v_base := lower(coalesce(nullif(split_part(coalesce(new.email, ''), '@', 1), ''), v_full, 'jugador'));
+    v_base := translate(v_base, 'áàäâãéèëêíìïîóòöôõúùüûñç', 'aaaaaeeeeiiiiooooouuuunc');
+    v_base := regexp_replace(v_base, '[^a-z0-9_.]', '', 'g');
+    v_base := left(v_base, 16);
+    if length(v_base) < 3 then
+      v_base := 'jugador';
+    end if;
+    v_user := v_base;
+    while exists (select 1 from public.profiles where username = v_user) loop
+      v_n := v_n + 1;
+      v_user := v_base || v_n;
+    end loop;
+  end if;
+
+  insert into public.profiles (id, username, first_name, last_name, avatar_url)
+  values (new.id, v_user, left(v_first, 40), left(v_last, 40), v_avatar);
+  return new;
+end;
+$function$;

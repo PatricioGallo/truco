@@ -4,6 +4,7 @@ import { COUNTRIES, flagOf } from '../countries.js'
 import { pushStatus, enablePush, disablePush, platform } from '../pwa.js'
 import { InstallGuide } from './InstallBanner.jsx'
 import Icon from './Icon.jsx'
+import GoogleButton, { GoogleLogo } from './GoogleButton.jsx'
 
 /** Interruptor con título y explicación. */
 function Switch({ label, hint, checked, disabled, onChange }) {
@@ -139,6 +140,36 @@ function LoginEmail({ userId }) {
         </button>
       )}
     </form>
+  )
+}
+
+// ---------- Google ----------
+function GoogleLink({ auth }) {
+  const [error, setError] = useState('')
+  return (
+    <section className="settings-block">
+      <h3>Google</h3>
+      {auth.google ? (
+        <p className="google-linked">
+          <GoogleLogo size={18} />
+          <span>
+            {auth.password ? 'Vinculada' : 'Entrás con Google'}
+            {auth.googleEmail ? `: ${auth.googleEmail}` : ''}
+          </span>
+        </p>
+      ) : (
+        <>
+          <p className="muted small">
+            Vinculá tu cuenta de Google para entrar con un toque, sin escribir usuario ni contraseña. Tu nivel, amigos y
+            partidas siguen siendo los mismos.
+          </p>
+          <GoogleButton onClick={api.linkGoogle} onError={setError}>
+            Vincular con Google
+          </GoogleButton>
+          {error && <p className="form-error">{error}</p>}
+        </>
+      )}
+    </section>
   )
 }
 
@@ -286,6 +317,7 @@ const TAB_KEY = 'truco.settingsTab'
 
 export default function Settings({ profile, onProfile, onBack }) {
   const [settings, setSettings] = useState(null)
+  const [auth, setAuth] = useState(null) // cómo entra: contraseña, Google o los dos
   const [error, setError] = useState('')
   const [tab, setTabState] = useState(() => {
     try {
@@ -309,6 +341,10 @@ export default function Settings({ profile, onProfile, onBack }) {
       .getSettings(profile.id)
       .then((s) => alive && setSettings(s))
       .catch((e) => alive && setError(e.message))
+    api
+      .authInfo()
+      .then((a) => alive && setAuth(a))
+      .catch(() => alive && setAuth({ password: true, google: false }))
     return () => {
       alive = false
     }
@@ -337,8 +373,9 @@ export default function Settings({ profile, onProfile, onBack }) {
           {tab === 'cuenta' && (
             <>
               <PersonalData profile={profile} settings={settings} onProfile={onProfile} onSettings={onSettings} />
-              <LoginEmail userId={profile.id} />
-              <Password profile={profile} />
+              {auth && <GoogleLink auth={auth} />}
+              {auth?.password !== false && <LoginEmail userId={profile.id} />}
+              {auth?.password !== false && <Password profile={profile} />}
               <section className="settings-block">
                 <h3>Sesión</h3>
                 <p className="muted small">Es la misma cuenta que el Sudoku: la foto y el nombre se ven en los dos juegos.</p>
