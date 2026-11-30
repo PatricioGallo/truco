@@ -64,7 +64,7 @@ function checkSignUp({ username: raw, password, firstName = '', lastName = '', e
 /** Paso 1 del registro: manda un código al mail. */
 export async function sendSignupCode(form) {
   const f = checkSignUp(form)
-  await server('signup_code', { username: f.username, email: f.email }, 'cuenta')
+  await server('signup_code', { username: f.username, email: f.email, firstName: f.firstName }, 'cuenta')
   return f.email
 }
 /** Paso 2 del registro: con el código, crea la cuenta y entra. */

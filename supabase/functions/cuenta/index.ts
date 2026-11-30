@@ -65,7 +65,7 @@ async function emailOwner(email: string): Promise<string | null> {
 }
 
 /** Crea y manda un código. Límite: uno por minuto y cinco por hora para cada mail. */
-async function issueCode(email: string, purpose: string, userId: string | null = null) {
+async function issueCode(email: string, purpose: string, userId: string | null = null, name = '') {
   const hourAgo = new Date(Date.now() - 3600_000).toISOString()
   const { data: recent, error } = await admin
     .from('truco_email_codes')
@@ -89,7 +89,7 @@ async function issueCode(email: string, purpose: string, userId: string | null =
   })
   if (insErr) throw insErr
   try {
-    await sendCode(email, purpose, code)
+    await sendCode(email, purpose, code, name)
   } catch (e: any) {
     if (e?.message === 'MAIL_NOT_CONFIGURED') throw new UserError('Todavía no podemos mandar mails. Probá más tarde.')
     throw new UserError('No pudimos mandar el mail. Revisá que esté bien escrito y probá de nuevo.')
@@ -143,6 +143,12 @@ async function findPasswordAccount(ident: string) {
   return { userId, email, username: authEmail.split('@')[0] }
 }
 
+/** Nombre para el saludo del mail. */
+async function nameOf(userId: string) {
+  const { data } = await admin.from('profiles').select('first_name, username').eq('id', userId).maybeSingle()
+  return data?.first_name || data?.username || ''
+}
+
 async function usernameTaken(username: string) {
   const { data } = await admin.from('profiles').select('id').eq('username', username).maybeSingle()
   return Boolean(data)
@@ -164,7 +170,8 @@ Deno.serve(async (req) => {
         checkEmail(email)
         if (await usernameTaken(username)) throw new UserError('Ese usuario ya existe. Elegí otro.')
         if (await emailOwner(email)) throw new UserError('Ese mail ya está en uso en otra cuenta.')
-        await issueCode(email, 'signup')
+        const name = String(body.firstName ?? '').trim().slice(0, 40) || username
+        await issueCode(email, 'signup', null, name)
         return json({ ok: true })
       }
 
@@ -205,7 +212,7 @@ Deno.serve(async (req) => {
         checkEmail(email)
         const owner = await emailOwner(email)
         if (owner && owner !== me) throw new UserError('Ese mail ya está en uso en otra cuenta.')
-        await issueCode(email, 'change', me)
+        await issueCode(email, 'change', me, await nameOf(me))
         return json({ ok: true })
       }
 
@@ -230,7 +237,7 @@ Deno.serve(async (req) => {
         if (!ident) throw new UserError('Escribí tu usuario o tu mail.')
         const acc = await findPasswordAccount(ident)
         // Misma respuesta exista o no la cuenta: así no se puede averiguar quién juega
-        if (acc) await issueCode(acc.email, 'recover', acc.userId)
+        if (acc) await issueCode(acc.email, 'recover', acc.userId, await nameOf(acc.userId))
         return json({ ok: true })
       }
 
