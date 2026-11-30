@@ -152,10 +152,10 @@ export default function Login() {
             <p className="muted small">
               {signup ? (
                 <>
-                  Te mandamos un código a <b>{sentTo}</b>. Si no aparece, mirá en spam o promociones.
+                  Te mandamos un código a <b>{sentTo}</b>. Si no aparece, mirá en spam o "correo no deseado".
                 </>
               ) : (
-                'Si la cuenta tiene un mail confirmado, te llegó un código. Si no aparece, mirá en spam o promociones.'
+                'Si la cuenta tiene un mail confirmado, te llegó un código. Si no aparece, mirá en spam o "correo no deseado".'
               )}
             </p>
             <CodeInput value={code} onChange={setCode} />

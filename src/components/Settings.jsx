@@ -136,7 +136,7 @@ function MyEmail({ userId }) {
       {sentTo ? (
         <form className="email-code" onSubmit={confirm}>
           <p className="small">
-            Te mandamos un código a <b>{sentTo}</b>. Si no aparece, mirá en spam o promociones.
+            Te mandamos un código a <b>{sentTo}</b>. Si no aparece, mirá en spam o "correo no deseado".
           </p>
           <CodeInput value={code} onChange={setCode} />
           <button className="btn btn-primary" disabled={busy || code.length < 6}>
