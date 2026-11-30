@@ -3,6 +3,8 @@
 // - signup_code / signup: crear cuenta con usuario, contraseña y mail confirmado.
 // - email_code / email_verify: cargar o cambiar el mail de una cuenta (con sesión).
 // - recover_code / recover: elegir una contraseña nueva con un código que llega al mail confirmado.
+// - password_change: cambiar la contraseña desde la configuración (avisa por mail).
+// - admin_delete_user: un administrador borra la cuenta de un jugador.
 //
 // Los códigos se guardan cifrados en truco_email_codes, vencen a los 15 minutos
 // y aceptan 5 intentos. Los mails salen por Resend (ver mail.ts).
@@ -283,6 +285,23 @@ Deno.serve(async (req) => {
         const { error } = await admin.auth.admin.updateUserById(me, { password: next })
         if (error) throw error
         await noticePasswordChanged(me)
+        return json({ ok: true })
+      }
+
+      // ---------- Administración: borrar un usuario ----------
+      case 'admin_delete_user': {
+        if (!me) return json({ error: 'Iniciá sesión.' }, 401)
+        const { data: isAdmin } = await admin.from('truco_admins').select('user_id').eq('user_id', me).maybeSingle()
+        if (!isAdmin) throw new UserError('Solo los administradores pueden borrar usuarios.')
+        const target = String(body.userId ?? '')
+        if (!target) throw new UserError('Falta el usuario.')
+        if (target === me) throw new UserError('No podés borrar tu propia cuenta desde acá.')
+        const { data: targetAdmin } = await admin.from('truco_admins').select('user_id').eq('user_id', target).maybeSingle()
+        if (targetAdmin) throw new UserError('Ese usuario es administrador: primero sacale el permiso.')
+        // Borra la cuenta: perfil, mail, amistades, partidas y puntos se borran solos con ella
+        const { error } = await admin.auth.admin.deleteUser(target)
+        if (error) throw error
+        console.log('usuario borrado', target, 'por', me)
         return json({ ok: true })
       }
 

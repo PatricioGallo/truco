@@ -476,3 +476,290 @@ as $$
 $$;
 revoke execute on function public.truco_email_owner(text) from public, anon, authenticated;
 grant execute on function public.truco_email_owner(text) to service_role;
+
+-- ================= Administración =================
+
+-- Quiénes administran la app
+create table if not exists public.truco_admins (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+alter table public.truco_admins enable row level security;
+revoke all on public.truco_admins from anon, authenticated;
+
+insert into public.truco_admins (user_id)
+select id from auth.users where lower(email) = 'patogallo95@gmail.com'
+on conflict do nothing;
+
+create or replace function public.truco_is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path to 'public'
+as $$
+  select exists (select 1 from truco_admins where user_id = auth.uid());
+$$;
+grant execute on function public.truco_is_admin() to authenticated;
+
+-- ---------- Visitas (estadísticas) ----------
+-- Una fila por visita (pestaña abierta). Se va actualizando mientras la app está abierta.
+create table if not exists public.truco_visits (
+  id bigint generated always as identity primary key,
+  session_id text not null unique,
+  user_id uuid references public.profiles (id) on delete set null,
+  referrer text,
+  utm_source text,
+  utm_medium text,
+  utm_campaign text,
+  device text,
+  installed boolean not null default false,
+  playing boolean not null default false,
+  active_seconds int not null default 0,
+  play_seconds int not null default 0,
+  created_at timestamptz not null default now(),
+  last_seen_at timestamptz not null default now()
+);
+create index if not exists truco_visits_created on public.truco_visits (created_at desc);
+create index if not exists truco_visits_seen on public.truco_visits (last_seen_at desc);
+create index if not exists truco_visits_user on public.truco_visits (user_id);
+alter table public.truco_visits enable row level security;
+revoke all on public.truco_visits from anon, authenticated;
+
+-- La app avisa que se abrió (una vez por pestaña)
+create or replace function public.truco_track_visit(
+  p_session text, p_referrer text, p_utm_source text, p_utm_medium text, p_utm_campaign text,
+  p_device text, p_installed boolean
+)
+returns void
+language sql
+security definer
+set search_path to 'public'
+as $$
+  insert into truco_visits (session_id, user_id, referrer, utm_source, utm_medium, utm_campaign, device, installed)
+  values (
+    left(p_session, 64), auth.uid(), left(nullif(p_referrer, ''), 300),
+    left(nullif(p_utm_source, ''), 100), left(nullif(p_utm_medium, ''), 100), left(nullif(p_utm_campaign, ''), 100),
+    left(nullif(p_device, ''), 20), coalesce(p_installed, false)
+  )
+  on conflict (session_id) do update set
+    user_id = coalesce(excluded.user_id, truco_visits.user_id),
+    last_seen_at = now();
+$$;
+grant execute on function public.truco_track_visit(text, text, text, text, text, text, boolean) to anon, authenticated;
+
+-- Latido cada minuto mientras la app está abierta: tiempo en la app y tiempo jugando
+create or replace function public.truco_heartbeat(p_session text, p_playing boolean)
+returns void
+language sql
+security definer
+set search_path to 'public'
+as $$
+  update truco_visits set
+    user_id = coalesce(auth.uid(), user_id),
+    active_seconds = active_seconds + least(greatest(extract(epoch from now() - last_seen_at)::int, 0), 90),
+    play_seconds = play_seconds + case when coalesce(p_playing, false)
+      then least(greatest(extract(epoch from now() - last_seen_at)::int, 0), 90) else 0 end,
+    playing = coalesce(p_playing, false),
+    last_seen_at = now()
+  where session_id = p_session and last_seen_at > now() - interval '12 hours';
+$$;
+grant execute on function public.truco_heartbeat(text, boolean) to anon, authenticated;
+
+-- ---------- Usuarios (solo administradores) ----------
+create or replace function public.truco_admin_users()
+returns table (
+  id uuid, username text, first_name text, last_name text, avatar_url text,
+  email text, email_verified boolean, providers text[],
+  created_at timestamptz, last_sign_in_at timestamptz, last_seen_at timestamptz,
+  play_seconds bigint, points int, games int, wins int, rank_pos int, is_admin boolean
+)
+language plpgsql
+stable
+security definer
+set search_path to 'public'
+as $$
+begin
+  if not truco_is_admin() then
+    raise exception 'Solo para administradores';
+  end if;
+  return query
+  select p.id, p.username, p.first_name, p.last_name, p.avatar_url,
+    coalesce(e.email, case when u.email not like '%@jugadores.sudoku-pato.app' then u.email end)::text,
+    coalesce(e.verified, u.email not like '%@jugadores.sudoku-pato.app'),
+    coalesce((select array_agg(distinct i.provider::text) from auth.identities i where i.user_id = p.id), '{}'),
+    u.created_at, u.last_sign_in_at,
+    (select max(v.last_seen_at) from truco_visits v where v.user_id = p.id),
+    coalesce((select sum(v.play_seconds) from truco_visits v where v.user_id = p.id), 0)::bigint,
+    r.points, r.games, r.wins,
+    case when r.games > 0 then (select count(*)::int + 1 from truco_ratings r2 where r2.games > 0 and r2.points > r.points) end,
+    exists (select 1 from truco_admins a where a.user_id = p.id)
+  from profiles p
+  join auth.users u on u.id = p.id
+  left join account_emails e on e.user_id = p.id
+  left join truco_ratings r on r.user_id = p.id
+  order by u.created_at desc;
+end;
+$$;
+grant execute on function public.truco_admin_users() to authenticated;
+
+-- ---------- Estadísticas (solo administradores) ----------
+create or replace function public.truco_admin_stats()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path to 'public'
+as $$
+declare
+  ar_today date := (now() at time zone 'America/Argentina/Buenos_Aires')::date;
+  t0 timestamptz := (ar_today::timestamp at time zone 'America/Argentina/Buenos_Aires');
+  y0 timestamptz := t0 - interval '1 day';
+  m0 timestamptz := (date_trunc('month', ar_today)::timestamp at time zone 'America/Argentina/Buenos_Aires');
+  res jsonb;
+begin
+  if not truco_is_admin() then
+    raise exception 'Solo para administradores';
+  end if;
+  select jsonb_build_object(
+    'users_total', (select count(*) from profiles),
+    'users_today', (select count(*) from auth.users where created_at >= t0),
+    'users_week', (select count(*) from auth.users where created_at >= now() - interval '7 days'),
+    'users_month', (select count(*) from auth.users where created_at >= m0),
+    'users_google', (select count(distinct user_id) from auth.identities where provider = 'google'),
+    'users_with_email', (select count(*) from account_emails where verified),
+    'online_now', (select count(distinct coalesce(user_id::text, session_id)) from truco_visits where last_seen_at > now() - interval '2 minutes'),
+    'online_users', (select count(distinct user_id) from truco_visits where user_id is not null and last_seen_at > now() - interval '2 minutes'),
+    'playing_now', (select count(distinct coalesce(user_id::text, session_id)) from truco_visits where playing and last_seen_at > now() - interval '2 minutes'),
+    'rooms_playing', (select count(*) from truco_rooms where status = 'playing' and updated_at > now() - interval '15 minutes'),
+    'rooms_waiting', (select count(*) from truco_rooms where status = 'waiting' and updated_at > now() - interval '1 hour'),
+    'online_games_total', (select count(*) from truco_rooms where status = 'finished'),
+    'online_games_today', (select count(*) from truco_rooms where status = 'finished' and updated_at >= t0),
+    'visits_today', (select count(*) from truco_visits where created_at >= t0),
+    'visits_yesterday', (select count(*) from truco_visits where created_at >= y0 and created_at < t0),
+    'visits_month', (select count(*) from truco_visits where created_at >= m0),
+    'visits_total', (select count(*) from truco_visits),
+    'visitors_today', (select count(distinct coalesce(user_id::text, session_id)) from truco_visits where created_at >= t0),
+    'visitors_month', (select count(distinct coalesce(user_id::text, session_id)) from truco_visits where created_at >= m0),
+    'active_users_today', (select count(distinct user_id) from truco_visits where user_id is not null and last_seen_at >= t0),
+    'active_users_month', (select count(distinct user_id) from truco_visits where user_id is not null and last_seen_at >= m0),
+    'play_hours_month', (select round(coalesce(sum(play_seconds), 0) / 3600.0, 1) from truco_visits where created_at >= m0),
+    'avg_minutes_visit', (select round(coalesce(avg(active_seconds), 0) / 60.0, 1) from truco_visits where created_at >= now() - interval '30 days' and active_seconds > 0),
+    'installed_share', (select round(100.0 * count(*) filter (where installed) / greatest(count(*), 1)) from truco_visits where created_at >= now() - interval '30 days'),
+    'by_day', (
+      select coalesce(jsonb_agg(jsonb_build_object('day', d::date, 'visits', coalesce(v.n, 0), 'signups', coalesce(s.n, 0)) order by d), '[]'::jsonb)
+      from generate_series(ar_today - 29, ar_today, interval '1 day') d
+      left join (select (created_at at time zone 'America/Argentina/Buenos_Aires')::date day, count(*) n from truco_visits group by 1) v on v.day = d::date
+      left join (select (created_at at time zone 'America/Argentina/Buenos_Aires')::date day, count(*) n from auth.users group by 1) s on s.day = d::date
+    ),
+    'sources', (
+      select coalesce(jsonb_agg(x order by (x->>'visits')::int desc), '[]'::jsonb) from (
+        select jsonb_build_object(
+          'source', coalesce(utm_source, case when referrer is null then 'Directo' else split_part(split_part(referrer, '://', 2), '/', 1) end),
+          'campaign', utm_campaign,
+          'visits', count(*),
+          'signed', count(distinct user_id)
+        ) x
+        from truco_visits where created_at >= now() - interval '30 days'
+        group by coalesce(utm_source, case when referrer is null then 'Directo' else split_part(split_part(referrer, '://', 2), '/', 1) end), utm_campaign
+      ) s
+    ),
+    'devices', (
+      select coalesce(jsonb_object_agg(coalesce(device, 'otro'), n), '{}'::jsonb)
+      from (select device, count(*) n from truco_visits where created_at >= now() - interval '30 days' group by 1) d
+    ),
+    'recent', (
+      select coalesce(jsonb_agg(x), '[]'::jsonb) from (
+        select jsonb_build_object(
+          'at', v.created_at, 'seen', v.last_seen_at, 'user', p.username, 'name', coalesce(p.first_name, p.username),
+          'source', coalesce(v.utm_source, case when v.referrer is null then null else split_part(split_part(v.referrer, '://', 2), '/', 1) end),
+          'device', v.device, 'minutes', round(v.active_seconds / 60.0)
+        ) x
+        from truco_visits v left join profiles p on p.id = v.user_id
+        order by v.created_at desc limit 25
+      ) r
+    )
+  ) into res;
+  return res;
+end;
+$$;
+grant execute on function public.truco_admin_stats() to authenticated;
+
+-- ---------- Tareas e issues (tipo Jira, solo administradores) ----------
+create table if not exists public.truco_tasks (
+  id bigint generated always as identity primary key,
+  title text not null check (length(title) between 1 and 200),
+  description text check (length(description) <= 5000),
+  kind text not null default 'tarea' check (kind in ('tarea', 'issue', 'mejora')),
+  priority text not null default 'media' check (priority in ('baja', 'media', 'alta', 'urgente')),
+  status text not null default 'pendiente' check (status in ('pendiente', 'en_curso', 'finalizado')),
+  created_by uuid references public.profiles (id) on delete set null default auth.uid(),
+  assigned_to uuid references public.profiles (id) on delete set null,
+  closed_by uuid references public.profiles (id) on delete set null,
+  closed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists truco_tasks_status on public.truco_tasks (status, updated_at desc);
+alter table public.truco_tasks enable row level security;
+
+create policy "admins ven las tareas" on public.truco_tasks for select to authenticated using (truco_is_admin());
+create policy "admins crean tareas" on public.truco_tasks for insert to authenticated with check (truco_is_admin());
+create policy "admins editan tareas" on public.truco_tasks for update to authenticated using (truco_is_admin()) with check (truco_is_admin());
+create policy "admins borran tareas" on public.truco_tasks for delete to authenticated using (truco_is_admin());
+
+-- Quién la cerró y cuándo, lo anota la base (no se puede falsear desde la app)
+create or replace function public.truco_tasks_stamp()
+returns trigger
+language plpgsql
+set search_path to 'public'
+as $$
+begin
+  if tg_op = 'INSERT' then
+    new.created_by := coalesce(auth.uid(), new.created_by);
+    if new.status = 'finalizado' then
+      new.closed_by := auth.uid();
+      new.closed_at := now();
+    else
+      new.closed_by := null;
+      new.closed_at := null;
+    end if;
+  else
+    new.created_by := old.created_by;
+    if new.status = 'finalizado' and old.status <> 'finalizado' then
+      new.closed_by := auth.uid();
+      new.closed_at := now();
+    elsif new.status <> 'finalizado' then
+      new.closed_by := null;
+      new.closed_at := null;
+    else
+      new.closed_by := old.closed_by;
+      new.closed_at := old.closed_at;
+    end if;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+create trigger truco_tasks_stamp
+before insert or update on public.truco_tasks
+for each row execute function public.truco_tasks_stamp();
+
+-- Administradores (para asignar tareas)
+create or replace function public.truco_admin_list()
+returns table (id uuid, username text, first_name text, last_name text, avatar_url text)
+language plpgsql
+stable
+security definer
+set search_path to 'public'
+as $$
+begin
+  if not truco_is_admin() then
+    raise exception 'Solo para administradores';
+  end if;
+  return query
+  select p.id, p.username, p.first_name, p.last_name, p.avatar_url
+  from truco_admins a join profiles p on p.id = a.user_id;
+end;
+$$;
+grant execute on function public.truco_admin_list() to authenticated;

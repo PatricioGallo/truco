@@ -16,6 +16,8 @@ import OnlineHome from './components/OnlineHome.jsx'
 import { RankingScreen, LevelPanel, HomeRanking } from './components/Ranking.jsx'
 import PlayerProfile, { PlayerHeader, StatsGrid, usePlayerStats } from './components/PlayerProfile.jsx'
 import Settings from './components/Settings.jsx'
+import Admin from './components/Admin.jsx'
+import { startVisits, setPlaying } from './visits.js'
 import InstallBanner from './components/InstallBanner.jsx'
 import { useNotifications, Toast, Bell } from './components/Notifications.jsx'
 
@@ -44,6 +46,11 @@ export default function App() {
     api.getSessionUser().then(setUser)
     return api.onAuthChange(setUser)
   }, [])
+
+  // Estadísticas: cuenta la visita (y la vuelve a asociar cuando inicia sesión)
+  useEffect(() => {
+    if (user !== undefined) startVisits()
+  }, [user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!user) {
@@ -99,6 +106,19 @@ function Main({ profile, setProfile }) {
   const [screen, setScreen] = useState({ name: 'home' })
   const go = (name, extra = {}) => setScreen({ name, ...extra })
   const openPlayer = (userId) => setScreen((s) => ({ name: 'player', userId, back: s }))
+
+  // ¿Es administrador? (la base es la que decide qué puede ver)
+  const [admin, setAdmin] = useState(false)
+  useEffect(() => {
+    let alive = true
+    api
+      .isAdmin()
+      .then((a) => alive && setAdmin(a))
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [profile.id])
 
   // Partida contra la compu (se guarda en el celular)
   const [initialLocal] = useState(() => savedLocalMatch()?.match ?? null)
@@ -162,6 +182,12 @@ function Main({ profile, setProfile }) {
     setRooms((r) => ({ ...r, [view.id]: view }))
     go('room', { roomId: view.id })
   }
+
+  // Para el "tiempo jugado" de las estadísticas
+  const inGame =
+    (screen.name === 'local' && Boolean(local.match) && local.match.winner === null) ||
+    (screen.name === 'room' && rooms[screen.roomId]?.status === 'playing')
+  useEffect(() => setPlaying(inGame), [inGame])
 
   // ----- Pantallas -----
   if (screen.name === 'local' && local.match) {
@@ -284,6 +310,14 @@ function Main({ profile, setProfile }) {
     )
   }
 
+  if (screen.name === 'admin' && admin) {
+    return withToast(
+      <div className="screen">
+        <Admin profile={profile} onBack={() => go('home')} onOpenPlayer={openPlayer} />
+      </div>
+    )
+  }
+
   if (screen.name === 'settings') {
     return withToast(
       <div className="screen">
@@ -313,6 +347,7 @@ function Main({ profile, setProfile }) {
         onOpenPlayer={openPlayer}
         onProfile={() => go('profile')}
         onSettings={() => go('settings', { from: 'home' })}
+        onAdmin={admin ? () => go('admin') : null}
         onOpenRoom={(id) => go('room', { roomId: id })}
         people={people}
         notif={notif}
@@ -322,7 +357,7 @@ function Main({ profile, setProfile }) {
   )
 }
 
-function Home({ profile, friends, rooms, local, onCpu, onOnline, onRanking, onOpenPlayer, onProfile, onSettings, onOpenRoom, people, notif, notifHandlers }) {
+function Home({ profile, friends, rooms, local, onCpu, onOnline, onRanking, onOpenPlayer, onProfile, onSettings, onAdmin, onOpenRoom, people, notif, notifHandlers }) {
   const invites = rooms.filter((r) => r.status === 'waiting' && r.seats[r.mySeat]?.type === 'user' && !r.seats[r.mySeat].joined)
   const playing = rooms.filter((r) => r.status === 'playing').length
   const hostName = (r) => {
@@ -342,6 +377,11 @@ function Home({ profile, friends, rooms, local, onCpu, onOnline, onRanking, onOp
         <h1 className="title title-small">Trucazo</h1>
         <span className="top-actions">
           <Bell notif={notif} {...notifHandlers} />
+          {onAdmin && (
+            <button className="bell bell-admin" onClick={onAdmin} aria-label="Administrar">
+              <Icon name="shield" size={22} strokeWidth={1.8} />
+            </button>
+          )}
           <button className="bell" onClick={onSettings} aria-label="Configuración">
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
               <path

@@ -430,3 +430,101 @@ export async function rankPosition(points) {
 export async function ratingChange(roomId, myId) {
   return db().ratingLog?.[roomId]?.[myId] ?? null
 }
+
+// ---------- Visitas y administración (modo de prueba: datos inventados) ----------
+export async function trackVisit() {}
+export async function heartbeat() {}
+export async function isAdmin() {
+  return true
+}
+export async function adminUsers() {
+  await net()
+  const d = db()
+  const now = Date.now()
+  return Object.values(d.profiles).map((p, i) => {
+    const r = d.ratings?.[p.id]
+    const u = d.users[p.id] ?? {}
+    return {
+      ...p,
+      email: u.email ?? null,
+      email_verified: Boolean(u.emailVerified),
+      providers: i % 3 === 1 ? ['google'] : ['email'],
+      created_at: new Date(now - (i + 1) * 86400000 * 3).toISOString(),
+      last_sign_in_at: new Date(now - i * 3600000 * 5).toISOString(),
+      last_seen_at: new Date(now - i * 3600000 * 4).toISOString(),
+      play_seconds: (7 - i) * 2300,
+      points: r?.points ?? null,
+      games: r?.games ?? null,
+      wins: r?.wins ?? null,
+      rank_pos: r ? Object.values(d.ratings).filter((x) => x.games > 0 && x.points > r.points).length + 1 : null,
+      is_admin: p.id === session(),
+    }
+  })
+}
+export async function adminStats() {
+  await net()
+  const days = [...Array(30)].map((_, i) => {
+    const day = new Date(Date.now() - (29 - i) * 86400000).toISOString().slice(0, 10)
+    return { day, visits: Math.round(8 + 14 * Math.abs(Math.sin(i / 3)) + i / 2), signups: i % 4 === 0 ? 2 : i % 3 === 0 ? 1 : 0 }
+  })
+  return {
+    users_total: Object.keys(db().profiles).length, users_today: 1, users_week: 4, users_month: 9,
+    users_google: 3, users_with_email: 4, online_now: 3, online_users: 2, playing_now: 2,
+    rooms_playing: 1, rooms_waiting: 1, online_games_total: 37, online_games_today: 4,
+    visits_today: 21, visits_yesterday: 34, visits_month: 412, visits_total: 980,
+    visitors_today: 12, visitors_month: 133, active_users_today: 8, active_users_month: 41,
+    play_hours_month: 57.5, avg_minutes_visit: 11.3, installed_share: 38,
+    by_day: days,
+    sources: [
+      { source: 'Directo', campaign: null, visits: 220, signed: 30 },
+      { source: 'instagram', campaign: 'lanzamiento', visits: 120, signed: 14 },
+      { source: 'google.com', campaign: null, visits: 50, signed: 5 },
+      { source: 'wa.me', campaign: null, visits: 22, signed: 3 },
+    ],
+    devices: { android: 260, ios: 110, desktop: 42 },
+    recent: [
+      { at: new Date(Date.now() - 60000).toISOString(), seen: new Date().toISOString(), user: 'pato', name: 'Pato', source: null, device: 'android', minutes: 12 },
+      { at: new Date(Date.now() - 900000).toISOString(), seen: new Date(Date.now() - 600000).toISOString(), user: null, name: null, source: 'instagram', device: 'ios', minutes: 3 },
+      { at: new Date(Date.now() - 3600000).toISOString(), seen: new Date(Date.now() - 2400000).toISOString(), user: 'lucia', name: 'Lucía', source: 'wa.me', device: 'desktop', minutes: 25 },
+    ],
+  }
+}
+export async function adminList() {
+  const me = db().profiles[session()]
+  return me ? [me] : []
+}
+export async function adminDeleteUser(userId) {
+  await net()
+  if (userId === session()) throw new Error('No podés borrar tu propia cuenta desde acá.')
+  const d = db()
+  delete d.users[userId]
+  delete d.profiles[userId]
+  if (d.ratings) delete d.ratings[userId]
+  save(d)
+}
+export async function listTasks() {
+  return db().tasks ?? []
+}
+export async function saveTask(task) {
+  await net()
+  if (task.title !== undefined && !String(task.title).trim()) throw new Error('Ponele un título a la tarea.')
+  const d = db()
+  d.tasks = d.tasks ?? []
+  const now = new Date().toISOString()
+  let t = task.id ? d.tasks.find((x) => x.id === task.id) : null
+  if (!t) {
+    t = { id: (d.tasks.reduce((m, x) => Math.max(m, x.id), 0) || 0) + 1, kind: 'tarea', priority: 'media', status: 'pendiente', description: null, assigned_to: null, created_by: session(), created_at: now, closed_by: null, closed_at: null }
+    d.tasks.unshift(t)
+  }
+  const wasDone = t.status === 'finalizado'
+  Object.assign(t, task, { id: t.id, updated_at: now })
+  if (t.status === 'finalizado' && !wasDone) Object.assign(t, { closed_by: session(), closed_at: now })
+  if (t.status !== 'finalizado') Object.assign(t, { closed_by: null, closed_at: null })
+  save(d)
+  return t
+}
+export async function deleteTask(id) {
+  const d = db()
+  d.tasks = (d.tasks ?? []).filter((t) => t.id !== id)
+  save(d)
+}

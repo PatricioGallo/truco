@@ -341,3 +341,48 @@ export async function ratingChange(roomId, myId) {
     await sb.from('truco_rating_log').select('*').eq('room_id', roomId).eq('user_id', myId).maybeSingle()
   )
 }
+
+// ---------- Visitas (estadísticas de la administración) ----------
+/** Avisa que se abrió la app (una vez por pestaña). No corta nada si falla. */
+export async function trackVisit(v) {
+  await sb.rpc('truco_track_visit', {
+    p_session: v.session,
+    p_referrer: v.referrer,
+    p_utm_source: v.utmSource,
+    p_utm_medium: v.utmMedium,
+    p_utm_campaign: v.utmCampaign,
+    p_device: v.device,
+    p_installed: v.installed,
+  })
+}
+/** Latido mientras la app está abierta: suma tiempo en la app y tiempo jugando. */
+export async function heartbeat(session, playing) {
+  await sb.rpc('truco_heartbeat', { p_session: session, p_playing: playing })
+}
+
+// ---------- Administración (solo administradores: lo controla la base) ----------
+export async function isAdmin() {
+  const { data, error } = await sb.rpc('truco_is_admin')
+  return !error && data === true
+}
+export const adminUsers = async () => check(await sb.rpc('truco_admin_users'))
+export const adminStats = async () => check(await sb.rpc('truco_admin_stats'))
+export const adminList = async () => check(await sb.rpc('truco_admin_list'))
+/** Borra la cuenta de un jugador (lo hace el servidor). */
+export const adminDeleteUser = (userId) => server('admin_delete_user', { userId }, 'cuenta')
+
+const TASK_FIELDS = ['title', 'description', 'kind', 'priority', 'status', 'assigned_to']
+const taskRow = (t) => Object.fromEntries(TASK_FIELDS.filter((k) => k in t).map((k) => [k, t[k] === '' ? null : t[k]]))
+export async function listTasks() {
+  return check(await sb.from('truco_tasks').select('*').order('updated_at', { ascending: false }))
+}
+/** Crea (sin id) o actualiza (con id) una tarea. Quién la creó y quién la cerró lo anota la base. */
+export async function saveTask(task) {
+  const row = taskRow(task)
+  if (row.title !== undefined && !String(row.title).trim()) throw new Error('Ponele un título a la tarea.')
+  const q = task.id ? sb.from('truco_tasks').update(row).eq('id', task.id) : sb.from('truco_tasks').insert(row)
+  return check(await q.select().single())
+}
+export async function deleteTask(id) {
+  check(await sb.from('truco_tasks').delete().eq('id', id))
+}

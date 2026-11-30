@@ -1,0 +1,752 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
+import * as api from '@api'
+import { displayName } from '../api/shared.js'
+import { levelOf } from '../server/ranking.js'
+import Avatar from './Avatar.jsx'
+import Icon from './Icon.jsx'
+import { GoogleLogo } from './GoogleButton.jsx'
+
+// ---------- Formatos ----------
+const fmtDate = (iso) =>
+  iso ? new Date(iso).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—'
+const fmtDateTime = (iso) =>
+  iso
+    ? new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+    : '—'
+function ago(iso) {
+  if (!iso) return 'nunca'
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000)
+  if (s < 90) return 'recién'
+  if (s < 3600) return `hace ${Math.round(s / 60)} min`
+  if (s < 86400) return `hace ${Math.round(s / 3600)} h`
+  const d = Math.round(s / 86400)
+  return d === 1 ? 'ayer' : d < 30 ? `hace ${d} días` : fmtDate(iso)
+}
+function duration(sec) {
+  const m = Math.round((sec ?? 0) / 60)
+  if (m < 1) return '0 min'
+  if (m < 60) return `${m} min`
+  const h = Math.floor(m / 60)
+  return `${h} h ${m % 60 ? `${m % 60} min` : ''}`.trim()
+}
+const num = (n) => (n ?? 0).toLocaleString('es-AR')
+
+/** Cartel de "¿Estás seguro?" */
+function Confirm({ title, children, confirmLabel, busy, error, onCancel, onConfirm }) {
+  // Fuera del panel (que tiene su propia capa) para que tape toda la pantalla
+  return createPortal(
+    <div className="sheet-backdrop" onClick={busy ? undefined : onCancel}>
+      <div className="sheet" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <h2>{title}</h2>
+        {children}
+        {error && <p className="form-error">{error}</p>}
+        <div className="sheet-actions">
+          <button className="btn btn-ghost" onClick={onCancel} disabled={busy}>
+            Cancelar
+          </button>
+          <button className="btn btn-danger" onClick={onConfirm} disabled={busy}>
+            {busy ? 'Borrando…' : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  )
+}
+
+// =============== Usuarios ===============
+const SORTS = [
+  ['seen', 'Último ingreso'],
+  ['created', 'Más nuevos'],
+  ['points', 'Ranking'],
+  ['played', 'Tiempo jugado'],
+]
+const lastIn = (u) => Math.max(new Date(u.last_seen_at ?? 0).getTime(), new Date(u.last_sign_in_at ?? 0).getTime())
+
+function UsersTab({ profile, onOpenPlayer }) {
+  const [users, setUsers] = useState(null)
+  const [error, setError] = useState('')
+  const [q, setQ] = useState('')
+  const [sort, setSort] = useState('seen')
+  const [toDelete, setToDelete] = useState(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+
+  const load = useCallback(() => {
+    api
+      .adminUsers()
+      .then(setUsers)
+      .catch((e) => setError(e.message))
+  }, [])
+  useEffect(load, [load])
+
+  const list = useMemo(() => {
+    if (!users) return []
+    const t = q.trim().toLowerCase()
+    const f = t
+      ? users.filter((u) =>
+          [u.username, u.first_name, u.last_name, u.email].some((x) => (x ?? '').toLowerCase().includes(t))
+        )
+      : users
+    const by = {
+      seen: (a, b) => lastIn(b) - lastIn(a),
+      created: (a, b) => new Date(b.created_at) - new Date(a.created_at),
+      points: (a, b) => (b.games ? b.points : -1) - (a.games ? a.points : -1),
+      played: (a, b) => (b.play_seconds ?? 0) - (a.play_seconds ?? 0),
+    }[sort]
+    return [...f].sort(by)
+  }, [users, q, sort])
+
+  const remove = async () => {
+    setDeleting(true)
+    setDeleteError('')
+    try {
+      await api.adminDeleteUser(toDelete.id)
+      setUsers((us) => us.filter((u) => u.id !== toDelete.id))
+      setToDelete(null)
+    } catch (e) {
+      setDeleteError(e.message)
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  if (error) return <p className="form-error">{error}</p>
+  if (!users) return <p className="muted">Cargando usuarios…</p>
+
+  return (
+    <>
+      <div className="admin-toolbar">
+        <label className="search">
+          <span className="search-icon" aria-hidden="true">
+            <Icon name="search" size={20} strokeWidth={2} />
+          </span>
+          <input
+            className="field-input"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Buscar por nombre, usuario o mail"
+            aria-label="Buscar usuarios"
+          />
+        </label>
+        <label className="field admin-sort">
+          <span>Ordenar por</span>
+          <select value={sort} onChange={(e) => setSort(e.target.value)}>
+            {SORTS.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="muted small">
+        {list.length === users.length ? `${users.length} usuarios registrados` : `${list.length} de ${users.length} usuarios`}
+      </p>
+
+      <ul className="admin-users">
+        {list.map((u) => {
+          const google = u.providers?.includes('google')
+          const lv = u.games ? levelOf(u.points) : null
+          return (
+            <li key={u.id} className="admin-user">
+              <div className="admin-user-head">
+                <Avatar profile={u} size={44} />
+                <span className="person-text">
+                  <b>
+                    {displayName(u)} {u.is_admin && <span className="tag tag-gold">Admin</span>}
+                  </b>
+                  <span className="muted small">
+                    @{u.username} ·{' '}
+                    {google ? (
+                      <span className="admin-provider">
+                        <GoogleLogo size={12} /> Google
+                      </span>
+                    ) : (
+                      'Usuario y contraseña'
+                    )}
+                  </span>
+                </span>
+              </div>
+              <p className="admin-email">
+                {u.email ? (
+                  <>
+                    <span>{u.email}</span>
+                    <span className={`email-state ${u.email_verified ? 'is-ok' : ''}`}>
+                      {u.email_verified ? 'Confirmado' : 'Sin confirmar'}
+                    </span>
+                  </>
+                ) : (
+                  <span className="muted">Sin mail</span>
+                )}
+              </p>
+              <dl className="admin-facts">
+                <div>
+                  <dt>Registrado</dt>
+                  <dd>{fmtDate(u.created_at)}</dd>
+                </div>
+                <div>
+                  <dt>Último ingreso</dt>
+                  <dd title={fmtDateTime(new Date(lastIn(u) || 0).toISOString())}>{ago(lastIn(u) ? new Date(lastIn(u)).toISOString() : null)}</dd>
+                </div>
+                <div>
+                  <dt>Tiempo jugado</dt>
+                  <dd>{duration(u.play_seconds)}</dd>
+                </div>
+                <div>
+                  <dt>Ranking</dt>
+                  <dd>{u.rank_pos ? `#${u.rank_pos} · ${u.points} pts` : 'Sin partidas'}</dd>
+                </div>
+                <div>
+                  <dt>Nivel</dt>
+                  <dd>{lv ? lv.card.name : '—'}</dd>
+                </div>
+                <div>
+                  <dt>Partidas online</dt>
+                  <dd>{u.games ? `${u.games} (${u.wins} ganadas)` : '0'}</dd>
+                </div>
+              </dl>
+              <div className="admin-user-actions">
+                <button className="btn btn-ghost btn-small" onClick={() => onOpenPlayer(u.id)}>
+                  Ver perfil
+                </button>
+                {u.id !== profile.id && !u.is_admin && (
+                  <button className="btn btn-danger btn-small" onClick={() => (setToDelete(u), setDeleteError(''))}>
+                    <Icon name="trash" size={16} strokeWidth={2} /> Eliminar
+                  </button>
+                )}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+
+      {toDelete && (
+        <Confirm
+          title="¿Seguro que querés eliminarlo?"
+          confirmLabel="Sí, eliminar"
+          busy={deleting}
+          error={deleteError}
+          onCancel={() => setToDelete(null)}
+          onConfirm={remove}
+        >
+          <p>
+            Vas a eliminar la cuenta de <b>{displayName(toDelete)}</b> (@{toDelete.username}).
+          </p>
+          <ul className="admin-warn">
+            <li>Se borran su perfil, mail, puntos, ranking, amigos y partidas.</li>
+            <li>La cuenta es compartida con los otros juegos: también pierde esos datos.</li>
+            <li>
+              <b>No se puede deshacer.</b>
+            </li>
+          </ul>
+        </Confirm>
+      )}
+    </>
+  )
+}
+
+// =============== Estadísticas ===============
+function Tile({ label, value, hint, live }) {
+  return (
+    <div className={`stat-tile ${live ? 'is-live' : ''}`}>
+      <span className="stat-label">
+        {live && <i className="live-dot" aria-hidden="true" />}
+        {label}
+      </span>
+      <b className="stat-value">{value}</b>
+      {hint && <span className="stat-hint">{hint}</span>}
+    </div>
+  )
+}
+
+const DEVICE_NAMES = { android: 'Android', ios: 'iPhone / iPad', desktop: 'Compu', otro: 'Otro' }
+
+function VisitsChart({ days }) {
+  const max = Math.max(1, ...days.map((d) => d.visits))
+  const total = days.reduce((s, d) => s + d.visits, 0)
+  return (
+    <figure className="visits-chart">
+      <figcaption>
+        <b>Visitas por día</b>
+        <span className="muted small">Últimos 30 días · {num(total)} en total</span>
+      </figcaption>
+      <div className="visits-bars" role="img" aria-label={`Visitas de los últimos 30 días: ${days.map((d) => d.visits).join(', ')}`}>
+        {days.map((d) => {
+          const date = new Date(d.day + 'T12:00:00')
+          return (
+            <span
+              key={d.day}
+              className="visits-bar"
+              title={`${date.toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' })}: ${d.visits} visitas, ${d.signups} registros`}
+            >
+              <i style={{ height: `${(d.visits / max) * 100}%` }} />
+              {d.signups > 0 && <em aria-hidden="true" />}
+            </span>
+          )
+        })}
+      </div>
+      <div className="visits-axis muted small">
+        <span>{new Date(days[0].day + 'T12:00:00').toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })}</span>
+        <span>
+          <em className="signup-dot" aria-hidden="true" /> día con registros
+        </span>
+        <span>Hoy</span>
+      </div>
+    </figure>
+  )
+}
+
+function StatsTab() {
+  const [s, setS] = useState(null)
+  const [error, setError] = useState('')
+  const [at, setAt] = useState(null)
+  const load = useCallback(() => {
+    api
+      .adminStats()
+      .then((x) => (setS(x), setAt(new Date()), setError('')))
+      .catch((e) => setError(e.message))
+  }, [])
+  useEffect(() => {
+    load()
+    const t = setInterval(load, 30000)
+    return () => clearInterval(t)
+  }, [load])
+
+  if (error && !s) return <p className="form-error">{error}</p>
+  if (!s) return <p className="muted">Cargando estadísticas…</p>
+  const devices = Object.entries(s.devices ?? {}).sort((a, b) => b[1] - a[1])
+  const devTotal = devices.reduce((n, [, v]) => n + v, 0) || 1
+
+  return (
+    <>
+      <div className="admin-refresh">
+        <span className="muted small">Se actualiza solo · {at?.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</span>
+        <button className="link-btn" onClick={load}>
+          Actualizar
+        </button>
+      </div>
+
+      <section className="stat-group">
+        <h3>Ahora</h3>
+        <div className="stat-grid">
+          <Tile live label="En la app" value={num(s.online_now)} hint={`${num(s.online_users)} con sesión`} />
+          <Tile live label="Jugando" value={num(s.playing_now)} hint="contra la compu u online" />
+          <Tile label="Mesas en juego" value={num(s.rooms_playing)} hint={`${num(s.rooms_waiting)} esperando gente`} />
+        </div>
+      </section>
+
+      <section className="stat-group">
+        <h3>Usuarios</h3>
+        <div className="stat-grid">
+          <Tile label="Registrados" value={num(s.users_total)} />
+          <Tile label="Nuevos hoy" value={num(s.users_today)} />
+          <Tile label="Últimos 7 días" value={num(s.users_week)} />
+          <Tile label="Este mes" value={num(s.users_month)} />
+          <Tile label="Con Google" value={num(s.users_google)} />
+          <Tile label="Mail confirmado" value={num(s.users_with_email)} />
+        </div>
+      </section>
+
+      <section className="stat-group">
+        <h3>Visitas</h3>
+        <div className="stat-grid">
+          <Tile label="Hoy" value={num(s.visits_today)} hint={`${num(s.visitors_today)} personas`} />
+          <Tile label="Ayer" value={num(s.visits_yesterday)} />
+          <Tile label="Este mes" value={num(s.visits_month)} hint={`${num(s.visitors_month)} personas`} />
+          <Tile label="Activos hoy" value={num(s.active_users_today)} hint="usuarios con sesión" />
+          <Tile label="Activos este mes" value={num(s.active_users_month)} />
+          <Tile label="Total histórico" value={num(s.visits_total)} />
+        </div>
+        {s.by_day?.length > 0 && <VisitsChart days={s.by_day} />}
+      </section>
+
+      <section className="stat-group">
+        <h3>Uso</h3>
+        <div className="stat-grid">
+          <Tile label="Horas jugadas" value={num(s.play_hours_month)} hint="este mes" />
+          <Tile label="Minutos por visita" value={num(s.avg_minutes_visit)} hint="promedio, 30 días" />
+          <Tile label="Con la app instalada" value={`${num(s.installed_share)}%`} hint="de las visitas" />
+          <Tile label="Partidas online hoy" value={num(s.online_games_today)} hint={`${num(s.online_games_total)} en total`} />
+        </div>
+      </section>
+
+      <section className="stat-group">
+        <h3>¿De dónde vienen?</h3>
+        <p className="muted small">
+          Últimos 30 días. Para medir una publicidad, usá links con <code>?utm_source=instagram&amp;utm_campaign=nombre</code>.
+        </p>
+        {s.sources?.length ? (
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Origen</th>
+                <th>Visitas</th>
+                <th>Con sesión</th>
+              </tr>
+            </thead>
+            <tbody>
+              {s.sources.map((x) => (
+                <tr key={`${x.source}-${x.campaign ?? ''}`}>
+                  <td>
+                    {x.source}
+                    {x.campaign && <span className="muted small"> · {x.campaign}</span>}
+                  </td>
+                  <td>{num(x.visits)}</td>
+                  <td>{num(x.signed)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="muted small">Todavía no hay visitas registradas.</p>
+        )}
+        {devices.length > 0 && (
+          <ul className="device-bars">
+            {devices.map(([k, v]) => (
+              <li key={k}>
+                <span>{DEVICE_NAMES[k] ?? k}</span>
+                <span className="device-track">
+                  <i style={{ width: `${(v / devTotal) * 100}%` }} />
+                </span>
+                <b>{Math.round((v / devTotal) * 100)}%</b>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="stat-group">
+        <h3>Últimas visitas</h3>
+        {s.recent?.length ? (
+          <ul className="recent-visits">
+            {s.recent.map((v, i) => (
+              <li key={i}>
+                <b>{v.name ? `${v.name} (@${v.user})` : 'Sin sesión'}</b>
+                <span className="muted small">
+                  {ago(v.at)} · {DEVICE_NAMES[v.device] ?? 'Otro'} · {v.minutes} min
+                  {v.source ? ` · desde ${v.source}` : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted small">Todavía no hay visitas registradas.</p>
+        )}
+      </section>
+    </>
+  )
+}
+
+// =============== Tareas ===============
+const STATUSES = [
+  ['pendiente', 'Pendiente'],
+  ['en_curso', 'En curso'],
+  ['finalizado', 'Finalizado'],
+]
+const KINDS = [
+  ['tarea', 'Tarea'],
+  ['issue', 'Issue / error'],
+  ['mejora', 'Mejora'],
+]
+const PRIORITIES = [
+  ['baja', 'Baja'],
+  ['media', 'Media'],
+  ['alta', 'Alta'],
+  ['urgente', 'Urgente'],
+]
+const label = (list, v) => list.find(([k]) => k === v)?.[1] ?? v
+const EMPTY_TASK = { title: '', description: '', kind: 'tarea', priority: 'media', status: 'pendiente', assigned_to: '' }
+
+function TaskSheet({ task, admins, onClose, onSaved, onDeleted }) {
+  const [form, setForm] = useState(() => ({ ...EMPTY_TASK, ...task, assigned_to: task?.assigned_to ?? '' }))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+  const save = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      onSaved(await api.saveTask(form))
+    } catch (err) {
+      setError(err.message)
+      setBusy(false)
+    }
+  }
+  const remove = async () => {
+    setBusy(true)
+    try {
+      await api.deleteTask(task.id)
+      onDeleted(task.id)
+    } catch (err) {
+      setError(err.message)
+      setBusy(false)
+    }
+  }
+  return createPortal(
+    <div className="sheet-backdrop" onClick={busy ? undefined : onClose}>
+      <form className="sheet task-sheet" onSubmit={save} onClick={(e) => e.stopPropagation()}>
+        <h2>{task?.id ? `Tarea #${task.id}` : 'Nueva tarea'}</h2>
+        <label className="field">
+          <span>Título</span>
+          <input value={form.title} onChange={set('title')} maxLength={200} required autoFocus={!task?.id} />
+        </label>
+        <label className="field">
+          <span>Descripción</span>
+          <textarea value={form.description ?? ''} onChange={set('description')} rows={4} maxLength={5000} />
+        </label>
+        <div className="field-row">
+          <label className="field">
+            <span>Tipo</span>
+            <select value={form.kind} onChange={set('kind')}>
+              {KINDS.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Prioridad</span>
+            <select value={form.priority} onChange={set('priority')}>
+              {PRIORITIES.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="field-row">
+          <label className="field">
+            <span>Estado</span>
+            <select value={form.status} onChange={set('status')}>
+              {STATUSES.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Asignada a</span>
+            <select value={form.assigned_to ?? ''} onChange={set('assigned_to')}>
+              <option value="">Sin asignar</option>
+              {admins.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {displayName(a)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {error && <p className="form-error">{error}</p>}
+        <div className="sheet-actions">
+          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
+            Cancelar
+          </button>
+          <button className="btn btn-primary" disabled={busy}>
+            {busy ? 'Guardando…' : 'Guardar'}
+          </button>
+        </div>
+        {task?.id &&
+          (confirmDelete ? (
+            <div className="task-delete-confirm">
+              <p>¿Seguro que querés borrar esta tarea? No se puede deshacer.</p>
+              <div className="sheet-actions">
+                <button type="button" className="btn btn-ghost btn-small" onClick={() => setConfirmDelete(false)}>
+                  No
+                </button>
+                <button type="button" className="btn btn-danger btn-small" onClick={remove} disabled={busy}>
+                  Sí, borrar
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="link-btn task-delete" onClick={() => setConfirmDelete(true)}>
+              Borrar tarea
+            </button>
+          ))}
+      </form>
+    </div>,
+    document.body
+  )
+}
+
+function TasksTab() {
+  const [tasks, setTasks] = useState(null)
+  const [admins, setAdmins] = useState([])
+  const [error, setError] = useState('')
+  const [filter, setFilter] = useState('abiertas')
+  const [editing, setEditing] = useState(null) // tarea o {} para nueva
+
+  useEffect(() => {
+    api
+      .listTasks()
+      .then(setTasks)
+      .catch((e) => setError(e.message))
+    api
+      .adminList()
+      .then(setAdmins)
+      .catch(() => {})
+  }, [])
+
+  const who = (id) => {
+    if (!id) return null
+    const a = admins.find((x) => x.id === id)
+    return a ? displayName(a) : 'Alguien'
+  }
+  const counts = useMemo(() => {
+    const c = { abiertas: 0, pendiente: 0, en_curso: 0, finalizado: 0, todas: tasks?.length ?? 0 }
+    for (const t of tasks ?? []) {
+      c[t.status]++
+      if (t.status !== 'finalizado') c.abiertas++
+    }
+    return c
+  }, [tasks])
+  const PRIO_ORDER = { urgente: 0, alta: 1, media: 2, baja: 3 }
+  const shown = useMemo(
+    () =>
+      (tasks ?? [])
+        .filter((t) => filter === 'todas' || (filter === 'abiertas' ? t.status !== 'finalizado' : t.status === filter))
+        .sort((a, b) =>
+          a.status === 'finalizado' && b.status === 'finalizado'
+            ? new Date(b.closed_at) - new Date(a.closed_at)
+            : PRIO_ORDER[a.priority] - PRIO_ORDER[b.priority] || new Date(b.updated_at) - new Date(a.updated_at)
+        ),
+    [tasks, filter] // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
+  const upsert = (t) => setTasks((ts) => [t, ...(ts ?? []).filter((x) => x.id !== t.id)])
+  const quickStatus = async (t, status) => {
+    try {
+      upsert(await api.saveTask({ id: t.id, status }))
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
+  if (!tasks) return error ? <p className="form-error">{error}</p> : <p className="muted">Cargando tareas…</p>
+
+  return (
+    <>
+      <button className="btn btn-primary" onClick={() => setEditing({})}>
+        <Icon name="plus" size={20} strokeWidth={2.4} /> Nueva tarea
+      </button>
+      <div className="task-filters" role="tablist" aria-label="Filtrar tareas">
+        {[
+          ['abiertas', 'Abiertas'],
+          ...STATUSES,
+          ['todas', 'Todas'],
+        ].map(([v, l]) => (
+          <button key={v} role="tab" aria-selected={filter === v} onClick={() => setFilter(v)}>
+            {l} <span>{counts[v]}</span>
+          </button>
+        ))}
+      </div>
+      {error && <p className="form-error">{error}</p>}
+
+      {shown.length === 0 ? (
+        <p className="muted center">{tasks.length ? 'No hay tareas con este filtro.' : 'Todavía no hay tareas. ¡Cargá la primera!'}</p>
+      ) : (
+        <ul className="task-list">
+          {shown.map((t) => (
+            <li key={t.id} className={`task-card is-${t.status}`}>
+              <button className="task-main" onClick={() => setEditing(t)}>
+                <span className="task-tags">
+                  <span className={`task-kind kind-${t.kind}`}>{label(KINDS, t.kind)}</span>
+                  <span className={`task-prio prio-${t.priority}`}>{label(PRIORITIES, t.priority)}</span>
+                  <span className="muted small">#{t.id}</span>
+                </span>
+                <b className="task-title">{t.title}</b>
+                {t.description && <span className="task-desc">{t.description}</span>}
+                <span className="task-meta">
+                  <span>
+                    Creada por <b>{who(t.created_by) ?? '—'}</b> · {fmtDateTime(t.created_at)}
+                  </span>
+                  <span>
+                    Asignada a <b>{who(t.assigned_to) ?? 'nadie'}</b>
+                  </span>
+                  {t.status === 'finalizado' && (
+                    <span className="task-closed">
+                      Cerrada por <b>{who(t.closed_by) ?? '—'}</b> · {fmtDateTime(t.closed_at)}
+                    </span>
+                  )}
+                </span>
+              </button>
+              <div className="task-status" role="group" aria-label="Estado">
+                {STATUSES.map(([v, l]) => (
+                  <button key={v} aria-pressed={t.status === v} onClick={() => t.status !== v && quickStatus(t, v)}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {editing && (
+        <TaskSheet
+          task={editing.id ? editing : null}
+          admins={admins}
+          onClose={() => setEditing(null)}
+          onSaved={(t) => (upsert(t), setEditing(null))}
+          onDeleted={(id) => (setTasks((ts) => ts.filter((x) => x.id !== id)), setEditing(null))}
+        />
+      )}
+    </>
+  )
+}
+
+// =============== Pantalla ===============
+const TABS = [
+  ['usuarios', 'users', 'Usuarios'],
+  ['estadisticas', 'chart', 'Estadísticas'],
+  ['tareas', 'tasks', 'Tareas'],
+]
+const TAB_KEY = 'truco.adminTab'
+
+/** Administración: usuarios, estadísticas y tareas. Solo la ven los administradores (lo controla la base). */
+export default function Admin({ profile, onBack, onOpenPlayer }) {
+  const [tab, setTabState] = useState(() => {
+    try {
+      const t = localStorage.getItem(TAB_KEY)
+      return TABS.some(([id]) => id === t) ? t : 'usuarios'
+    } catch {
+      return 'usuarios'
+    }
+  })
+  const setTab = (t) => {
+    setTabState(t)
+    try {
+      localStorage.setItem(TAB_KEY, t)
+    } catch {
+      /* sin storage */
+    }
+  }
+  return (
+    <main className="settings admin">
+      <button className="back" onClick={onBack}>
+        ‹ Volver
+      </button>
+      <h2 className="page-title">Administración</h2>
+      <nav className="settings-tabs admin-tabs" role="tablist" aria-label="Secciones de la administración">
+        {TABS.map(([id, icon, l]) => (
+          <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
+            <Icon name={icon} size={22} strokeWidth={1.9} />
+            {l}
+          </button>
+        ))}
+      </nav>
+      <div className="settings-panel" role="tabpanel" key={tab}>
+        {tab === 'usuarios' && <UsersTab profile={profile} onOpenPlayer={onOpenPlayer} />}
+        {tab === 'estadisticas' && <StatsTab />}
+        {tab === 'tareas' && <TasksTab />}
+      </div>
+    </main>
+  )
+}

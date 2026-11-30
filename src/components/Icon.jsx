@@ -77,9 +77,46 @@ const PATHS = {
     <path d="M12 21c-3.9 0-6.5-2.6-6.5-6 0-3.8 3.3-5.6 3.8-9.5 2.7 1.6 4 3.8 4 6.2.9-.6 1.5-1.6 1.6-2.9 2 1.6 3.6 3.6 3.6 6.2 0 3.4-2.6 6-6.5 6Z" />
   ),
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  // Administrar: escudo con tilde
+  shield: (
+    <>
+      <path d="M12 2.8 4.5 5.8v5.6c0 4.6 3.1 8.4 7.5 9.8 4.4-1.4 7.5-5.2 7.5-9.8V5.8L12 2.8Z" />
+      <path d="m8.8 12 2.3 2.3 4.3-4.6" />
+    </>
+  ),
+  users: (
+    <>
+      <circle cx="9" cy="8.5" r="3.4" />
+      <path d="M2.8 19.5c.6-3.4 3.1-5.3 6.2-5.3s5.6 1.9 6.2 5.3" />
+      <path d="M15.5 5.4a3.2 3.2 0 0 1 0 6.2M17.4 14.5c2 .6 3.4 2.3 3.8 5" />
+    </>
+  ),
+  chart: (
+    <>
+      <path d="M3.5 20.5h17" />
+      <rect x="5" y="12" width="3" height="6" rx="0.8" />
+      <rect x="10.5" y="7" width="3" height="11" rx="0.8" />
+      <rect x="16" y="3.5" width="3" height="14.5" rx="0.8" />
+    </>
+  ),
+  tasks: (
+    <>
+      <rect x="4.5" y="3.5" width="15" height="17.5" rx="2.5" />
+      <path d="M9 3.5V2.5h6v1" />
+      <path d="m7.8 9.2 1.4 1.4 2.4-2.6M13.5 9.5h3.2M7.8 15.2l1.4 1.4 2.4-2.6M13.5 15.5h3.2" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M4 6.5h16M9.5 6.5V4.2h5v2.3" />
+      <path d="M6 6.5 7 20a1.5 1.5 0 0 0 1.5 1.4h7A1.5 1.5 0 0 0 17 20l1-13.5" />
+      <path d="M10 10.5v6.5M14 10.5v6.5" />
+    </>
+  ),
+  plus: <path d="M12 5v14M5 12h14" />,
 }
 
-/** Ícono de línea. `name`: robot, globe, trophy, camera, gear, search, lock, user, bell, install, flame, check. */
+/** Ícono de línea. `name`: robot, globe, trophy, camera, gear, search, lock, user, bell, install, flame, check, shield, users, chart, tasks, trash, plus. */
 export default function Icon({ name, size = 22, className = '', strokeWidth = 1.8, title }) {
   return (
     <svg
