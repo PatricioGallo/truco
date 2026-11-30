@@ -48,8 +48,14 @@ test('si la persona deja la app, la partida se termina y cuenta para el ranking'
   const r = finishRoom(table(), 5000)
   assert.equal(r.status, 'finished')
   const rows = rateRoom(r, {})
-  // La persona se fue: si su equipo perdió, pierde; la casa gana normalmente
-  assert.ok(rows.length >= 1)
+  // La persona se fue: si perdió, pierde puntos y la casa gana normalmente.
+  // Si ganó (jugó la compu por ella), no suma, y a la casa no le resta.
+  if (r.match.winner === 0) {
+    assert.deepEqual(rows.map((x) => x.user_id).sort(), [BOT, P].sort())
+    assert.ok(rows.find((x) => x.user_id === P).delta <= 0)
+  } else {
+    assert.deepEqual(rows, [])
+  }
 })
 
 test('una partida completa contra la casa: siempre termina', () => {

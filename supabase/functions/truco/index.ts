@@ -512,7 +512,7 @@ Deno.serve(async (req) => {
   } catch (e: any) {
     const isUser =
       e instanceof UserError ||
-      /inválida|empezó|completa|anfitrión|invitación|no estás|no está en juego|no terminó|todavía hay tiempo|ninguna jugada|solo con personas|se juega a|compañero|dupla|dos lugares|ya estás|suscripción/i.test(
+      /inválida|empezó|completa|anfitrión|invitación|no estás|no está en juego|no terminó|todavía hay tiempo|ninguna jugada|solo con personas|se juega a|compañero|dupla|dos lugares|ya estás|suscripción|te sacó|faltan jugadores|no está en la mesa/i.test(
         e?.message ?? ''
       )
     if (!isUser) console.error(e)
