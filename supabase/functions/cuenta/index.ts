@@ -8,7 +8,7 @@
 // y aceptan 5 intentos. Los mails salen por Resend (ver mail.ts).
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { sendCode } from './mail.ts'
+import { sendCode, sendPasswordNotice } from './mail.ts'
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -149,6 +149,16 @@ async function nameOf(userId: string) {
   return data?.first_name || data?.username || ''
 }
 
+/** Manda el aviso de "se cambió la contraseña" al mail confirmado, si tiene. */
+async function noticePasswordChanged(userId: string) {
+  try {
+    const { data } = await admin.from('account_emails').select('email, verified').eq('user_id', userId).maybeSingle()
+    if (data?.verified) await sendPasswordNotice(data.email, await nameOf(userId))
+  } catch (e) {
+    console.error('aviso', e)
+  }
+}
+
 async function usernameTaken(username: string) {
   const { data } = await admin.from('profiles').select('id').eq('username', username).maybeSingle()
   return Boolean(data)
@@ -250,7 +260,30 @@ Deno.serve(async (req) => {
         await useCode(acc.email, 'recover', body.code, acc.userId)
         const { error } = await admin.auth.admin.updateUserById(acc.userId, { password })
         if (error) throw error
+        await noticePasswordChanged(acc.userId)
         return json({ ok: true, username: acc.username })
+      }
+
+      // ---------- Cambiar la contraseña desde la configuración (con sesión) ----------
+      case 'password_change': {
+        if (!me) return json({ error: 'Iniciá sesión.' }, 401)
+        const current = String(body.current ?? '')
+        const next = String(body.next ?? '')
+        if (next.length < 6) throw new UserError('La contraseña nueva tiene que tener al menos 6 caracteres.')
+        const { data: u } = await admin.auth.admin.getUserById(me)
+        const authEmail = u?.user?.email ?? ''
+        if (!authEmail.endsWith('@' + EMAIL_DOMAIN)) throw new UserError('Tu cuenta entra con Google: no tiene contraseña.')
+        // Comprueba la contraseña actual con un cliente aparte (no toca la sesión del jugador)
+        const checker = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        })
+        const { error: badPass } = await checker.auth.signInWithPassword({ email: authEmail, password: current })
+        if (badPass) throw new UserError('La contraseña actual no es correcta.')
+        await checker.auth.signOut()
+        const { error } = await admin.auth.admin.updateUserById(me, { password: next })
+        if (error) throw error
+        await noticePasswordChanged(me)
+        return json({ ok: true })
       }
 
       default:

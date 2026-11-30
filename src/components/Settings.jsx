@@ -58,7 +58,6 @@ function PersonalData({ profile, settings, onProfile, onSettings }) {
   return (
     <form className="settings-block" onSubmit={submit}>
       <h3>Tus datos</h3>
-      <p className="muted small">Nombre y apellido son los mismos del Sudoku: si los cambiás acá, cambian en los dos juegos.</p>
       <div className="field-row">
         <label className="field">
           <span>Nombre</span>
@@ -243,19 +242,31 @@ function GoogleLink({ auth }) {
 // ---------- Contraseña ----------
 function Password({ profile }) {
   const [form, setForm] = useState({ current: '', next: '', repeat: '' })
+  const [done, setDone] = useState(false) // cartel de "listo" después de cambiarla
   const { busy, msg, run, setMsg } = useSaving()
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
   const submit = (e) => {
     e.preventDefault()
+    setDone(false)
     if (form.next !== form.repeat) return setMsg('Las dos contraseñas nuevas no coinciden.')
     run(async () => {
       await api.changePassword(profile.username, form.current, form.next)
       setForm({ current: '', next: '', repeat: '' })
-    }, 'Contraseña cambiada. La próxima vez entrá con la nueva (también en el Sudoku).')
+      setDone(true)
+    })
   }
   return (
     <form className="settings-block" onSubmit={submit}>
       <h3>Contraseña</h3>
+      {done && (
+        <p className="form-ok" role="status">
+          <Icon name="check" size={18} strokeWidth={2.6} />
+          <span>
+            <b>Listo, cambiaste tu contraseña.</b> La próxima vez entrá con la nueva. Si tenés el mail
+            confirmado, te mandamos un aviso.
+          </span>
+        </p>
+      )}
       <label className="field">
         <span>Contraseña actual</span>
         <input type="password" value={form.current} onChange={set('current')} autoComplete="current-password" />
@@ -445,7 +456,6 @@ export default function Settings({ profile, onProfile, onBack }) {
               {auth?.password !== false && <Password profile={profile} />}
               <section className="settings-block">
                 <h3>Sesión</h3>
-                <p className="muted small">Es la misma cuenta que el Sudoku: la foto y el nombre se ven en los dos juegos.</p>
                 <button className="btn btn-ghost" onClick={() => api.signOut()}>
                   Cerrar sesión
                 </button>

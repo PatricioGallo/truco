@@ -158,9 +158,8 @@ export async function updateMyProfile(userId, { first_name, last_name }) {
 /** Cambia la contraseña: primero comprueba la actual. */
 export async function changePassword(username, current, next) {
   if (next.length < 6) throw new Error('La contraseña nueva tiene que tener al menos 6 caracteres.')
-  const { error } = await sb.auth.signInWithPassword({ email: toEmail(username), password: current })
-  if (error) throw new Error('La contraseña actual no es correcta.')
-  check(await sb.auth.updateUser({ password: next }))
+  // El servidor comprueba la actual, la cambia y avisa por mail
+  await server('password_change', { current, next }, 'cuenta')
 }
 
 // ---------- Configuración ----------
