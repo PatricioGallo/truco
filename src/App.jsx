@@ -474,7 +474,7 @@ function Profile({ profile, onChange, onBack, onRanking, onSettings }) {
       <LevelPanel rating={stats} onOpenRanking={onRanking} />
       <StatsGrid stats={stats} />
       <button className="btn btn-ghost" onClick={onSettings}>
-        <Icon name="gear" size={20} /> Configuración: datos, contraseña, privacidad y avisos
+        <Icon name="gear" size={20} /> Configuración
       </button>
       <p className="credits">
         Naipes: dibujos de{' '}
