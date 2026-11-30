@@ -177,11 +177,20 @@ function Main({ profile, setProfile }) {
   )
   useEffect(() => {
     reloadRooms()
-    return api.subscribeRooms(profile.id, upsertRoom)
+    // Cada tanto y al volver a la app: así desaparecen las invitaciones a salas donde ya no tengo lugar
+    const t = setInterval(reloadRooms, 15000)
+    const onVisible = () => document.visibilityState === 'visible' && reloadRooms()
+    document.addEventListener('visibilitychange', onVisible)
+    const unsub = api.subscribeRooms(profile.id, upsertRoom)
+    return () => {
+      clearInterval(t)
+      document.removeEventListener('visibilitychange', onVisible)
+      unsub()
+    }
   }, [profile.id]) // eslint-disable-line react-hooks/exhaustive-deps
   // Al volver a la lista de partidas, se actualiza
   useEffect(() => {
-    if (screen.name === 'online') reloadRooms()
+    if (screen.name === 'online' || screen.name === 'home') reloadRooms()
   }, [screen.name]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Nombres y fotos de quienes aparecen en las salas
@@ -201,6 +210,11 @@ function Main({ profile, setProfile }) {
     onAcceptFriend: (id) => api.acceptFriend(id).then(reloadFriends).catch(() => {}),
     onRejectFriend: (id) => api.removeFriendship(id).then(reloadFriends).catch(() => {}),
     onOpenRoom: (id) => go('room', { roomId: id }),
+    // Cerrar una invitación: es como decir "No puedo" (si la sala ya no existe, solo se borra)
+    onDismissInvite: (id) => {
+      dropRoom(id)
+      api.declineRoom(id).catch(() => api.dismissRoom(id).catch(() => {}))
+    },
   }
   const withToast = (node) => (
     <>
@@ -388,6 +402,7 @@ function Main({ profile, setProfile }) {
         onSettings={() => go('settings', { from: 'home' })}
         onAdmin={admin ? () => go('admin') : null}
         onOpenRoom={(id) => go('room', { roomId: id })}
+        onDismissInvite={notifHandlers.onDismissInvite}
         people={people}
         notif={notif}
         notifHandlers={notifHandlers}
@@ -411,7 +426,7 @@ function MusicButton() {
   )
 }
 
-function Home({ profile, friends, rooms, local, onCpu, onOnline, onRanking, onOpenPlayer, onProfile, onSettings, onAdmin, onOpenRoom, people, notif, notifHandlers }) {
+function Home({ profile, friends, rooms, local, onCpu, onOnline, onRanking, onOpenPlayer, onProfile, onSettings, onAdmin, onOpenRoom, onDismissInvite, people, notif, notifHandlers }) {
   const invites = rooms.filter((r) => r.status === 'waiting' && r.seats[r.mySeat]?.type === 'user' && !r.seats[r.mySeat].joined)
   const playing = rooms.filter((r) => r.status === 'playing' && !r.seats[r.mySeat]?.left).length
   const hostName = (r) => {
@@ -463,15 +478,20 @@ function Home({ profile, friends, rooms, local, onCpu, onOnline, onRanking, onOp
         <section className="panel invites">
           <h3>Te invitaron</h3>
           {invites.map((r) => (
-            <button key={r.id} className="room-row is-invite" onClick={() => onOpenRoom(r.id)}>
-              <span>
-                <b>{hostName(r)}</b>{' '}
-                {r.visibility === 'public'
-                  ? 'te eligió de compañero en una mesa pública'
-                  : `te invitó a ${r.players === 2 ? 'un mano a mano' : 'jugar de a cuatro'}`}
-              </span>
-              <span className="tag tag-gold">Ver</span>
-            </button>
+            <div key={r.id} className="invite-row">
+              <button className="room-row is-invite" onClick={() => onOpenRoom(r.id)}>
+                <span>
+                  <b>{hostName(r)}</b>{' '}
+                  {r.visibility === 'public'
+                    ? 'te eligió de compañero en una mesa pública'
+                    : `te invitó a ${r.players === 2 ? 'un mano a mano' : 'jugar de a cuatro'}`}
+                </span>
+                <span className="tag tag-gold">Ver</span>
+              </button>
+              <button className="notif-close invite-close" onClick={() => onDismissInvite(r.id)} aria-label="Rechazar la invitación">
+                ×
+              </button>
+            </div>
           ))}
         </section>
       )}

@@ -9,6 +9,22 @@ const NEAR_LEVELS = 2 // "Para vos": hasta 2 cartas de diferencia con tu nivel
 const SHOW_NEAR = 8 // cuántas se ven de cada sección antes de "Ver más"
 const SHOW_OTHERS = 5
 const FILTER_KEY = 'truco.lobbyFilter'
+// Mesas públicas de las que me sacó el anfitrión: no puedo volver a entrar, así que no se muestran
+const KICKED_KEY = 'truco.kickedFrom'
+function readKicked() {
+  try {
+    return JSON.parse(localStorage.getItem(KICKED_KEY)) ?? []
+  } catch {
+    return []
+  }
+}
+export function rememberKicked(roomId) {
+  try {
+    localStorage.setItem(KICKED_KEY, JSON.stringify([roomId, ...readKicked().filter((id) => id !== roomId)].slice(0, 50)))
+  } catch {
+    /* sin storage */
+  }
+}
 const readFilter = () => {
   try {
     const v = Number(localStorage.getItem(FILTER_KEY))
@@ -79,7 +95,7 @@ export default function OnlineHome({ profile, friends, rooms, onNew, onFriends, 
   }, [profile.id])
   const { tables, hosts, hostLevels } = useOpenTables()
 
-  const mine = new Set(rooms.map((r) => r.id))
+  const mine = new Set([...rooms.map((r) => r.id), ...readKicked()])
   const visible = (tables ?? []).filter(
     (t) =>
       !mine.has(t.room_id) &&

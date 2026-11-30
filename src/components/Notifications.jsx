@@ -119,7 +119,7 @@ export function useNotifications({ profile, friends, rooms, people }) {
 }
 
 /** Botones de cada notificación (aceptar amistad, ver la partida...). */
-function Actions({ item, onAcceptFriend, onRejectFriend, onOpenRoom, onDone }) {
+function Actions({ item, onAcceptFriend, onRejectFriend, onOpenRoom, onDismissInvite, onDone }) {
   if (item.kind === 'friend')
     return (
       <span className="notif-actions">
@@ -137,6 +137,11 @@ function Actions({ item, onAcceptFriend, onRejectFriend, onOpenRoom, onDone }) {
         <button className="btn btn-small btn-primary" onClick={() => (onOpenRoom(item.room.id), onDone?.())}>
           Ver
         </button>
+        {onDismissInvite && (
+          <button className="btn btn-small btn-ghost" onClick={() => (onDismissInvite(item.room.id), onDone?.())}>
+            No
+          </button>
+        )}
       </span>
     )
   return null

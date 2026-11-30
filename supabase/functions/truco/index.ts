@@ -111,7 +111,7 @@ async function load(where: { id?: string; code?: string }) {
 }
 
 /** Guarda la sala y la vista de cada invitado en una sola llamada. `prev` evita pisar jugadas simultáneas. */
-async function save(room: any, prev: number | null, extraViews: { user_id: string; view: any }[] = []) {
+async function save(room: any, prev: number | null, extraViews: { user_id: string; view: any }[] = [], before: any = null) {
   // Solo las personas tienen vista (los de la casa no la necesitan)
   const views = [...humanUserIds(room).map((uid: string) => ({ user_id: uid, view: viewForUser(room, uid) })), ...extraViews]
   const { data, error } = await admin.rpc('truco_save', {
@@ -126,6 +126,13 @@ async function save(room: any, prev: number | null, extraViews: { user_id: strin
   })
   if (error) throw error
   if (data === false) throw new UserError('Alguien jugó al mismo tiempo. Probá de nuevo.')
+  // Quien ya no está en la mesa (ej.: el compañero invitado de alguien que se fue) pierde su vista:
+  // si no, le queda una invitación colgada a una sala donde ya no tiene lugar
+  if (before) {
+    const still = new Set([...humanUserIds(room), ...extraViews.map((v) => v.user_id)])
+    const gone = humanUserIds(before).filter((id: string) => !still.has(id))
+    if (gone.length) await admin.from('truco_views').delete().eq('room_id', room.id).in('user_id', gone)
+  }
   await syncLobby(room)
   if (room.status === 'finished' && room.visibility === 'public') await applyRanking(room)
 }
@@ -148,7 +155,7 @@ async function leaveOtherWaiting(userIds: string[], keepId: string) {
     try {
       const prev = await load({ id: row.room_id })
       if (prev.status !== 'waiting') continue
-      await save(leaveRoom(prev, row.user_id), prev.version)
+      await save(leaveRoom(prev, row.user_id), prev.version, [], prev)
       await admin.from('truco_views').delete().eq('room_id', row.room_id).eq('user_id', row.user_id)
     } catch (e) {
       console.error('salir de otra sala', row.room_id, e)
@@ -175,7 +182,7 @@ async function decideHouseHost(prev: any, now = Date.now()) {
   const kickChance = Math.min(0.45, 0.08 + 0.08 * Math.max(0, gap - 2))
   const out = houseHostDecide(prev, now, { kickChance, kickId })
   if (!out) return null
-  await save(out.room, prev.version, out.kicked ? [{ user_id: out.kicked, view: kickedView(out.room, out.kicked) }] : [])
+  await save(out.room, prev.version, out.kicked ? [{ user_id: out.kicked, view: kickedView(out.room, out.kicked) }] : [], prev)
   if (out.room.status === 'playing') {
     await notifyStarted(out.room, prev.hostId)
     await leaveOtherWaiting(humanUserIds(out.room), out.room.id)
@@ -445,7 +452,7 @@ Deno.serve(async (req) => {
     const update = async (fn: (prev: any) => any, where: { id?: string; code?: string }) => {
       const prev = await load(where)
       const room = fn(prev)
-      await save(room, prev.version)
+      await save(room, prev.version, [], prev)
       if (prev.status === 'waiting' && room.status === 'playing') {
         await notifyStarted(room, userId)
         await leaveOtherWaiting(humanUserIds(room), room.id)
@@ -512,7 +519,7 @@ Deno.serve(async (req) => {
       case 'decline': {
         const prev = await load({ id: body.roomId })
         const next = declineRoom(prev, userId)
-        await save(next, prev.version)
+        await save(next, prev.version, [], prev)
         if (next.status === 'playing') await leaveOtherWaiting(humanUserIds(next), next.id)
         await admin.from('truco_views').delete().eq('room_id', body.roomId).eq('user_id', userId)
         return json({ ok: true })
@@ -527,7 +534,7 @@ Deno.serve(async (req) => {
         const target = String(body.userId ?? '')
         const room = kickRoom(prev, userId, target)
         const isPerson = humanUserIds(prev).includes(target)
-        await save(room, prev.version, isPerson ? [{ user_id: target, view: kickedView(room, target) }] : [])
+        await save(room, prev.version, isPerson ? [{ user_id: target, view: kickedView(room, target) }] : [], prev)
         return json({ view: viewForUser(room, userId) })
       }
 
@@ -540,7 +547,7 @@ Deno.serve(async (req) => {
       case 'leave': {
         // Salir de una mesa que todavía no arrancó
         const prev = await load({ id: body.roomId })
-        await save(leaveRoom(prev, userId), prev.version)
+        await save(leaveRoom(prev, userId), prev.version, [], prev)
         await admin.from('truco_views').delete().eq('room_id', body.roomId).eq('user_id', userId)
         return json({ ok: true })
       }

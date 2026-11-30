@@ -645,6 +645,17 @@ button:focus-visible { outline: 3px solid var(--brass-2); outline-offset: 2px; }
   transition: background 0.15s ease, transform 0.1s ease;
 }
 .room-row:active { background: rgb(255 255 255 / 0.1); transform: scale(0.985); }
+.invite-row { display: flex; align-items: center; gap: 6px; }
+.invite-row .room-row { flex: 1; min-width: 0; }
+.invite-close {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  color: inherit;
+  background: rgb(255 255 255 / 0.08);
+  font-size: 1.4rem;
+}
+.invite-close:active { background: rgb(255 255 255 / 0.16); }
 .tag {
   flex: none;
   padding: 4px 10px;

@@ -260,6 +260,12 @@ export function subscribeFriendships(myId, cb) {
 
 // ---------- Partidas online (el "servidor" corre acá mismo) ----------
 function persist(d, room) {
+  // Quien ya no está en la mesa pierde su vista (como el servidor): no le queda una invitación colgada
+  const before = d.rooms[room.id]
+  if (before && d.views[room.id]) {
+    const still = new Set(rooms.invitedUserIds(room))
+    for (const uid of rooms.invitedUserIds(before)) if (!still.has(uid)) delete d.views[room.id][uid]
+  }
   d.rooms[room.id] = room
   // Ranking al terminar una mesa pública (una sola vez)
   d.ratings ??= {}

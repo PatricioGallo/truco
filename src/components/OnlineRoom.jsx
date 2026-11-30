@@ -10,6 +10,7 @@ import { useStagedMatch, countPlays } from '../useStagedMatch.js'
 import { speak, voiceOf, preloadVoices } from '../voices.js'
 import { useRoomChat, ChatButton, ChatPanel } from './Chat.jsx'
 import Avatar from './Avatar.jsx'
+import { rememberKicked } from './OnlineHome.jsx'
 import { LevelBadge, RatingResult } from './Ranking.jsx'
 
 /** Sala online: espera de jugadores y mesa. `room` es mi vista (llega en tiempo real). */
@@ -152,15 +153,23 @@ export default function OnlineRoom({ room, profile, people, onBack, onGone = onB
     }
   }
 
-  // Salir de la sala. Si el servidor ya no me tiene en esa mesa (o la mesa no existe), igual la saco de la lista.
-  const leave = async () => {
+  // La sala ya no es mía: no existe, no tengo lugar o arrancó sin mí
+  const isGone = (e) => /No estás en esta partida|No encontramos esa partida|La partida ya empezó/i.test(e?.message ?? '')
+  // Hace algo con la sala; si el servidor dice que ya no estoy ahí, la saco de la lista y vuelvo
+  const orGone = (fn) => async () => {
     try {
-      await api.leaveRoom(room.id)
+      await fn()
     } catch (e) {
-      if (!/No estás en esta partida|No encontramos esa partida/i.test(e.message)) throw e
+      if (!isGone(e)) throw e
+      api.dismissRoom(room.id).catch(() => {})
+      onGone()
     }
-    onGone()
   }
+  // Salir de la sala. Si el servidor ya no me tiene en esa mesa (o la mesa no existe), igual la saco de la lista.
+  const leave = orGone(async () => {
+    await api.leaveRoom(room.id)
+    onGone()
+  })
 
   // ----- Sala de espera -----
   if (room.status === 'waiting') {
@@ -218,10 +227,10 @@ export default function OnlineRoom({ room, profile, people, onBack, onGone = onB
         {error && <p className="form-error">{error}</p>}
         {invitedNotJoined ? (
           <div className="sheet-actions">
-            <button className="btn btn-primary" disabled={busy} onClick={() => run(() => api.joinRoom({ roomId: room.id }))}>
+            <button className="btn btn-primary" disabled={busy} onClick={() => run(orGone(() => api.joinRoom({ roomId: room.id })))}>
               Entrar a jugar
             </button>
-            <button className="btn btn-ghost" disabled={busy} onClick={() => run(async () => (await api.declineRoom(room.id), onGone()))}>
+            <button className="btn btn-ghost" disabled={busy} onClick={() => run(orGone(async () => (await api.declineRoom(room.id), onGone())))}>
               No puedo
             </button>
           </div>
@@ -264,7 +273,7 @@ export default function OnlineRoom({ room, profile, people, onBack, onGone = onB
       <main className="lobby">
         <h2 className="page-title">Te sacaron de la mesa</h2>
         <p className="muted">El anfitrión prefirió jugar con otra persona. Buscá otra mesa en la lista.</p>
-        <button className="btn btn-primary" onClick={() => (api.dismissRoom(room.id), onGone())}>
+        <button className="btn btn-primary" onClick={() => (rememberKicked(room.id), api.dismissRoom(room.id), onGone())}>
           Volver al inicio
         </button>
       </main>
