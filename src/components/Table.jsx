@@ -6,7 +6,8 @@ import Fosforos from './Fosforos.jsx'
 import TurnTimer from './TurnTimer.jsx'
 import { BUTTON_TEXT, CALL_TEXT, REASON_TEXT } from '../texts.js'
 
-const TEAM = ['Nosotros', 'Ellos']
+/** Cómo se nombra a cada lado: mano a mano es "Vos" y "Él"; de a cuatro, "Nosotros" y "Ellos". */
+const teamName = (players, us) => (players === 2 ? (us ? 'Vos' : 'Él') : us ? 'Nosotros' : 'Ellos')
 
 /** Posición en la mesa de cada asiento, vista desde `me`. */
 function position(seat, me, n) {
@@ -64,7 +65,7 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
         {[myTeam, 1 - myTeam].map((t) => (
           <div key={t} className={`score-team ${t === myTeam ? 'is-us' : ''}`}>
             <span className="score-name">
-              {TEAM[t === myTeam ? 0 : 1]} <b>{m.score[t]}</b>
+              {teamName(n, t === myTeam)} <b>{m.score[t]}</b>
             </span>
             <Fosforos points={m.score[t]} target={m.config.target} />
           </div>
@@ -202,18 +203,19 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
 
 function HandSummary({ m, me, names, onNext }) {
   const myTeam = teamOf(me)
+  const n = m.config.players
   const lines = []
   for (const e of m.log) {
     if (e.t === 'envido' || e.t === 'flor') {
       lines.push({
         key: `${e.t}-d`,
-        text: `${e.t === 'envido' ? 'Envido' : 'Flor'}: ${TEAM[0]} ${e.points[myTeam] ?? 'son buenas'}, ${TEAM[1]} ${e.points[1 - myTeam] ?? 'son buenas'}`,
+        text: `${e.t === 'envido' ? 'Envido' : 'Flor'}: ${teamName(n, true)} ${e.points[myTeam] ?? 'son buenas'}, ${teamName(n, false)} ${e.points[1 - myTeam] ?? 'son buenas'}`,
       })
     }
     if (e.t === 'points')
       lines.push({
         key: `${e.reason}-${e.team}-${lines.length}`,
-        text: `+${e.points} ${e.team === myTeam ? TEAM[0] : TEAM[1]} por ${REASON_TEXT[e.reason] ?? e.reason}`,
+        text: `+${e.points} ${teamName(n, e.team === myTeam)} por ${REASON_TEXT[e.reason] ?? e.reason}`,
         good: e.team === myTeam,
       })
   }
@@ -221,7 +223,7 @@ function HandSummary({ m, me, names, onNext }) {
   return (
     <div className="sheet-backdrop">
       <div className="sheet">
-        <h2>{m.hand.result.team === myTeam ? 'Mano para nosotros' : 'Mano para ellos'}</h2>
+        <h2>{`Mano para ${teamName(n, m.hand.result.team === myTeam).toLowerCase()}`}</h2>
         <ul className="summary">
           {lines.map((l) => (
             <li key={l.key} className={l.good === undefined ? 'muted' : l.good ? 'good' : 'bad'}>
@@ -256,7 +258,7 @@ function MatchOver({ m, me, onRestart, onQuit, extra }) {
   return (
     <div className="sheet-backdrop">
       <div className={`sheet match-over ${won ? 'is-win' : 'is-loss'}`}>
-        <p className="big-word">{won ? '¡Ganamos!' : 'Perdimos'}</p>
+        <p className="big-word">{m.config.players === 2 ? (won ? '¡Ganaste!' : 'Perdiste') : won ? '¡Ganamos!' : 'Perdimos'}</p>
         <p className="final-score">
           {m.score[teamOf(me)]} a {m.score[1 - teamOf(me)]}
         </p>
