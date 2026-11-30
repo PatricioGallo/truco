@@ -38,11 +38,10 @@
 html, body { margin: 0; min-height: 100%; }
 body {
   min-height: 100dvh;
+  /* Madera pareja, sin brillo ni degradado arriba (en el celular se veía raro al bajar) */
   background:
-    radial-gradient(ellipse 90% 50% at 50% 0%, rgb(227 196 120 / 0.08), transparent 70%),
     repeating-linear-gradient(92deg, rgb(255 255 255 / 0.018) 0 2px, transparent 2px 9px),
-    linear-gradient(180deg, var(--wood-2), var(--wood) 60%);
-  background-attachment: fixed;
+    var(--wood);
   overscroll-behavior: none;
   -webkit-user-select: none;
   user-select: none;
@@ -696,11 +695,11 @@ button:focus-visible { outline: 3px solid var(--brass-2); outline-offset: 2px; }
   left: 0;
   right: 0;
   height: env(safe-area-inset-top, 0px);
-  background: var(--wood-2);
+  background: var(--wood);
   z-index: 40;
   pointer-events: none;
 }
-html { background: var(--wood-2); }
+html { background: var(--wood); }
 
 .credits { margin: 12px 0 0; font-size: 0.78rem; line-height: 1.4; color: var(--text-dim); text-align: center; }
 .credits a { color: var(--brass-2); }
