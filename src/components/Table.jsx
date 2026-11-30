@@ -30,6 +30,8 @@ function pendingText(h, names) {
   return `${who}: ${what}`
 }
 
+const END_PAUSE_MS = 1500
+
 export default function Table({ view, me, actions, names, bubbles, chatBubbles = {}, headerExtra, onAct, onNextHand, onRestart, onQuit, onBack, timer, matchExtra }) {
   const m = view
   const h = m.hand
@@ -60,6 +62,15 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
     const t = setTimeout(() => setBigTanto((k) => (k === tantoKey ? null : k)), 4500)
     return () => clearTimeout(t)
   }, [tantoKey])
+  // Al terminar la mano se deja ver la última carta (y quién ganó la baza) antes del resultado
+  const endKey = h.finished ? `${m.handNo}-${m.winner}` : null
+  const [shownEnd, setShownEnd] = useState(endKey)
+  useEffect(() => {
+    if (!endKey) return
+    const t = setTimeout(() => setShownEnd(endKey), END_PAUSE_MS)
+    return () => clearTimeout(t)
+  }, [endKey])
+  const showEnd = endKey !== null && shownEnd === endKey
   const sideName = (us) => (n === 2 ? (us ? 'Vos' : names[(me + 1) % 2]) : us ? 'Nosotros' : 'Ellos')
 
   return (
@@ -198,8 +209,8 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
         </div>
       </nav>
 
-      {h.finished && m.winner === null && <HandSummary m={m} me={me} names={names} onNext={onNextHand} />}
-      {m.winner !== null && <MatchOver m={m} me={me} onRestart={onRestart} onQuit={onQuit} extra={matchExtra} />}
+      {showEnd && m.winner === null && <HandSummary m={m} me={me} names={names} onNext={onNextHand} />}
+      {showEnd && m.winner !== null && <MatchOver m={m} me={me} onRestart={onRestart} onQuit={onQuit} extra={matchExtra} />}
     </main>
   )
 }
