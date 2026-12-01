@@ -218,7 +218,10 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
 
       {/* Botones y cantos: suben desde abajo de la pantalla y quedan flotando sobre tus cartas,
           así la mesa ocupa todo el alto y no hace falta scrollear */}
-      <FloatingControls show={Boolean(pending || responses.length || calls.length || mazo)}>
+      <FloatingControls
+        show={Boolean(pending || responses.length || calls.length || mazo)}
+        openKey={pending ? `${m.handNo}-${m.log.length}` : null}
+      >
         {pending && (
           <div className="prompt" role="alert">
             <p>{pendingText(h, names)}</p>
@@ -265,15 +268,25 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
 
 const CONTROLS_OUT_MS = 220
 
+const GRIP_SWIPE_PX = 18 // deslizar más que esto en la manija abre o cierra el panel
+
 /** Panel de botones: sube desde abajo cuando hay algo para hacer y baja cuando no.
-    Mientras baja muestra lo último que tenía (ya sin poder tocarse). */
-function FloatingControls({ show, children }) {
+    Mientras baja muestra lo último que tenía (ya sin poder tocarse).
+    Con la manija se baja (para ver las cartas) y se vuelve a subir: tocándola o deslizándola.
+    Cada vez que aparece, o cuando te cantan algo nuevo (`openKey`), vuelve a abrirse. */
+function FloatingControls({ show, openKey, children }) {
   const [leaving, setLeaving] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
+  const swipe = useRef(null)
   const last = useRef(null)
   if (show) last.current = children
   const wasShown = useRef(show)
+  useEffect(() => {
+    if (openKey) setCollapsed(false)
+  }, [openKey])
   useLayoutEffect(() => {
     if (show) {
+      if (!wasShown.current) setCollapsed(false)
       wasShown.current = true
       setLeaving(false)
       return
@@ -285,9 +298,49 @@ function FloatingControls({ show, children }) {
     return () => clearTimeout(t)
   }, [show])
   if (!show && !leaving) return null
+  const gripDown = (e) => {
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    swipe.current = { y: e.clientY, done: false }
+  }
+  const gripMove = (e) => {
+    const s = swipe.current
+    if (!s || s.done) return
+    const dy = e.clientY - s.y
+    if (Math.abs(dy) < GRIP_SWIPE_PX) return
+    s.done = true
+    setCollapsed(dy > 0)
+  }
+  const gripUp = () => {
+    const s = swipe.current
+    swipe.current = null
+    if (s && !s.done) setCollapsed((c) => !c) // un toque: alterna
+  }
   return (
-    <div className={`table-controls ${show ? '' : 'is-leaving'}`} aria-hidden={!show || undefined}>
-      {show ? children : last.current}
+    <div
+      className={`table-controls ${show ? '' : 'is-leaving'} ${collapsed ? 'is-collapsed' : ''}`}
+      aria-hidden={!show || undefined}
+    >
+      <button
+        type="button"
+        className="controls-grip"
+        aria-label={collapsed ? 'Mostrar las jugadas' : 'Bajar las jugadas para ver tus cartas'}
+        aria-expanded={!collapsed}
+        onPointerDown={gripDown}
+        onPointerMove={gripMove}
+        onPointerUp={gripUp}
+        onPointerCancel={() => (swipe.current = null)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            setCollapsed((c) => !c)
+          }
+        }}
+      >
+        <span />
+      </button>
+      <div className="controls-body" inert={collapsed ? '' : undefined}>
+        {show ? children : last.current}
+      </div>
     </div>
   )
 }
