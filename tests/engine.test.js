@@ -79,13 +79,42 @@ test('truco querido vale 2; no querido, 1', () => {
   assert.deepEqual(legalActions(m, 0), []) // espera respuesta
   m = yes(m, 1)
   m = play(m, 0, '1e'); m = play(m, 1, '4o')
-  m = play(m, 0, '1b'); m = play(m, 1, '5o')
+  m = play(m, 0, '1b') // ganó la primera y tira el ancho de basto (el de espada ya salió): no se lo pueden ganar
+  assert.ok(m.hand.finished)
   assert.deepEqual(m.score, [2, 0])
 
   let n = fixed([['1e', '1b', '4c'], ['5o', '6b', '4o']])
   n = call(n, 0, 'truco')
   n = no(n, 1)
   assert.deepEqual(n.score, [1, 0])
+})
+
+test('mano definida: si ya no se puede dar vuelta, termina sin esperar (no queda nada que cantar)', () => {
+  // Él ganó la primera, yo la segunda, y en la última tiro un 4: me lo empata o me lo mata con cualquiera
+  let a = fixed([['2o', '5b', '4c'], ['3e', '4o', '6c']])
+  a = play(a, 0, '2o'); a = play(a, 1, '3e') // primera para él
+  a = call(a, 1, 'truco'); a = yes(a, 0)
+  a = play(a, 1, '4o'); a = play(a, 0, '5b') // segunda para mí
+  a = play(a, 0, '4c')
+  assert.ok(a.hand.finished)
+  assert.deepEqual(legalActions(a, 1), []) // ya no puede cantar retruco
+  assert.equal(a.hand.result.team, 1)
+  assert.deepEqual(a.score, [0, 2])
+
+  // Él ganó la primera y en la segunda tira el ancho de espada: nadie se lo puede ganar
+  let b = fixed([['2o', '7o', '3c'], ['3e', '1e', '6c']])
+  b = play(b, 0, '2o'); b = play(b, 1, '3e')
+  b = play(b, 1, '1e')
+  assert.ok(b.hand.finished)
+  assert.deepEqual(legalActions(b, 0), []) // no le puedo ganar ni cantar nada
+  assert.equal(b.hand.result.team, 1)
+
+  // Si todavía se puede dar vuelta, se sigue jugando
+  let c = fixed([['2o', '7o', '3c'], ['3e', '5b', '6c']])
+  c = play(c, 0, '2o'); c = play(c, 1, '3e')
+  c = play(c, 1, '5b')
+  assert.ok(!c.hand.finished)
+  assert.ok(legalActions(c, 0).some((x) => x.type === 'call' && x.call === 'truco'))
 })
 
 test('retruco no querido da 2 a quien lo cantó; solo sube quien aceptó', () => {

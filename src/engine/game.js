@@ -307,6 +307,53 @@ export function handWinner(rounds, manoTeam) {
   return manoTeam // todo pardas
 }
 
+/** Cuántas cartas quedan de cada valor sin aparecer en la mesa (no mira las manos: nadie las conoce). */
+function unseenRanks(h) {
+  const played = new Set(h.rounds.flatMap((r) => r.plays.map((p) => p.card)))
+  const counts = new Map()
+  for (const c of newDeck()) {
+    if (played.has(cardId(c))) continue
+    counts.set(rank(c), (counts.get(rank(c)) ?? 0) + 1)
+  }
+  return counts
+}
+
+/**
+ * ¿La mano ya está definida, juegue lo que juegue el resto? Devuelve el equipo que la gana, o null.
+ * Ej.: ganó la primera y el rival le tira un 4 (lo empata o lo mata con cualquier carta), o
+ * ganó la primera y tira el ancho de espada (nadie lo puede matar). Ahí ya no hay nada que cantar.
+ * Solo cuenta lo que se ve en la mesa: las cartas que faltan pueden ser cualquiera de las no jugadas.
+ */
+export function decidedWinner(m) {
+  const h = m.hand
+  const n = m.config.players
+  const round = currentRound(h)
+  if (!round.plays.length || round.plays.length === n) return null
+  const done = h.rounds.slice(0, -1)
+  if (!done.length) return null // en la primera baza nunca está definida
+  const toPlay = [...Array(n - round.plays.length).keys()].map((k) => (round.lead + round.plays.length + k) % n)
+  const counts = unseenRanks(h)
+  const manoTeam = teamOf(m.mano)
+  const outcomes = new Set()
+  const visit = (i, plays) => {
+    if (outcomes.has(null) || outcomes.size > 1) return // ya se sabe que no está definida
+    if (i === toPlay.length) {
+      const top = Math.max(...plays.map((p) => p.r))
+      const teams = new Set(plays.filter((p) => p.r === top).map((p) => teamOf(p.seat)))
+      outcomes.add(handWinner([...done, { winner: teams.size === 1 ? [...teams][0] : 'tie' }], manoTeam))
+      return
+    }
+    for (const [r, left] of counts) {
+      if (!left) continue
+      counts.set(r, left - 1)
+      visit(i + 1, [...plays, { seat: toPlay[i], r }])
+      counts.set(r, left)
+    }
+  }
+  visit(0, round.plays.map((p) => ({ seat: p.seat, r: rank(parseCard(p.card)) })))
+  return outcomes.size === 1 && !outcomes.has(null) ? [...outcomes][0] : null
+}
+
 function finishHand(m, team, points, reason) {
   const h = m.hand
   if (h.finished) return
@@ -356,7 +403,14 @@ export function apply(match, seat, action) {
       currentRound(h).plays.push({ seat, card: action.card })
       m.log.push({ t: 'play', seat, card: action.card })
       if (currentRound(h).plays.length === n) resolveRound(m)
-      else h.turn = (seat + 1) % n
+      else {
+        // Si con esta carta la mano ya no se puede dar vuelta, termina acá (no queda nada que cantar)
+        const winner = decidedWinner(m)
+        if (winner !== null) {
+          m.log.push({ t: 'decided', team: winner })
+          finishHand(m, winner, h.truco.value, 'truco')
+        } else h.turn = (seat + 1) % n
+      }
       break
     }
 

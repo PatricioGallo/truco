@@ -385,6 +385,7 @@ function HandSummary({ m, me, names, onNext }) {
         text: `${e.t === 'envido' ? 'Envido' : 'Flor'}: ${teamName(n, true)} ${e.points[myTeam] ?? 'son buenas'}, ${teamName(n, false)} ${e.points[1 - myTeam] ?? 'son buenas'}`,
       })
     }
+    if (e.t === 'decided') lines.push({ key: 'decided', text: 'Ya no se podía dar vuelta: la mano estaba definida' })
     if (e.t === 'points')
       lines.push({
         key: `${e.reason}-${e.team}-${lines.length}`,

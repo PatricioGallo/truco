@@ -82,7 +82,7 @@ function duel(a, b, N, seed) {
 
 test('niveles: el normal le gana al fácil y el difícil al normal', () => {
   const normalVsEasy = duel('normal', 'facil', 200, 11)
-  const hardVsNormal = duel('dificil', 'normal', 200, 13)
+  const hardVsNormal = duel('dificil', 'normal', 400, 13) // la diferencia es chica: con más partidas no depende del azar
   console.log(`  normal contra fácil: ${(normalVsEasy * 100).toFixed(0)}%`)
   console.log(`  difícil contra normal: ${(hardVsNormal * 100).toFixed(0)}%`)
   assert.ok(normalVsEasy > 0.6)
