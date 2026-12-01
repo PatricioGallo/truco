@@ -85,6 +85,8 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
   const turnTimer = (compact) => (
     <TurnTimer deadline={timer?.deadline} total={timer?.total} mine={timerSeat === me} onExpire={timer?.onExpire} compact={compact} />
   )
+  const narrow = useNarrow()
+  const piles = n === 4 && narrow
   const sideName = (us) => (n === 2 ? (us ? 'Vos' : names[(me + 1) % 2]) : us ? 'Nosotros' : 'Ellos')
 
   return (
@@ -151,27 +153,49 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
         })}
         {/* Cartas jugadas: una pila por baza; cada carta queda encima de la que contesta,
             corrida hacia el lado de quien la jugó */}
-        <div className="tricks">
-          {h.rounds
-            .filter((r) => r.plays.length)
-            .map((r, ri, all) => (
-              <div
-                key={ri}
-                className={`trick ${ri === all.length - 1 ? 'is-current' : 'is-done'} ${
-                  r.winner === 'tie' ? 'is-tie' : r.winnerSeat == null ? '' : teamOf(r.winnerSeat) === myTeam ? 'won-us' : 'won-them'
-                }`}
-              >
-                {r.plays.map((p, i) => (
-                  <TrickCard
-                    key={p.card}
-                    id={p.card}
-                    className={`trick-card from-${position(p.seat, me, n)} ${r.winnerSeat === p.seat ? 'is-won' : ''}`}
-                    style={{ zIndex: i + 1 }}
-                  />
-                ))}
-              </div>
-            ))}
-        </div>
+        {piles ? (
+          // Celular, de a cuatro: como en la vida real, cada uno deja sus cartas adelante suyo
+          // y la de cada ronda va encima de la anterior, un poco corrida para que se vean todas
+          <div className="piles">
+            {[...Array(n).keys()].map((seat) => {
+              const pos = position(seat, me, n)
+              return (
+                <div key={seat} className={`pile pile-${pos}`}>
+                  {h.rounds.map((r, ri) => {
+                    const p = r.plays.find((x) => x.seat === seat)
+                    return (
+                      p && (
+                        <TrickCard
+                          key={p.card}
+                          id={p.card}
+                          className={`trick-card from-${pos} ${r.winnerSeat === seat ? 'is-won' : ''}`}
+                          style={{ '--ri': ri, zIndex: ri + 1 }}
+                        />
+                      )
+                    )
+                  })}
+                </div>
+              )
+            })}
+          </div>
+        ) : (
+          <div className="tricks">
+            {h.rounds
+              .filter((r) => r.plays.length)
+              .map((r, ri) => (
+                <div key={ri} className="trick">
+                  {r.plays.map((p, i) => (
+                    <TrickCard
+                      key={p.card}
+                      id={p.card}
+                      className={`trick-card from-${position(p.seat, me, n)} ${r.winnerSeat === p.seat ? 'is-won' : ''}`}
+                      style={{ zIndex: i + 1 }}
+                    />
+                  ))}
+                </div>
+              ))}
+          </div>
+        )}
         {showTimer && timerSeat === me && turnTimer(false)}
         {tanto && !h.finished && bigTanto === tantoKey && (
           <div className="tanto" role="status">
@@ -331,6 +355,20 @@ function MatchOver({ m, me, onRestart, onQuit, extra }) {
  * Carta jugada en la mesa. Si sale de tu mano, vuela desde donde la soltaste hasta su lugar
  * (sin desaparecer en el medio); las de los demás entran desde su lado de la mesa.
  */
+/** Pantalla angosta (celular): ahí la mesa de a cuatro muestra las cartas en pilas por jugador. */
+const NARROW = '(max-width: 600px)'
+function useNarrow() {
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia?.(NARROW).matches)
+  useEffect(() => {
+    const mq = window.matchMedia?.(NARROW)
+    if (!mq) return
+    const on = () => setNarrow(mq.matches)
+    mq.addEventListener?.('change', on)
+    return () => mq.removeEventListener?.('change', on)
+  }, [])
+  return Boolean(narrow)
+}
+
 function TrickCard({ id, className, style }) {
   const ref = useRef(null)
   const [fromHand] = useState(() => Boolean(peekFlight(id)))

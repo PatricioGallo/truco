@@ -281,39 +281,42 @@ button:focus-visible { outline: 3px solid var(--brass-2); outline-offset: 2px; }
 .trick .from-top { --in-y: -48px; }
 .trick .from-left { --in-x: -48px; --in-y: 0px; }
 .trick .from-right { --in-x: 48px; --in-y: 0px; }
-/* Celular, de a cuatro: la baza en juego va en cruz (cada carta hacia quien la tiró, se ven
-   las cuatro) y las bazas terminadas quedan chiquitas arriba a la izquierda, solo la ganadora. */
-@media (max-width: 600px) {
-  .players-4 .tricks { inset: 0; transform: none; display: block; }
-  .players-4 .trick.is-current {
-    --tw: clamp(46px, min(18cqw, 22cqh), 66px);
-    position: absolute;
-    left: 50%;
-    top: 52%;
-    width: calc(var(--tw) * 2.5);
-    height: calc(var(--tw) * 1.54 * 2.2);
-    transform: translate(-50%, -50%);
-  }
-  .players-4 .trick.is-current .from-bottom { --ox: 0px; --oy: calc(var(--tw) * 0.66); --rot: -2deg; }
-  .players-4 .trick.is-current .from-top { --ox: 0px; --oy: calc(var(--tw) * -0.66); --rot: 2deg; }
-  .players-4 .trick.is-current .from-left { --ox: calc(var(--tw) * -0.74); --oy: 0px; --rot: -6deg; }
-  .players-4 .trick.is-current .from-right { --ox: calc(var(--tw) * 0.74); --oy: 0px; --rot: 6deg; }
-  .players-4 .trick.is-done {
-    --tw: 30px;
-    position: absolute;
-    top: 16px;
-    width: 34px;
-    height: 50px;
-  }
-  .players-4 .trick.is-done:nth-child(1) { left: 16px; }
-  .players-4 .trick.is-done:nth-child(2) { left: 56px; }
-  .players-4 .trick.is-done .card { --ox: 0px; --oy: 0px; --rot: 0deg; animation: none; }
-  .players-4 .trick.is-done:not(.is-tie) .card:not(.is-won),
-  .players-4 .trick.is-done.is-tie .card:not(:first-child) { display: none; }
-  .players-4 .trick.is-done.won-us .card { box-shadow: 0 0 0 2px var(--brass-2); border-radius: 4px; }
-  .players-4 .trick.is-done.won-them .card { box-shadow: 0 0 0 2px #ff7a6b; border-radius: 4px; }
-  .players-4 .trick.is-done.is-tie .card { opacity: 0.6; }
+/* Celular, de a cuatro: cada uno deja sus cartas adelante suyo (como en la vida real) y la de
+   cada ronda va encima de la anterior, corrida a la derecha así se ve el número de todas.
+   Tres filas que nunca se pisan: compañero arriba, los dos rivales al medio y vos abajo.
+   El ancho de carta (--tw) sale del lugar libre: alto = 3 cartas + nombres de arriba y barra
+   de abajo; ancho = 2 pilas de 3 cartas entre los nombres de los costados. */
+.piles {
+  --tw: clamp(30px, min(calc((100cqh - 116px) / 4.62), calc((100cqw - 208px) / 3.2)), 58px);
+  --step: calc(var(--tw) * 0.3); /* cuánto se corre cada ronda */
+  --pw: calc(var(--tw) + 2 * var(--step)); /* ancho de una pila con 3 cartas */
+  --ch: calc(var(--tw) * 1.54);
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
 }
+.pile { position: absolute; width: var(--pw); height: var(--ch); }
+.pile .card {
+  --w: var(--tw);
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: calc(var(--ri, 0) * var(--step)) 0;
+  animation: card-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.pile .card.is-flown { animation: none; }
+.pile-top { left: calc(50% - var(--pw) / 2); top: 58px; }
+.pile-top .card { --in-x: 0px; --in-y: -48px; }
+.pile-bottom { left: calc(50% - var(--pw) / 2); bottom: 40px; }
+.pile-left,
+.pile-right { top: calc(50% + 9px - var(--ch) / 2); }
+.pile-left { right: calc(50% + 4px); }
+.pile-left .card { --in-x: -48px; --in-y: 0px; }
+.pile-right { left: calc(50% + 4px); }
+.pile-right .card { --in-x: 48px; --in-y: 0px; }
+/* el compañero con dorsos más chicos, así queda más alto libre para las pilas */
+@media (max-width: 600px) { .players-4 .seat-top .seat-hand .card { --w: 24px; margin-left: -8px; } }
 @keyframes card-in { from { opacity: 0; transform: translate(var(--in-x, 0px), var(--in-y, 36px)) scale(0.92); } }
 .bubble {
   position: absolute;
