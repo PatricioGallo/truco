@@ -199,6 +199,17 @@ html:has(.screen-game), body:has(.screen-game) { overflow: hidden; }
   touch-action: none;
   cursor: grab;
 }
+.controls-grip { gap: 10px; }
+.grip-label {
+  display: none;
+  font-style: normal;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--brass-2);
+}
+.table-controls.is-collapsed .grip-label { display: inline; }
 .controls-grip span { width: 44px; height: 5px; border-radius: 3px; background: rgb(227 196 120 / 0.7); }
 .table-controls.is-collapsed .controls-grip span { background: var(--brass-2); }
 .table-controls.is-leaving { pointer-events: none; animation: slide-down 0.22s cubic-bezier(0.4, 0, 1, 1) both; }

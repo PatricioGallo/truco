@@ -229,7 +229,7 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
           así la mesa ocupa todo el alto y no hace falta scrollear */}
       <FloatingControls
         show={Boolean(pending || responses.length || calls.length || mazo)}
-        openKey={pending ? `${m.handNo}-${m.log.length}` : null}
+        openKey={responses.length ? `${m.handNo}-${m.log.length}` : null}
       >
         {pending && (
           <div className="prompt" role="alert">
@@ -281,11 +281,11 @@ const GRIP_SWIPE_PX = 18 // deslizar más que esto en la manija abre o cierra el
 
 /** Panel de botones: sube desde abajo cuando hay algo para hacer y baja cuando no.
     Mientras baja muestra lo último que tenía (ya sin poder tocarse).
-    Con la manija se baja (para ver las cartas) y se vuelve a subir: tocándola o deslizándola.
-    Cada vez que aparece, o cuando te cantan algo nuevo (`openKey`), vuelve a abrirse. */
+    Arranca bajado (solo se ve la manija): lo subís cuando querés jugar, tocándola o deslizándola.
+    Solo se abre solo cuando te cantan algo y tenés que contestar (`openKey`). */
 function FloatingControls({ show, openKey, children }) {
   const [leaving, setLeaving] = useState(false)
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useState(true)
   const swipe = useRef(null)
   const last = useRef(null)
   if (show) last.current = children
@@ -295,7 +295,7 @@ function FloatingControls({ show, openKey, children }) {
   }, [openKey])
   useLayoutEffect(() => {
     if (show) {
-      if (!wasShown.current) setCollapsed(false)
+      if (!wasShown.current) setCollapsed(true) // cada vez que aparece, arranca bajado
       wasShown.current = true
       setLeaving(false)
       return
@@ -346,8 +346,13 @@ function FloatingControls({ show, openKey, children }) {
         }}
       >
         <span />
+        <em className="grip-label">Jugadas</em>
       </button>
-      <div className="controls-body" inert={collapsed ? '' : undefined}>
+      <div
+        className="controls-body"
+        inert={collapsed ? '' : undefined}
+        onClick={(e) => e.target.closest('button') && setCollapsed(true)} // después de jugar, se vuelve a esconder
+      >
         {show ? children : last.current}
       </div>
     </div>
