@@ -1,12 +1,20 @@
-// Voces de la mesa: cada jugador canta con la voz que eligió (Tomás o Julieta).
+// Voces de la mesa: cada jugador canta con la voz que eligió (ver VOICES).
 // Se usa Web Audio: una vez que la persona tocó la pantalla, puede sonar en cualquier momento
 // (por ejemplo, cuando el rival canta truco), también en iPhone.
 import { useEffect, useState } from 'react'
 
 export const VOICES = [
   ['tomas', 'Tomás'],
+  ['martin', 'Martín'],
+  ['denis', 'Denis'],
   ['julieta', 'Julieta'],
+  ['melani', 'Melani'],
 ]
+export const VOICE_IDS = VOICES.map(([id]) => id)
+const isVoice = (v) => VOICE_IDS.includes(v)
+const MALE = ['tomas', 'martin', 'denis']
+const FEMALE = ['julieta', 'melani']
+const pick = (list) => list[Math.floor(Math.random() * list.length)]
 const BASE = `${import.meta.env.BASE_URL}voces/`
 const KEY = 'truco.voices'
 
@@ -37,25 +45,38 @@ export function voiceFile(a) {
   return TYPE_FILE[type] ?? null
 }
 
-/** Voz de un jugador: la que eligió o le tocó al registrarse; si no tiene (entró con Google), Tomás. */
-// eslint-disable-next-line no-unused-vars
-export function voiceOf(profile, _fallbackId) {
+/**
+ * Voz de un jugador: la que eligió o le tocó al registrarse. Si no tiene (entró con Google),
+ * una fija según su id, así todos lo escuchan igual.
+ */
+export function voiceOf(profile, fallbackId = profile?.id) {
   const v = profile?.truco_voice
-  return v === 'tomas' || v === 'julieta' ? v : 'tomas'
+  if (isVoice(v)) return v
+  if (!fallbackId) return 'tomas'
+  let h = 0
+  for (const ch of String(fallbackId)) h = (h * 31 + ch.charCodeAt(0)) | 0
+  return VOICE_IDS[Math.abs(h) % VOICE_IDS.length]
 }
-export const otherVoice = (v) => (v === 'tomas' ? 'julieta' : 'tomas')
+
+/** Voces para la compu, en orden al azar (se guarda en la partida para que no cambien). */
+export const shuffledVoices = () => [...VOICE_IDS].sort(() => Math.random() - 0.5)
+
+/** Voz de un asiento de la compu: las de `order` menos la tuya, una distinta por asiento. */
+export function botVoice(seat, mine, order = VOICE_IDS) {
+  const rest = order.filter((v) => v !== mine && isVoice(v))
+  return rest[(seat - 1) % rest.length]
+}
 
 // ---------- Voz por defecto ----------
 // Al registrarse (o la primera vez, si entró con Google) se pregunta el sexo solo para elegir
-// la voz inicial: mujer → Julieta, hombre → Tomás, otro → una al azar. El sexo no se guarda:
+// la voz inicial: mujer → Julieta o Melani, hombre → Tomás, Martín o Denis, otro → cualquiera. El sexo no se guarda:
 // queda solo la voz, que se puede cambiar en Configuración.
 export const SEX_OPTIONS = [
   ['mujer', 'Mujer'],
   ['hombre', 'Hombre'],
   ['otro', 'Otro'],
 ]
-export const voiceForSex = (sex) =>
-  sex === 'mujer' ? 'julieta' : sex === 'hombre' ? 'tomas' : Math.random() < 0.5 ? 'tomas' : 'julieta'
+export const voiceForSex = (sex) => pick(sex === 'mujer' ? FEMALE : sex === 'hombre' ? MALE : VOICE_IDS)
 
 // Entre que se crea la cuenta y se carga el perfil, la voz elegida espera acá
 const PENDING_KEY = 'truco.pendingVoice'
@@ -70,7 +91,7 @@ export function takePendingVoice() {
   try {
     const v = localStorage.getItem(PENDING_KEY)
     localStorage.removeItem(PENDING_KEY)
-    return v === 'tomas' || v === 'julieta' ? v : null
+    return isVoice(v) ? v : null
   } catch {
     return null
   }

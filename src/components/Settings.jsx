@@ -464,7 +464,7 @@ function SoundSettings({ profile, onProfile }) {
       <Switch label="Voces en la mesa" hint="Se escucha cuando alguien canta truco, envido, quiero…" checked={voices} onChange={setVoices} />
       <div className="field">
         <span>Tu voz en la mesa</span>
-        <div className="segmented" role="radiogroup" aria-label="Tu voz en la mesa">
+        <div className="segmented voice-picker" role="radiogroup" aria-label="Tu voz en la mesa">
           {VOICES.map(([id, name]) => (
             <button key={id} role="radio" aria-checked={mine === id} aria-selected={mine === id} disabled={busy} onClick={() => choose(id)}>
               {name}

@@ -5,7 +5,7 @@ import { parseCard, rank } from './engine/cards.js'
 import { chooseAction } from './engine/ai.js'
 import { actionText } from './texts.js'
 import { TURN_MS } from './server/rooms.js'
-import { speak, otherVoice, preloadVoices } from './voices.js'
+import { speak, botVoice, shuffledVoices, preloadVoices } from './voices.js'
 import { randomMesa } from './mesas.js'
 
 const KEY = 'truco.local'
@@ -49,14 +49,21 @@ function save(state) {
 
 export const savedLocalMatch = () => load()
 
-/** Voz de cada asiento contra la compu: vos con la tuya; la compu, con la otra (y tu compañero también). */
-const seatVoice = (seat, mine) => (seat === 0 || seat === 3 ? mine : otherVoice(mine))
+/** Voz de cada asiento contra la compu: vos con la tuya; cada jugador de la compu, con una distinta. */
+const seatVoice = (seat, mine, match) => (seat === ME ? mine : botVoice(seat, mine, match?.config.voices))
 
 export function useLocalMatch(initial, myVoice = 'tomas') {
   const [match, setMatch] = useState(() => initial)
   const voiceRef = useRef(myVoice)
   voiceRef.current = myVoice
-  useEffect(() => preloadVoices([myVoice, otherVoice(myVoice)]), [myVoice])
+  const matchRef = useRef(match)
+  matchRef.current = match
+  const players = match?.config.players ?? 0
+  const order = match?.config.voices?.join()
+  useEffect(
+    () => preloadVoices([...Array(players).keys()].map((s) => seatVoice(s, myVoice, matchRef.current))),
+    [myVoice, players, order]
+  )
   const [bubbles, setBubbles] = useState({}) // asiento -> { text, id }
   const [ask, setAsk] = useState(null) // tu compañero te pregunta qué hacer (de a cuatro)
   const timer = useRef(null)
@@ -80,7 +87,7 @@ export function useLocalMatch(initial, myVoice = 'tomas') {
       }
     })
     if (action.type !== 'declare') say(seat, actionText(action))
-    speak(seatVoice(seat, voiceRef.current), action)
+    speak(seatVoice(seat, voiceRef.current, matchRef.current), action)
   }, [])
 
   // Turno de la compu: actúa si el jugador no tiene nada para hacer
@@ -216,5 +223,6 @@ export function newLocalMatch({ players = 2, target = 30, flor = true, level = '
   const m = createMatch({ players, target, flor })
   m.config.level = level // la compu lo lee de la partida
   m.config.mesa = randomMesa() // estética de la mesa: una al azar por partida
+  m.config.voices = shuffledVoices() // con qué voces canta la compu en esta partida
   return deal(m)
 }

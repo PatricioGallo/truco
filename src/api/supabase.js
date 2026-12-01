@@ -148,7 +148,7 @@ export async function updateMyBio(userId, { bio, links }) {
 export async function friendCount(userId) {
   return check(await sb.rpc('truco_friend_count', { p_user: userId })) ?? 0
 }
-/** Tu voz en la mesa: 'tomas' | 'julieta'. */
+/** Tu voz en la mesa: una de VOICE_IDS (voices.js). */
 export async function setMyVoice(userId, voice) {
   return check(await sb.from('profiles').update({ truco_voice: voice }).eq('id', userId).select().single())
 }

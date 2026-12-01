@@ -1029,6 +1029,9 @@ grant execute on function public.truco_pair_count(date, jsonb) to service_role;
 
 -- Voz en la mesa y perfil del truco (biografía y redes) ---------------------------
 alter table public.profiles add column if not exists truco_voice text check (truco_voice is null or truco_voice in ('tomas', 'julieta'));
+alter table public.profiles drop constraint if exists profiles_truco_voice_check;
+alter table public.profiles add constraint profiles_truco_voice_check
+  check (truco_voice is null or truco_voice in ('tomas', 'julieta', 'martin', 'denis', 'melani'));
 alter table public.profiles add column if not exists truco_bio text
   check (truco_bio is null or char_length(truco_bio) <= 160);
 alter table public.profiles add column if not exists truco_links jsonb not null default '{}'::jsonb
