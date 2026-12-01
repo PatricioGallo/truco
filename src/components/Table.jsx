@@ -7,6 +7,8 @@ import { useVoicesEnabled } from '../voices.js'
 import Fosforos from './Fosforos.jsx'
 import MesaDecor from './MesaDecor.jsx'
 import { MESAS_CLARAS, isMesa } from '../mesas.js'
+
+const TRUCO_LABEL = { 2: 'Truco', 3: 'Retruco', 4: 'Vale cuatro' }
 import TurnTimer from './TurnTimer.jsx'
 import { BUTTON_TEXT, CALL_TEXT, REASON_TEXT } from '../texts.js'
 
@@ -94,30 +96,32 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
 
   return (
     <main className={`table players-${n}`}>
+      {/* Tanteador en una sola línea: así la mesa y tus cartas tienen más lugar */}
       <header className="scoreboard">
+        {onBack && (
+          <button className="chip chip-back chip-icon" onClick={onBack} aria-label="Volver al inicio" title="Inicio">
+            <Icon name="back" size={17} strokeWidth={2.4} />
+          </button>
+        )}
         {[myTeam, 1 - myTeam].map((t) => (
           <div key={t} className={`score-team ${t === myTeam ? 'is-us' : ''}`}>
             <span className="score-name">
               {teamName(n, t === myTeam)} <b>{m.score[t]}</b>
+              {t === myTeam && m.mano === me && <span className="mano-tag">mano</span>}
             </span>
             <Fosforos points={m.score[t]} target={m.config.target} />
           </div>
         ))}
         <div className="score-meta">
-          {onBack && (
-            <button className="chip chip-back" onClick={onBack}>
-              ‹ Inicio
-            </button>
-          )}
           {headerExtra}
           <VoicesButton />
-          <span className="chip">{h.truco.value > 1 ? `Vale ${h.truco.value}` : 'Sin truco'}</span>
-          <span className="chip">Mano: {names[m.mano]}</span>
         </div>
       </header>
 
       <section className={`felt mesa-${mesa} ${MESAS_CLARAS.includes(mesa) ? 'is-light' : ''}`}>
         <MesaDecor mesa={mesa} />
+        {/* Lo que vale la mano si se cantó truco (en el tanteador ya no entra) */}
+        {h.truco.value > 1 && <span className="truco-badge">{TRUCO_LABEL[h.truco.value]}</span>}
         {[...Array(n).keys()].map((seat) => {
           const pos = position(seat, me, n)
           return (
@@ -132,6 +136,7 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
                     )}
                     <span className={`seat-name team-${teamOf(seat) === myTeam ? 'us' : 'them'}`}>
                       {names[seat]}
+                      {m.mano === seat && <span className="mano-tag">mano</span>}
                       {showTimer && seat === timerSeat && turnTimer(true)}
                     </span>
                   </span>

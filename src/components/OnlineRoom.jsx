@@ -13,6 +13,7 @@ import Avatar from './Avatar.jsx'
 import { rememberKicked } from './OnlineHome.jsx'
 import { LevelBadge, RatingResult } from './Ranking.jsx'
 import { mesaFromId } from '../mesas.js'
+import Icon from './Icon.jsx'
 
 /** Sala online: espera de jugadores y mesa. `room` es mi vista (llega en tiempo real). */
 export default function OnlineRoom({ room, profile, people, onBack, onGone = onBack, onView, onOpenPlayer }) {
@@ -341,8 +342,8 @@ export default function OnlineRoom({ room, profile, people, onBack, onGone = onB
           <>
             <ChatButton chat={chat} />
             {room.status === 'playing' && (
-              <button className="chip chip-back" onClick={() => setQuitting(true)}>
-                Abandonar
+              <button className="chip chip-back chip-icon" onClick={() => setQuitting(true)} aria-label="Abandonar la partida" title="Abandonar">
+                <Icon name="flag" size={16} strokeWidth={2} />
               </button>
             )}
           </>

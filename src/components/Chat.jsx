@@ -67,7 +67,7 @@ function merge(a, b) {
 export function ChatButton({ chat }) {
   return (
     <button className="chip chip-chat" onClick={() => chat.setOpen(true)} aria-label="Abrir el chat">
-      <Icon name="chat" size={16} strokeWidth={2.2} /> Chat
+      <Icon name="chat" size={17} strokeWidth={2.2} />
       {chat.unread > 0 && <span className="chat-unread">{chat.unread > 9 ? '9+' : chat.unread}</span>}
     </button>
   )
