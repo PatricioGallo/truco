@@ -281,6 +281,39 @@ button:focus-visible { outline: 3px solid var(--brass-2); outline-offset: 2px; }
 .trick .from-top { --in-y: -48px; }
 .trick .from-left { --in-x: -48px; --in-y: 0px; }
 .trick .from-right { --in-x: 48px; --in-y: 0px; }
+/* Celular, de a cuatro: la baza en juego va en cruz (cada carta hacia quien la tiró, se ven
+   las cuatro) y las bazas terminadas quedan chiquitas arriba a la izquierda, solo la ganadora. */
+@media (max-width: 600px) {
+  .players-4 .tricks { inset: 0; transform: none; display: block; }
+  .players-4 .trick.is-current {
+    --tw: clamp(46px, min(18cqw, 22cqh), 66px);
+    position: absolute;
+    left: 50%;
+    top: 52%;
+    width: calc(var(--tw) * 2.5);
+    height: calc(var(--tw) * 1.54 * 2.2);
+    transform: translate(-50%, -50%);
+  }
+  .players-4 .trick.is-current .from-bottom { --ox: 0px; --oy: calc(var(--tw) * 0.66); --rot: -2deg; }
+  .players-4 .trick.is-current .from-top { --ox: 0px; --oy: calc(var(--tw) * -0.66); --rot: 2deg; }
+  .players-4 .trick.is-current .from-left { --ox: calc(var(--tw) * -0.74); --oy: 0px; --rot: -6deg; }
+  .players-4 .trick.is-current .from-right { --ox: calc(var(--tw) * 0.74); --oy: 0px; --rot: 6deg; }
+  .players-4 .trick.is-done {
+    --tw: 30px;
+    position: absolute;
+    top: 16px;
+    width: 34px;
+    height: 50px;
+  }
+  .players-4 .trick.is-done:nth-child(1) { left: 16px; }
+  .players-4 .trick.is-done:nth-child(2) { left: 56px; }
+  .players-4 .trick.is-done .card { --ox: 0px; --oy: 0px; --rot: 0deg; animation: none; }
+  .players-4 .trick.is-done:not(.is-tie) .card:not(.is-won),
+  .players-4 .trick.is-done.is-tie .card:not(:first-child) { display: none; }
+  .players-4 .trick.is-done.won-us .card { box-shadow: 0 0 0 2px var(--brass-2); border-radius: 4px; }
+  .players-4 .trick.is-done.won-them .card { box-shadow: 0 0 0 2px #ff7a6b; border-radius: 4px; }
+  .players-4 .trick.is-done.is-tie .card { opacity: 0.6; }
+}
 @keyframes card-in { from { opacity: 0; transform: translate(var(--in-x, 0px), var(--in-y, 36px)) scale(0.92); } }
 .bubble {
   position: absolute;

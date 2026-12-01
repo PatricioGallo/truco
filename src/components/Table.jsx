@@ -154,8 +154,13 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
         <div className="tricks">
           {h.rounds
             .filter((r) => r.plays.length)
-            .map((r, ri) => (
-              <div key={ri} className="trick">
+            .map((r, ri, all) => (
+              <div
+                key={ri}
+                className={`trick ${ri === all.length - 1 ? 'is-current' : 'is-done'} ${
+                  r.winner === 'tie' ? 'is-tie' : r.winnerSeat == null ? '' : teamOf(r.winnerSeat) === myTeam ? 'won-us' : 'won-them'
+                }`}
+              >
                 {r.plays.map((p, i) => (
                   <TrickCard
                     key={p.card}
