@@ -184,7 +184,9 @@ html:has(.screen-game), body:has(.screen-game) { overflow: hidden; }
 }
 .table-controls { transition: translate 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }
 /* Bajado: solo queda a la vista la manija, así se ven las cartas */
-.table-controls.is-collapsed { translate: 0 calc(100% - 26px + var(--safe-b) + 12px); } /* hasta el borde de la pantalla */
+.table-controls.is-collapsed { translate: 0 calc(100% - 30px); }
+/* La manija queda arriba de la zona segura de abajo (la barra de inicio del iPhone):
+   si baja hasta el borde, deslizarla cierra la app en vez de mover el panel */
 .controls-body { transition: opacity 0.2s ease; }
 .table-controls.is-collapsed .controls-body { opacity: 0; }
 .controls-body { display: flex; flex-direction: column; gap: 8px; }
