@@ -202,7 +202,7 @@ button:focus-visible { outline: 3px solid var(--brass-2); outline-offset: 2px; }
   gap: 6px;
 }
 /* Si el lugar muestra un canto, un mensaje o la barra de tiempo, va por encima de las cartas jugadas */
-.seat:has(.bubble, .chat-bubble, .turn-timer) { z-index: 4; }
+.seat:has(.bubble, .chat-bubble) { z-index: 4; }
 .seat-top { top: 14px; left: 50%; transform: translateX(-50%); }
 .seat-bottom { bottom: 40px; left: 50%; transform: translateX(-50%); } /* deja lugar a la barra de tiempo */
 .seat-left { left: 12px; top: 50%; transform: translateY(-50%); }
@@ -814,10 +814,13 @@ html { background: var(--wood); }
   gap: 3px;
   pointer-events: none;
 }
-/* Cuando juega otro, la barra va debajo de su nombre */
-.seat .turn-timer { position: static; width: 104px; }
-.players-4 .seat-left .turn-timer,
-.players-4 .seat-right .turn-timer { width: 80px; }
+/* Cuando juega otro, la cuenta va adentro de su nombre: segundos y una línea abajo que se achica */
+.seat-name { position: relative; overflow: hidden; }
+.turn-mini-text { margin-left: 6px; padding-left: 6px; border-left: 1px solid rgb(255 255 255 / 0.25); color: var(--cream); font-variant-numeric: tabular-nums; }
+.turn-mini-text.is-urgent { color: #ffb3a8; }
+.turn-mini-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgb(0 0 0 / 0.3); }
+.turn-mini-bar i { display: block; height: 100%; background: var(--brass-2); transform-origin: left; transition: transform 0.25s linear; }
+.turn-mini-bar.is-urgent i { background: #ff7a6b; }
 .turn-timer-bar { width: 100%; height: 5px; border-radius: 3px; background: rgb(0 0 0 / 0.3); overflow: hidden; }
 .turn-timer-bar i {
   display: block;

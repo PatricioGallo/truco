@@ -80,8 +80,8 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
     return h.turn
   })()
   const showTimer = timer && !h.finished && m.winner === null
-  const turnTimer = (
-    <TurnTimer deadline={timer?.deadline} total={timer?.total} mine={timerSeat === me} onExpire={timer?.onExpire} />
+  const turnTimer = (compact) => (
+    <TurnTimer deadline={timer?.deadline} total={timer?.total} mine={timerSeat === me} onExpire={timer?.onExpire} compact={compact} />
   )
   const sideName = (us) => (n === 2 ? (us ? 'Vos' : names[(me + 1) % 2]) : us ? 'Nosotros' : 'Ellos')
 
@@ -122,7 +122,10 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
                         <span>{chatBubbles[seat].text}</span>
                       </span>
                     )}
-                    <span className={`seat-name team-${teamOf(seat) === myTeam ? 'us' : 'them'}`}>{names[seat]}</span>
+                    <span className={`seat-name team-${teamOf(seat) === myTeam ? 'us' : 'them'}`}>
+                      {names[seat]}
+                      {showTimer && seat === timerSeat && turnTimer(true)}
+                    </span>
                   </span>
                   <span className="seat-hand">
                     {h.cards[seat].map((_, i) => (
@@ -131,7 +134,6 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
                   </span>
                 </div>
               )}
-              {showTimer && seat !== me && seat === timerSeat && turnTimer}
               {seat === me && chatBubbles[seat] && (
                 <span key={chatBubbles[seat].id} className="chat-bubble chat-bubble-me">
                   <span>{chatBubbles[seat].text}</span>
@@ -163,7 +165,7 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
               </div>
             ))}
         </div>
-        {showTimer && timerSeat === me && turnTimer}
+        {showTimer && timerSeat === me && turnTimer(false)}
         {tanto && !h.finished && bigTanto === tantoKey && (
           <div className="tanto" role="status">
             <span className="tanto-title">{tanto.t === 'envido' ? 'Envido' : 'Flor'}</span>
