@@ -812,6 +812,10 @@ html { background: var(--wood); }
   gap: 3px;
   pointer-events: none;
 }
+/* Cuando juega otro, la barra va debajo de su nombre */
+.seat .turn-timer { position: static; width: 104px; }
+.players-4 .seat-left .turn-timer,
+.players-4 .seat-right .turn-timer { width: 80px; }
 .turn-timer-bar { width: 100%; height: 5px; border-radius: 3px; background: rgb(0 0 0 / 0.3); overflow: hidden; }
 .turn-timer-bar i {
   display: block;

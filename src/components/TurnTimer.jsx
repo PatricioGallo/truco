@@ -29,7 +29,7 @@ export default function TurnTimer({ deadline, total, mine, onExpire }) {
         <i style={{ transform: `scaleX(${ratio})` }} />
       </span>
       <span className="turn-timer-text">
-        {secs > 0 ? `${mine ? 'Te quedan' : 'Quedan'} ${secs} s` : mine ? 'Se acabó: juega la compu por vos' : 'Se acabó el tiempo'}
+        {secs > 0 ? `${mine ? 'Te quedan' : 'Le quedan'} ${secs} s` : mine ? 'Se acabó: juega la compu por vos' : 'Se acabó el tiempo'}
       </span>
     </div>
   )

@@ -71,6 +71,18 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
     return () => clearTimeout(t)
   }, [endKey])
   const showEnd = endKey !== null && shownEnd === endKey
+  // Quién tiene que jugar ahora: ahí va la barra de tiempo
+  const timerSeat = (() => {
+    if (actions.length > 0) return me
+    const p = h.pending
+    if (p?.kind === 'declare') return h.envido.declare?.order[h.envido.declare.idx] ?? me
+    if (p) return (p.bySeat + 1) % n // contesta el equipo de enfrente
+    return h.turn
+  })()
+  const showTimer = timer && !h.finished && m.winner === null
+  const turnTimer = (
+    <TurnTimer deadline={timer?.deadline} total={timer?.total} mine={timerSeat === me} onExpire={timer?.onExpire} />
+  )
   const sideName = (us) => (n === 2 ? (us ? 'Vos' : names[(me + 1) % 2]) : us ? 'Nosotros' : 'Ellos')
 
   return (
@@ -119,6 +131,7 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
                   </span>
                 </div>
               )}
+              {showTimer && seat !== me && seat === timerSeat && turnTimer}
               {seat === me && chatBubbles[seat] && (
                 <span key={chatBubbles[seat].id} className="chat-bubble chat-bubble-me">
                   <span>{chatBubbles[seat].text}</span>
@@ -150,9 +163,7 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
               </div>
             ))}
         </div>
-        {timer && !h.finished && m.winner === null && (
-          <TurnTimer deadline={timer.deadline} total={timer.total} mine={actions.length > 0} onExpire={timer.onExpire} />
-        )}
+        {showTimer && timerSeat === me && turnTimer}
         {tanto && !h.finished && bigTanto === tantoKey && (
           <div className="tanto" role="status">
             <span className="tanto-title">{tanto.t === 'envido' ? 'Envido' : 'Flor'}</span>
