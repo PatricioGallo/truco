@@ -201,6 +201,8 @@ button:focus-visible { outline: 3px solid var(--brass-2); outline-offset: 2px; }
   align-items: center;
   gap: 6px;
 }
+/* Si el lugar muestra un canto, un mensaje o la barra de tiempo, va por encima de las cartas jugadas */
+.seat:has(.bubble, .chat-bubble, .turn-timer) { z-index: 4; }
 .seat-top { top: 14px; left: 50%; transform: translateX(-50%); }
 .seat-bottom { bottom: 40px; left: 50%; transform: translateX(-50%); } /* deja lugar a la barra de tiempo */
 .seat-left { left: 12px; top: 50%; transform: translateY(-50%); }
