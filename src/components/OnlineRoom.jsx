@@ -44,7 +44,7 @@ export default function OnlineRoom({ room, profile, people, onBack, onGone = onB
     setDeadline(room.status === 'playing' ? Date.now() + TURN_MS : null)
   }, [room.version, room.status])
 
-  // Mientras le toca a otro, cada 2,5 segundos pregunta si ya jugó
+  // Mientras le toca a otro, cada 1,5 segundos pregunta si ya jugó
   const myMove = room.status === 'playing' && room.match ? legalActions(room.match, room.mySeat).length > 0 : false
   const handOver = Boolean(room.match?.hand?.finished)
   useEffect(() => {
@@ -55,7 +55,7 @@ export default function OnlineRoom({ room, profile, people, onBack, onGone = onB
         .nudgeRoom(room.id)
         .then((v) => alive && v && v.version > room.version && onView(v))
         .catch(() => {})
-    }, 2500)
+    }, 1500)
     return () => {
       alive = false
       clearInterval(id)

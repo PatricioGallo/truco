@@ -81,7 +81,7 @@ export function useLocalMatch(initial, myVoice = 'tomas') {
         const a = chooseAction(viewFor(match, seat), seat)
         if (a) act(seat, a)
       },
-      pending ? 1500 : newRound ? 2200 : afterTalk ? 1800 : first ? 1600 : 1500
+      pending ? 1100 : newRound ? 1700 : afterTalk ? 1400 : first ? 1200 : 1000
     )
     return () => clearTimeout(timer.current)
   }, [match, act])

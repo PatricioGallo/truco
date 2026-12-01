@@ -65,11 +65,11 @@ test('la casa espera su demora antes de jugar y después juega sola', () => {
   assert.ok(after && after.version > r.version, 'después de la demora juega')
 })
 
-test('la demora de la casa parece de persona (entre 1,5 y 8 segundos)', () => {
+test('la demora de la casa parece de persona (entre 1 y 4 segundos)', () => {
   for (let i = 0; i < 30; i++) {
     let r = table(0)
     if (legalActions(r.match, 1).length) r = actRoom(r, P, legalActions(r.match, 1).find((a) => a.type === 'play'), 0)
-    assert.ok(r.houseAt >= 1500 && r.houseAt <= 8000, `demora ${r.houseAt}`)
+    assert.ok(r.houseAt >= 1000 && r.houseAt <= 4000, `demora ${r.houseAt}`)
   }
 })
 

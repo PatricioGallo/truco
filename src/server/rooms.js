@@ -116,8 +116,8 @@ function houseDelay(m, seat, random = Math.random) {
   const acts = legalActions(m, seat)
   const answering = acts.some((a) => ['accept', 'reject', 'declare', 'buenas', 'achico'].includes(a.type))
   const first = m.hand.rounds.length <= 1 && m.hand.rounds[0]?.plays.length === 0
-  const base = answering ? 1800 : first ? 3500 : 2200
-  return Math.round(base + random() * (answering ? 2600 : 4200))
+  const base = answering ? 1200 : first ? 1800 : 1200
+  return Math.round(base + random() * (answering ? 1300 : first ? 1700 : 1800))
 }
 
 /** Asiento de la casa que tiene que jugar ahora (o -1). Si una persona del mismo equipo también puede, decide ella. */
