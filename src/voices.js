@@ -101,14 +101,71 @@ function getCtx() {
   return ctx
 }
 
-// Con el primer toque se despierta el audio (después ya puede sonar solo)
+// ---------- iPhone: que se escuche aunque el celular esté en silencio ----------
+// En iPhone, Web Audio es sonido "de ambiente": el modo silencio lo apaga. La música del inicio
+// (un <audio>) no, y una vez que sonaba, arrastraba a las voces: por eso los cantos solo se
+// escuchaban si antes habías prendido la música. Con las voces prendidas le avisamos al navegador
+// que es sonido de juego ("playback"), como la música, y se escuchan igual.
+let silentLoop = null
+function setAudible(on) {
+  try {
+    if (navigator.audioSession) {
+      navigator.audioSession.type = on ? 'playback' : 'auto'
+      return
+    }
+  } catch {
+    /* navegador sin esta opción */
+  }
+  // iPhone viejo (sin audioSession): un audio mudo en loop hace lo mismo
+  if (!/iPhone|iPad|iPod/.test(navigator.userAgent)) return
+  if (on) {
+    if (!silentLoop) {
+      silentLoop = new Audio(silentWavUrl())
+      silentLoop.loop = true
+      silentLoop.setAttribute('playsinline', '')
+    }
+    if (silentLoop.paused) silentLoop.play().catch(() => {})
+  } else silentLoop?.pause()
+}
+
+/** Un WAV de 0,1 s de silencio, armado en el momento (sin bajar nada). */
+function silentWavUrl() {
+  const n = 800
+  const b = new DataView(new ArrayBuffer(44 + n))
+  const str = (o, s) => [...s].forEach((ch, i) => b.setUint8(o + i, ch.charCodeAt(0)))
+  str(0, 'RIFF'); b.setUint32(4, 36 + n, true); str(8, 'WAVE'); str(12, 'fmt ')
+  b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true)
+  b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true)
+  str(36, 'data'); b.setUint32(40, n, true)
+  for (let i = 0; i < n; i++) b.setUint8(44 + i, 128)
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))
+}
+
+// Con un toque se despierta el audio (después ya puede sonar solo, cuando canta el rival).
+// En iPhone el toque que cuenta es al soltar (touchend / click), no al apoyar el dedo.
 if (typeof window !== 'undefined') {
   const wake = () => {
+    if (!enabled) return
+    setAudible(true)
     const c = getCtx()
-    if (c && c.state !== 'running') c.resume().catch(() => {})
+    if (!c) return
+    if (c.state !== 'running') c.resume().catch(() => {})
+    // Un sonido mudo dentro del toque termina de destrabar el audio en Safari
+    try {
+      const src = c.createBufferSource()
+      src.buffer = c.createBuffer(1, 1, 22050)
+      src.connect(c.destination)
+      src.start(0)
+    } catch {
+      /* nada */
+    }
   }
-  window.addEventListener('pointerdown', wake, { passive: true })
-  window.addEventListener('keydown', wake)
+  for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) window.addEventListener(ev, wake, { passive: true })
+  // Al volver a la app, el audio vuelve a quedar listo
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') silentLoop?.pause()
+    else if (enabled && silentLoop) silentLoop.play().catch(() => {})
+  })
 }
 
 function load(name) {
@@ -153,6 +210,7 @@ export function preloadVoices(voices) {
 
 export function setVoicesEnabled(on) {
   enabled = on
+  setAudible(on) // se llama desde el toque en el botón: vale como permiso para sonar
   try {
     localStorage.setItem(KEY, on ? 'on' : 'off')
   } catch {
