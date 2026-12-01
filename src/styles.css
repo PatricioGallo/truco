@@ -146,9 +146,53 @@ button:focus-visible { outline: 3px solid var(--brass-2); outline-offset: 2px; }
 /* ---------- Mesa ---------- */
 .table {
   flex: 1;
+  min-height: 0;
   display: grid;
-  grid-template-rows: auto 1fr auto auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'score' 'felt' 'hand';
   gap: 10px;
+}
+.table > .scoreboard { grid-area: score; }
+.table > .felt { grid-area: felt; }
+.table > .my-hand { grid-area: hand; }
+
+/* La partida ocupa justo la pantalla: no se scrollea */
+.screen-game {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+html:has(.screen-game), body:has(.screen-game) { overflow: hidden; }
+
+/* Botones y cantos: suben desde abajo de la pantalla y quedan flotando sobre tus cartas,
+   en un panel propio para que no se confundan con las cartas */
+.table-controls {
+  grid-area: hand;
+  align-self: end;
+  position: relative;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 10px 10px;
+  border-radius: 20px;
+  background: rgb(28 18 11 / 0.9);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow: inset 0 0 0 1.5px rgb(201 162 75 / 0.45), 0 -6px 24px rgb(0 0 0 / 0.45);
+  animation: slide-up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.table-controls.is-leaving { pointer-events: none; animation: slide-down 0.22s cubic-bezier(0.4, 0, 1, 1) both; }
+.table-controls .actions { min-height: 0; }
+.table-controls .actions:not(:has(button)) { display: none; }
+.table-controls .btn-mazo { background: var(--wood-3); color: var(--cream); }
+@keyframes slide-down {
+  from { transform: none; opacity: 1; }
+  to { transform: translateY(calc(100% + 40px)); opacity: 0; }
+}
+@keyframes slide-up {
+  from { transform: translateY(calc(100% + 40px)); opacity: 0; }
+  to { transform: none; opacity: 1; }
 }
 
 .scoreboard {
@@ -182,7 +226,7 @@ button:focus-visible { outline: 3px solid var(--brass-2); outline-offset: 2px; }
 .felt {
   position: relative;
   container-type: size;
-  min-height: 330px;
+  min-height: 0;
   border-radius: 28px;
   background:
     radial-gradient(ellipse 70% 55% at 50% 45%, rgb(255 255 255 / 0.08), transparent 75%),
@@ -498,9 +542,6 @@ button:focus-visible { outline: 3px solid var(--brass-2); outline-offset: 2px; }
 .tanto-row .is-loser b { color: var(--red); opacity: 0.85; }
 .tanto-result { font-size: 0.85rem; font-weight: 700; }
 
-@media (max-height: 760px) {
-  .felt { min-height: 290px; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

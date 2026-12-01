@@ -196,7 +196,6 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
               ))}
           </div>
         )}
-        {showTimer && timerSeat === me && turnTimer(false)}
         {tanto && !h.finished && bigTanto === tantoKey && (
           <div className="tanto" role="status">
             <span className="tanto-title">{tanto.t === 'envido' ? 'Envido' : 'Flor'}</span>
@@ -214,48 +213,82 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
             </span>
           </div>
         )}
+        {showTimer && timerSeat === me && turnTimer(false)}
       </section>
 
-      {pending && (
-        <div className="prompt" role="alert">
-          <p>{pendingText(h, names)}</p>
-        </div>
-      )}
-
-      <MyHand cards={h.cards[me]} playable={plays} onPlay={(id) => onAct({ type: 'play', card: id })} />
-
-      <nav className="actions">
-        {responses.length > 0 && (
-          <div className="action-row responses">
-            {responses.map((a) => (
-              <button key={a.type} className={`btn btn-${a.type}`} onClick={() => onAct(a)}>
-                {responseText(a)}
-              </button>
-            ))}
+      {/* Botones y cantos: suben desde abajo de la pantalla y quedan flotando sobre tus cartas,
+          así la mesa ocupa todo el alto y no hace falta scrollear */}
+      <FloatingControls show={Boolean(pending || responses.length || calls.length || mazo)}>
+        {pending && (
+          <div className="prompt" role="alert">
+            <p>{pendingText(h, names)}</p>
           </div>
         )}
-        <div className="action-row">
-          {otherCalls.map((a) => (
-            <button key={a.call} className={`btn btn-call btn-${a.call}`} onClick={() => onAct(a)}>
-              {BUTTON_TEXT[a.call]}
-            </button>
-          ))}
-          {envidoCalls.map((a) => (
-            <button key={a.call} className="btn btn-call btn-envido" onClick={() => onAct(a)}>
-              {BUTTON_TEXT[a.call]}
-            </button>
-          ))}
-          {mazo && (
-            <button className="btn btn-mazo" onClick={() => onAct(mazo)}>
-              Mazo
-            </button>
+
+        <nav className="actions">
+          {responses.length > 0 && (
+            <div className="action-row responses">
+              {responses.map((a) => (
+                <button key={a.type} className={`btn btn-${a.type}`} onClick={() => onAct(a)}>
+                  {responseText(a)}
+                </button>
+              ))}
+            </div>
           )}
-        </div>
-      </nav>
+          <div className="action-row">
+            {otherCalls.map((a) => (
+              <button key={a.call} className={`btn btn-call btn-${a.call}`} onClick={() => onAct(a)}>
+                {BUTTON_TEXT[a.call]}
+              </button>
+            ))}
+            {envidoCalls.map((a) => (
+              <button key={a.call} className="btn btn-call btn-envido" onClick={() => onAct(a)}>
+                {BUTTON_TEXT[a.call]}
+              </button>
+            ))}
+            {mazo && (
+              <button className="btn btn-mazo" onClick={() => onAct(mazo)}>
+                Mazo
+              </button>
+            )}
+          </div>
+        </nav>
+      </FloatingControls>
+
+      <MyHand cards={h.cards[me]} playable={plays} onPlay={(id) => onAct({ type: 'play', card: id })} />
 
       {showEnd && m.winner === null && <HandSummary m={m} me={me} names={names} onNext={onNextHand} />}
       {showEnd && m.winner !== null && <MatchOver m={m} me={me} onRestart={onRestart} onQuit={onQuit} extra={matchExtra} />}
     </main>
+  )
+}
+
+const CONTROLS_OUT_MS = 220
+
+/** Panel de botones: sube desde abajo cuando hay algo para hacer y baja cuando no.
+    Mientras baja muestra lo último que tenía (ya sin poder tocarse). */
+function FloatingControls({ show, children }) {
+  const [leaving, setLeaving] = useState(false)
+  const last = useRef(null)
+  if (show) last.current = children
+  const wasShown = useRef(show)
+  useLayoutEffect(() => {
+    if (show) {
+      wasShown.current = true
+      setLeaving(false)
+      return
+    }
+    if (!wasShown.current) return
+    wasShown.current = false
+    setLeaving(true)
+    const t = setTimeout(() => setLeaving(false), CONTROLS_OUT_MS)
+    return () => clearTimeout(t)
+  }, [show])
+  if (!show && !leaving) return null
+  return (
+    <div className={`table-controls ${show ? '' : 'is-leaving'}`} aria-hidden={!show || undefined}>
+      {show ? children : last.current}
+    </div>
   )
 }
 

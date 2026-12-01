@@ -245,7 +245,7 @@ function Main({ profile, setProfile }) {
   if (screen.name === 'local' && local.match) {
     const n = local.match.config.players
     return withToast(
-      <div className="screen">
+      <div className="screen screen-game">
         <Table
           view={local.view}
           me={local.me}
@@ -265,7 +265,7 @@ function Main({ profile, setProfile }) {
 
   if (screen.name === 'room' && rooms[screen.roomId]) {
     return withToast(
-      <div className="screen">
+      <div className="screen screen-game">
         <OnlineRoom
           room={rooms[screen.roomId]}
           profile={profile}
