@@ -1,0 +1,20 @@
+// Estéticas de la mesa de juego. Se elige una al azar por partida:
+// contra la compu se guarda en la partida; online sale del id de la sala,
+// así todos los de la mesa ven la misma.
+
+export const MESAS = ['clasica', 'bodegon', 'bar', 'poker', 'campo', 'cafe', 'club']
+
+/** Mesas de superficie clara: los textos sobre el paño van más oscuros. */
+export const MESAS_CLARAS = ['bodegon', 'cafe']
+
+export const randomMesa = (random = Math.random) => MESAS[Math.floor(random() * MESAS.length)]
+
+/** Siempre la misma mesa para el mismo id (ej.: el de la sala online). */
+export function mesaFromId(id) {
+  if (!id) return 'clasica'
+  let h = 2166136261
+  for (const c of String(id)) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
+  return MESAS[(h >>> 0) % MESAS.length]
+}
+
+export const isMesa = (m) => MESAS.includes(m)

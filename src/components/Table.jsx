@@ -5,6 +5,8 @@ import MyHand from './MyHand.jsx'
 import Icon from './Icon.jsx'
 import { useVoicesEnabled } from '../voices.js'
 import Fosforos from './Fosforos.jsx'
+import MesaDecor from './MesaDecor.jsx'
+import { MESAS_CLARAS, isMesa } from '../mesas.js'
 import TurnTimer from './TurnTimer.jsx'
 import { BUTTON_TEXT, CALL_TEXT, REASON_TEXT } from '../texts.js'
 
@@ -32,7 +34,8 @@ function pendingText(h, names) {
 
 const END_PAUSE_MS = 1500
 
-export default function Table({ view, me, actions, names, bubbles, chatBubbles = {}, headerExtra, onAct, onNextHand, onRestart, onQuit, onBack, timer, matchExtra }) {
+export default function Table({ view, me, actions, names, bubbles, chatBubbles = {}, headerExtra, onAct, onNextHand, onRestart, onQuit, onBack, timer, matchExtra, mesa: mesaProp }) {
+  const mesa = isMesa(mesaProp) ? mesaProp : 'clasica'
   const m = view
   const h = m.hand
   useEffect(preloadCards, [])
@@ -113,7 +116,8 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
         </div>
       </header>
 
-      <section className="felt">
+      <section className={`felt mesa-${mesa} ${MESAS_CLARAS.includes(mesa) ? 'is-light' : ''}`}>
+        <MesaDecor mesa={mesa} />
         {[...Array(n).keys()].map((seat) => {
           const pos = position(seat, me, n)
           return (

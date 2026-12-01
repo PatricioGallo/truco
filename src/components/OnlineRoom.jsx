@@ -12,6 +12,7 @@ import { useRoomChat, ChatButton, ChatPanel } from './Chat.jsx'
 import Avatar from './Avatar.jsx'
 import { rememberKicked } from './OnlineHome.jsx'
 import { LevelBadge, RatingResult } from './Ranking.jsx'
+import { mesaFromId } from '../mesas.js'
 
 /** Sala online: espera de jugadores y mesa. `room` es mi vista (llega en tiempo real). */
 export default function OnlineRoom({ room, profile, people, onBack, onGone = onBack, onView, onOpenPlayer }) {
@@ -331,6 +332,7 @@ export default function OnlineRoom({ room, profile, people, onBack, onGone = onB
       <Table
         view={match}
         me={room.mySeat}
+        mesa={mesaFromId(room.id)}
         actions={actions}
         names={names}
         bubbles={bubbles}

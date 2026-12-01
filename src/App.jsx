@@ -249,6 +249,7 @@ function Main({ profile, setProfile }) {
         <Table
           view={local.view}
           me={local.me}
+          mesa={local.match.config.mesa}
           actions={legalActions(local.match, local.me)}
           names={LOCAL_NAMES[n]}
           bubbles={local.bubbles}

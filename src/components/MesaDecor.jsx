@@ -1,0 +1,335 @@
+// Adornos de cada mesa (vistos desde arriba, como las cartas). Van en las esquinas del paño,
+// lejos de donde se juegan las cartas, y no se pueden tocar.
+
+/** Humo que sube y se desvanece (cigarrillo, habano). */
+function Smoke({ x, y }) {
+  return (
+    <g className="decor-smoke" transform={`translate(${x} ${y})`}>
+      {[0, 1, 2].map((i) => (
+        <path
+          key={i}
+          d="M0 0 C -7 -12, 7 -22, 0 -34 S -8 -56, 0 -70"
+          style={{ animationDelay: `${i * 1.3}s` }}
+        />
+      ))}
+    </g>
+  )
+}
+
+// ---------- Bodegón ----------
+function CopaVino() {
+  return (
+    <svg viewBox="0 0 100 100" className="decor decor-tr" aria-hidden="true">
+      <defs>
+        <radialGradient id="md-vino" cx="45%" cy="40%" r="60%">
+          <stop offset="0" stopColor="#9b2238" />
+          <stop offset="0.7" stopColor="#5c0d1e" />
+          <stop offset="1" stopColor="#3d0712" />
+        </radialGradient>
+      </defs>
+      <circle cx="50" cy="50" r="44" fill="rgb(255 255 255 / 0.22)" stroke="rgb(255 255 255 / 0.75)" strokeWidth="2.5" />
+      <circle cx="50" cy="50" r="33" fill="url(#md-vino)" />
+      <ellipse cx="36" cy="34" rx="12" ry="5" fill="#fff" opacity="0.4" transform="rotate(-35 36 34)" />
+      <ellipse cx="68" cy="70" rx="7" ry="3" fill="#fff" opacity="0.2" transform="rotate(-35 68 70)" />
+    </svg>
+  )
+}
+
+function Panera() {
+  const slice = (x, y, r) => (
+    <g transform={`rotate(${r} ${x} ${y})`}>
+      <ellipse cx={x} cy={y} rx="24" ry="15" fill="#c98b3f" />
+      <ellipse cx={x} cy={y} rx="20" ry="11.5" fill="#f3dfb2" />
+      <circle cx={x - 6} cy={y - 2} r="1.6" fill="#d9bf86" />
+      <circle cx={x + 5} cy={y + 3} r="1.3" fill="#d9bf86" />
+      <circle cx={x + 9} cy={y - 4} r="1.1" fill="#d9bf86" />
+    </g>
+  )
+  return (
+    <svg viewBox="0 0 120 100" className="decor decor-bl" aria-hidden="true">
+      <ellipse cx="60" cy="50" rx="56" ry="44" fill="#8b5a2b" />
+      <ellipse cx="60" cy="50" rx="56" ry="44" fill="none" stroke="#6b4220" strokeWidth="3" strokeDasharray="5 4" />
+      <ellipse cx="60" cy="50" rx="46" ry="35" fill="#a26d38" />
+      <path d="M22 38 Q60 20 98 38 L96 66 Q60 84 24 66 Z" fill="#fff8ec" opacity="0.9" />
+      {slice(46, 44, -18)}
+      {slice(70, 52, 12)}
+      {slice(54, 62, -5)}
+    </svg>
+  )
+}
+
+// ---------- Bar ----------
+function Cenicero({ habano = false }) {
+  return (
+    <svg viewBox="0 0 150 110" className="decor decor-br decor-wide" aria-hidden="true">
+      <defs>
+        <radialGradient id={habano ? 'md-cen-h' : 'md-cen'} cx="50%" cy="45%" r="55%">
+          <stop offset="0" stopColor={habano ? '#c9d6dc' : '#4a4d54'} stopOpacity={habano ? 0.55 : 1} />
+          <stop offset="1" stopColor={habano ? '#8fa3ad' : '#2b2d32'} stopOpacity={habano ? 0.7 : 1} />
+        </radialGradient>
+      </defs>
+      <circle cx="58" cy="58" r="44" fill={`url(#${habano ? 'md-cen-h' : 'md-cen'})`} stroke={habano ? 'rgb(255 255 255 / 0.6)' : '#5d6068'} strokeWidth="3" />
+      <circle cx="58" cy="58" r="31" fill={habano ? 'rgb(40 50 55 / 0.35)' : '#1f2024'} />
+      <circle cx="50" cy="62" r="7" fill="#8d8a86" opacity="0.8" />
+      <circle cx="63" cy="52" r="4" fill="#a19d98" opacity="0.7" />
+      <circle cx="58" cy="70" r="3" fill="#77736e" opacity="0.8" />
+      {habano ? (
+        <g>
+          <rect x="62" y="48" width="84" height="17" rx="8" fill="#5b3a1f" />
+          <rect x="62" y="48" width="84" height="17" rx="8" fill="url(#md-hoja)" opacity="0.5" />
+          <rect x="112" y="47" width="11" height="19" rx="2" fill="#b8202e" />
+          <rect x="114" y="47" width="7" height="19" fill="#d8b04a" />
+          <rect x="60" y="48" width="10" height="17" rx="5" fill="#9a958f" />
+          <circle cx="60" cy="56.5" r="5" fill="#e2582a" opacity="0.9" />
+          <defs>
+            <linearGradient id="md-hoja" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#a87445" />
+              <stop offset="0.5" stopColor="#5b3a1f" />
+              <stop offset="1" stopColor="#3a2412" />
+            </linearGradient>
+          </defs>
+        </g>
+      ) : (
+        <g>
+          <rect x="64" y="52" width="70" height="9" rx="2" fill="#f4f1ea" />
+          <rect x="112" y="52" width="22" height="9" rx="2" fill="#d98b3a" />
+          <rect x="112" y="52" width="3" height="9" fill="#c47a2c" />
+          <rect x="62" y="52" width="6" height="9" rx="2" fill="#9a958f" />
+          <circle cx="62" cy="56.5" r="3.6" fill="#ff6a2b" />
+        </g>
+      )}
+      <Smoke x={60} y={54} />
+    </svg>
+  )
+}
+
+function Cerveza() {
+  return (
+    <svg viewBox="0 0 100 100" className="decor decor-tl" aria-hidden="true">
+      <defs>
+        <radialGradient id="md-birra" cx="45%" cy="40%" r="60%">
+          <stop offset="0" stopColor="#f3b443" />
+          <stop offset="1" stopColor="#b8650f" />
+        </radialGradient>
+      </defs>
+      <circle cx="50" cy="50" r="47" fill="#e6d3ad" />
+      <circle cx="50" cy="50" r="47" fill="none" stroke="#b8202e" strokeWidth="4" />
+      <circle cx="50" cy="50" r="40" fill="none" stroke="#b8202e" strokeWidth="1.2" strokeDasharray="3 3" />
+      <circle cx="50" cy="50" r="33" fill="url(#md-birra)" />
+      <circle cx="50" cy="50" r="31" fill="none" stroke="#fff7e3" strokeWidth="7" opacity="0.95" />
+      <circle cx="42" cy="44" r="2" fill="#fff7e3" opacity="0.8" />
+      <circle cx="56" cy="56" r="1.5" fill="#fff7e3" opacity="0.7" />
+      <ellipse cx="38" cy="32" rx="9" ry="4" fill="#fff" opacity="0.45" transform="rotate(-35 38 32)" />
+    </svg>
+  )
+}
+
+/** Marcas que dejaron los vasos en la madera. */
+function Marcas() {
+  return (
+    <svg viewBox="0 0 100 100" className="decor decor-mr" aria-hidden="true">
+      <circle cx="40" cy="44" r="27" fill="none" stroke="rgb(15 6 2 / 0.35)" strokeWidth="3" strokeDasharray="60 6 30 4" />
+      <circle cx="60" cy="62" r="25" fill="none" stroke="rgb(15 6 2 / 0.25)" strokeWidth="2.5" strokeDasharray="40 8 70 5" />
+    </svg>
+  )
+}
+
+// ---------- Póker ----------
+function Ficha({ x, y, color, r = 18 }) {
+  return (
+    <g>
+      <circle cx={x} cy={y + 2.5} r={r} fill="rgb(0 0 0 / 0.35)" />
+      <circle cx={x} cy={y} r={r} fill={color} />
+      <circle cx={x} cy={y} r={r - 3.5} fill="none" stroke="#fff" strokeWidth="5" strokeDasharray={`${((r - 3.5) * Math.PI) / 6} ${((r - 3.5) * Math.PI) / 6}`} />
+      <circle cx={x} cy={y} r={r * 0.55} fill={color} stroke="#fff" strokeWidth="1.4" strokeDasharray="2 2" />
+    </g>
+  )
+}
+
+function Fichas({ className }) {
+  return (
+    <svg viewBox="0 0 110 100" className={`decor ${className}`} aria-hidden="true">
+      <Ficha x={34} y={60} color="#1f2b4a" />
+      <Ficha x={38} y={54} color="#1f2b4a" />
+      <Ficha x={42} y={48} color="#1f2b4a" />
+      <Ficha x={72} y={62} color="#b3202d" />
+      <Ficha x={74} y={56} color="#b3202d" />
+      <Ficha x={60} y={30} color="#1d1d1f" />
+      <Ficha x={88} y={36} color="#2c7a4b" r={15} />
+    </svg>
+  )
+}
+
+function Dealer() {
+  return (
+    <svg viewBox="0 0 100 100" className="decor decor-tr decor-sm" aria-hidden="true">
+      <circle cx="50" cy="53" r="30" fill="rgb(0 0 0 / 0.35)" />
+      <circle cx="50" cy="50" r="30" fill="#fbf7ee" stroke="#d4af37" strokeWidth="3" />
+      <text x="50" y="62" textAnchor="middle" fontSize="32" fontFamily="'Alfa Slab One', serif" fill="#1d1d1f">D</text>
+    </svg>
+  )
+}
+
+// ---------- Campo ----------
+function Mate() {
+  return (
+    <svg viewBox="0 0 120 110" className="decor decor-tr" aria-hidden="true">
+      <defs>
+        <radialGradient id="md-calabaza" cx="40%" cy="35%" r="65%">
+          <stop offset="0" stopColor="#9a6a3c" />
+          <stop offset="1" stopColor="#4e3018" />
+        </radialGradient>
+        <linearGradient id="md-metal" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#f1f3f6" />
+          <stop offset="0.5" stopColor="#a8afb8" />
+          <stop offset="1" stopColor="#d9dde2" />
+        </linearGradient>
+      </defs>
+      <circle cx="52" cy="60" r="42" fill="url(#md-calabaza)" />
+      <circle cx="52" cy="60" r="33" fill="none" stroke="#d8c48d" strokeWidth="5" />
+      <circle cx="52" cy="60" r="30" fill="#5f7a2e" />
+      <circle cx="44" cy="54" r="10" fill="#8aa548" opacity="0.8" />
+      <circle cx="61" cy="68" r="6" fill="#4b6323" opacity="0.8" />
+      <circle cx="40" cy="70" r="2" fill="#3c5119" />
+      <circle cx="64" cy="50" r="1.6" fill="#3c5119" />
+      <g transform="rotate(-38 52 60)">
+        <rect x="50" y="57" width="70" height="6" rx="3" fill="url(#md-metal)" />
+        <rect x="108" y="55" width="13" height="10" rx="4" fill="url(#md-metal)" />
+        <ellipse cx="50" cy="60" rx="7" ry="5" fill="url(#md-metal)" />
+      </g>
+    </svg>
+  )
+}
+
+function Termo() {
+  return (
+    <svg viewBox="0 0 170 70" className="decor decor-bl decor-wide" aria-hidden="true">
+      <defs>
+        <linearGradient id="md-termo" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#dfe3e7" />
+          <stop offset="0.35" stopColor="#9aa3ad" />
+          <stop offset="0.7" stopColor="#6e7781" />
+          <stop offset="1" stopColor="#a7b0b9" />
+        </linearGradient>
+      </defs>
+      <rect x="8" y="16" width="126" height="40" rx="14" fill="rgb(0 0 0 / 0.3)" transform="translate(3 4)" />
+      <rect x="8" y="16" width="126" height="40" rx="14" fill="url(#md-termo)" />
+      <rect x="130" y="20" width="32" height="32" rx="8" fill="#2b2f35" />
+      <rect x="152" y="27" width="12" height="18" rx="4" fill="#3d434a" />
+      <rect x="18" y="22" width="100" height="5" rx="2.5" fill="#fff" opacity="0.45" />
+    </svg>
+  )
+}
+
+// ---------- Café ----------
+function Pocillo() {
+  return (
+    <svg viewBox="0 0 120 110" className="decor decor-bl" aria-hidden="true">
+      <defs>
+        <radialGradient id="md-crema" cx="45%" cy="42%" r="60%">
+          <stop offset="0" stopColor="#c08a52" />
+          <stop offset="0.6" stopColor="#7a4721" />
+          <stop offset="1" stopColor="#3d200c" />
+        </radialGradient>
+      </defs>
+      <circle cx="56" cy="58" r="46" fill="rgb(0 0 0 / 0.12)" transform="translate(2 3)" />
+      <circle cx="56" cy="58" r="46" fill="#fdfdfc" stroke="#d9d7d2" strokeWidth="2" />
+      <circle cx="56" cy="58" r="37" fill="none" stroke="#ecebe7" strokeWidth="2" />
+      <rect x="84" y="51" width="26" height="14" rx="7" fill="#fdfdfc" stroke="#d1cec8" strokeWidth="2" />
+      <circle cx="56" cy="58" r="28" fill="#fdfdfc" stroke="#d1cec8" strokeWidth="2.5" />
+      <circle cx="56" cy="58" r="22" fill="url(#md-crema)" />
+      <ellipse cx="49" cy="52" rx="6" ry="3" fill="#f0d2a8" opacity="0.5" transform="rotate(-30 49 52)" />
+      <g transform="rotate(25 56 58)">
+        <rect x="18" y="86" width="44" height="4" rx="2" fill="#b9bec4" />
+        <ellipse cx="14" cy="88" rx="8" ry="5.5" fill="#c9ced4" />
+      </g>
+    </svg>
+  )
+}
+
+function Medialuna() {
+  return (
+    <svg viewBox="0 0 120 100" className="decor decor-tr" aria-hidden="true">
+      <defs>
+        <linearGradient id="md-medialuna" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#f2be62" />
+          <stop offset="0.6" stopColor="#c97b2a" />
+          <stop offset="1" stopColor="#8f4f17" />
+        </linearGradient>
+      </defs>
+      <ellipse cx="60" cy="54" rx="54" ry="40" fill="#fdfdfc" stroke="#d9d7d2" strokeWidth="2" />
+      <path d="M12 72 C 14 22, 106 22, 108 72 C 98 64, 84 60, 60 60 C 36 60, 22 64, 12 72 Z" fill="url(#md-medialuna)" />
+      <path d="M30 64 C 27 52, 28 42, 33 34 M45 61 C 43 50, 44 40, 47 30 M60 60 C 60 50, 60 40, 60 27 M75 61 C 77 50, 76 40, 73 30 M90 64 C 93 52, 92 42, 87 34" stroke="#9a5a1c" strokeWidth="2" fill="none" opacity="0.55" strokeLinecap="round" />
+      <path d="M36 42 C 48 34, 72 34, 84 42" stroke="#fde7b0" strokeWidth="3" fill="none" opacity="0.6" strokeLinecap="round" />
+      <rect x="22" y="76" width="12" height="12" rx="2.5" fill="#fff" stroke="#e2e0dc" transform="rotate(12 26 80)" />
+      <rect x="38" y="80" width="11" height="11" rx="2.5" fill="#fff" stroke="#e2e0dc" transform="rotate(-8 39 83)" />
+    </svg>
+  )
+}
+
+// ---------- Club ----------
+function Whisky() {
+  return (
+    <svg viewBox="0 0 100 100" className="decor decor-tl" aria-hidden="true">
+      <rect x="10" y="10" width="80" height="80" rx="20" fill="rgb(255 255 255 / 0.14)" stroke="rgb(255 255 255 / 0.55)" strokeWidth="3" />
+      <rect x="19" y="19" width="62" height="62" rx="15" fill="#c27a1e" opacity="0.85" />
+      <rect x="27" y="28" width="22" height="22" rx="5" fill="rgb(255 255 255 / 0.55)" transform="rotate(14 38 39)" />
+      <rect x="48" y="44" width="20" height="20" rx="5" fill="rgb(255 255 255 / 0.45)" transform="rotate(-18 58 54)" />
+      <ellipse cx="30" cy="22" rx="12" ry="4" fill="#fff" opacity="0.35" transform="rotate(-30 30 22)" />
+    </svg>
+  )
+}
+
+/** Adornos de cada mesa. */
+export default function MesaDecor({ mesa }) {
+  switch (mesa) {
+    case 'bodegon':
+      return (
+        <div className="felt-decor">
+          <CopaVino />
+          <Panera />
+        </div>
+      )
+    case 'bar':
+      return (
+        <div className="felt-decor">
+          <Cerveza />
+          <Marcas />
+          <Cenicero />
+        </div>
+      )
+    case 'poker':
+      return (
+        <div className="felt-decor">
+          <div className="poker-line" />
+          <Fichas className="decor-bl" />
+          <Dealer />
+        </div>
+      )
+    case 'campo':
+      return (
+        <div className="felt-decor">
+          <Termo />
+          <Mate />
+        </div>
+      )
+    case 'cafe':
+      return (
+        <div className="felt-decor">
+          <Medialuna />
+          <Pocillo />
+        </div>
+      )
+    case 'club':
+      return (
+        <div className="felt-decor">
+          <div className="club-studs" />
+          <div className="club-haze" />
+          <Whisky />
+          <Cenicero habano />
+        </div>
+      )
+    default:
+      return null
+  }
+}

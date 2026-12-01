@@ -5,6 +5,7 @@ import { chooseAction } from './engine/ai.js'
 import { actionText } from './texts.js'
 import { TURN_MS } from './server/rooms.js'
 import { speak, otherVoice, preloadVoices } from './voices.js'
+import { randomMesa } from './mesas.js'
 
 const KEY = 'truco.local'
 const ME = 0
@@ -109,5 +110,6 @@ export function useLocalMatch(initial, myVoice = 'tomas') {
 export function newLocalMatch({ players = 2, target = 30, flor = true, level = 'normal' } = {}) {
   const m = createMatch({ players, target, flor })
   m.config.level = level // la compu lo lee de la partida
+  m.config.mesa = randomMesa() // estética de la mesa: una al azar por partida
   return deal(m)
 }
