@@ -262,6 +262,16 @@ test('la vista de un jugador no muestra las cartas ajenas', () => {
   assert.equal(v.hand.initial[1], null)
 })
 
+test('de a cuatro, cada uno ve las cartas de su compañero (y no las de los rivales)', () => {
+  const m = fixed([['1e', '1b', '4c'], ['7e', '6e', '4o'], ['3c', '2b', '5o'], ['12e', '11b', '10c']])
+  const v = viewFor(m, 0)
+  assert.deepEqual(v.hand.cards[2], ['3c', '2b', '5o'])
+  assert.deepEqual(v.hand.initial[2], ['3c', '2b', '5o'])
+  assert.deepEqual(v.hand.cards[1], [null, null, null])
+  assert.deepEqual(v.hand.cards[3], [null, null, null])
+  assert.equal(v.hand.initial[3], null)
+})
+
 test('miles de partidas al azar terminan sin errores', () => {
   let seed = 7
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)

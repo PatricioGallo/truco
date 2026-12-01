@@ -509,7 +509,9 @@ export function viewFor(match, seat) {
   // Las cartas ajenas no jugadas solo se muestran al final si hubo envido o flor querido
   // Al final se muestran las cartas de quienes cantaron sus puntos (los que dijeron "son buenas", no)
   const reveal = (s) => h.finished && h.showdown && (h.showSeats ?? []).includes(s)
-  h.cards = h.cards.map((c, s) => (s === seat ? c : c.map(() => null)))
-  h.initial = h.initial.map((c, s) => (s === seat || reveal(s) ? c : null))
+  // De a cuatro, las cartas del compañero se pueden ver (tocándolas en la mesa)
+  const mine = (s) => s === seat || (m.config.players === 4 && s === (seat + 2) % 4)
+  h.cards = h.cards.map((c, s) => (mine(s) ? c : c.map(() => null)))
+  h.initial = h.initial.map((c, s) => (mine(s) || reveal(s) ? c : null))
   return m
 }

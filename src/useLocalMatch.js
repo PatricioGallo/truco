@@ -1,6 +1,7 @@
 // Partida contra la compu: el jugador es el asiento 0; el resto juega la IA.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createMatch, deal, apply, legalActions, viewFor, teamOf, myEnvidoPoints } from './engine/game.js'
+import { parseCard, rank } from './engine/cards.js'
 import { chooseAction } from './engine/ai.js'
 import { actionText } from './texts.js'
 import { TURN_MS } from './server/rooms.js'
@@ -9,6 +10,25 @@ import { randomMesa } from './mesas.js'
 
 const KEY = 'truco.local'
 const ME = 0
+const PARTNER = 2 // de a cuatro, tu compañero (la compu) se sienta enfrente
+const ASK_MS = 15000 // si no le contestás, decide solo
+
+const CALL_ASK = { truco: '¿Le canto truco?', retruco: '¿Le canto retruco?', vale4: '¿Le canto vale cuatro?', envido: '¿Le canto envido?', real: '¿Le canto real envido?', falta: '¿Le canto falta envido?' }
+const rankOf = (id) => rank(parseCard(id))
+
+/**
+ * La carta que tira tu compañero según lo que le dijiste.
+ * 'mato': mata con la más baja que alcance (si abre, tira la más alta); 'vengo': tira la más baja; 'pardo': empata.
+ */
+function partnerCard(m, seat, how) {
+  const cards = m.hand.cards[seat].slice().sort((a, b) => rankOf(a) - rankOf(b))
+  const round = m.hand.rounds[m.hand.rounds.length - 1]
+  const top = round.plays.length ? Math.max(...round.plays.map((p) => rankOf(p.card))) : null
+  if (how === 'vengo') return cards[0]
+  if (how === 'pardo') return cards.find((c) => rankOf(c) === top) ?? cards[0]
+  if (top === null) return cards[cards.length - 1]
+  return cards.find((c) => rankOf(c) > top) ?? cards[0]
+}
 
 function load() {
   try {
@@ -38,6 +58,7 @@ export function useLocalMatch(initial, myVoice = 'tomas') {
   voiceRef.current = myVoice
   useEffect(() => preloadVoices([myVoice, otherVoice(myVoice)]), [myVoice])
   const [bubbles, setBubbles] = useState({}) // asiento -> { text, id }
+  const [ask, setAsk] = useState(null) // tu compañero te pregunta qué hacer (de a cuatro)
   const timer = useRef(null)
 
   useEffect(() => save(match ? { match } : null), [match])
@@ -80,12 +101,95 @@ export function useLocalMatch(initial, myVoice = 'tomas') {
     timer.current = setTimeout(
       () => {
         const a = chooseAction(viewFor(match, seat), seat)
-        if (a) act(seat, a)
+        if (!a) return
+        // De a cuatro, tu compañero no juega solo: antes de cantar o de tirar te pregunta
+        const question = match.config.players === 4 && seat === PARTNER && !match.hand.pending && partnerQuestion(match, a)
+        if (question) {
+          say(seat, question.text)
+          setAsk({ key: `${match.handNo}-${match.log.length}-${question.kind}`, seat, ...question })
+        } else act(seat, a)
       },
       pending ? 1100 : newRound ? 1700 : afterTalk ? 1400 : first ? 1200 : 1000
     )
     return () => clearTimeout(timer.current)
   }, [match, act])
+
+  /** Qué te pregunta tu compañero antes de esta jugada (o null si la hace solo). */
+  function partnerQuestion(m, a) {
+    const playCard = (how) => () => act(PARTNER, { type: 'play', card: partnerCard(m, PARTNER, how) })
+    const ownChoice = () => {
+      const card = chooseAction(viewFor(m, PARTNER), PARTNER, Math.random, m.config.level)
+      // Si quería cantar y le dijiste que no, tira la carta que elegiría
+      if (card?.type === 'play') return card
+      return { type: 'play', card: partnerCard(m, PARTNER, 'mato') }
+    }
+    if (a.type === 'call' && CALL_ASK[a.call]) {
+      return {
+        kind: 'call',
+        text: CALL_ASK[a.call],
+        options: [
+          { label: 'Cantale', onPick: () => act(PARTNER, a) },
+          { label: 'No, jugá', onPick: () => askCard(m) },
+        ],
+        fallback: () => act(PARTNER, a),
+      }
+    }
+    if (a.type !== 'play') return null
+    return cardQuestion(m, playCard, ownChoice)
+  }
+
+  /** ¿Voy a vos? Solo si todavía no tiraste en esta baza y le queda más de una carta. */
+  function cardQuestion(m, playCard, ownChoice) {
+    const round = m.hand.rounds[m.hand.rounds.length - 1]
+    const iPlayed = round.plays.some((p) => p.seat === ME)
+    if (iPlayed || m.hand.cards[PARTNER].length < 2) return null
+    const top = round.plays.length ? Math.max(...round.plays.map((p) => rankOf(p.card))) : null
+    const canTie = top !== null && m.hand.cards[PARTNER].some((c) => rankOf(c) === top)
+    return {
+      kind: 'card',
+      text: round.plays.length ? '¿Voy a vos o mato?' : '¿Voy a vos?',
+      options: [
+        { label: 'Matá', onPick: playCard('mato') },
+        { label: 'Vení a mí', onPick: playCard('vengo') },
+        ...(canTie ? [{ label: 'Pardá', onPick: playCard('pardo') }] : []),
+        { label: 'Como quieras', onPick: () => act(PARTNER, ownChoice()) },
+      ],
+      fallback: () => act(PARTNER, ownChoice()),
+    }
+  }
+
+  /** Después de decirle que no cante: igual te pregunta por la carta (si corresponde). */
+  function askCard(m) {
+    const ownChoice = () => {
+      const a = chooseAction(viewFor(m, PARTNER), PARTNER, Math.random, m.config.level)
+      return a?.type === 'play' ? a : { type: 'play', card: partnerCard(m, PARTNER, 'mato') }
+    }
+    const playCard = (how) => () => act(PARTNER, { type: 'play', card: partnerCard(m, PARTNER, how) })
+    const q = cardQuestion(m, playCard, ownChoice)
+    if (q) {
+      say(PARTNER, q.text)
+      setAsk({ key: `${m.handNo}-${m.log.length}-card`, seat: PARTNER, ...q })
+    } else act(PARTNER, ownChoice())
+  }
+
+  // Si no le contestás a tu compañero, decide solo
+  useEffect(() => {
+    if (!ask) return
+    const t = setTimeout(() => {
+      setAsk((cur) => (cur?.key === ask.key ? null : cur))
+      ask.fallback()
+    }, ASK_MS)
+    return () => clearTimeout(t)
+  }, [ask])
+  // Cualquier jugada nueva cierra la pregunta
+  useEffect(() => setAsk((cur) => (cur && match && cur.key.startsWith(`${match.handNo}-${match.log.length}-`) ? cur : null)), [match])
+
+  const answerAsk = (option) => {
+    if (!ask) return
+    setAsk(null)
+    say(ME, option.label.startsWith('No') ? 'No' : `¡${option.label}!`)
+    option.onPick()
+  }
 
   // Tiempo para jugar: si se acaba, la compu juega por vos
   const myTurnKey = match && legalActions(match, ME).length ? `${match.handNo}-${match.log.length}` : null
@@ -103,7 +207,8 @@ export function useLocalMatch(initial, myVoice = 'tomas') {
   const restart = (opts) => setMatch(newLocalMatch(opts))
   const quit = () => setMatch(null)
 
-  return { match, view: match ? viewFor(match, ME) : null, me: ME, act, bubbles, nextHand, restart, quit, timer: turnTimer }
+  const partnerAsk = ask && { key: ask.key, seat: ask.seat, text: ask.text, options: ask.options.map((o) => ({ label: o.label, onPick: () => answerAsk(o) })) }
+  return { match, view: match ? viewFor(match, ME) : null, me: ME, act, bubbles, nextHand, restart, quit, timer: turnTimer, ask: partnerAsk }
 }
 
 /** Partida nueva contra la compu. `level`: 'facil' | 'normal' | 'dificil'. */

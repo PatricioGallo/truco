@@ -36,7 +36,7 @@ function pendingText(h, names) {
 
 const END_PAUSE_MS = 1500
 
-export default function Table({ view, me, actions, names, bubbles, chatBubbles = {}, headerExtra, onAct, onNextHand, onRestart, onQuit, onBack, timer, matchExtra, mesa: mesaProp }) {
+export default function Table({ view, me, actions, names, bubbles, chatBubbles = {}, headerExtra, onAct, onNextHand, onRestart, onQuit, onBack, timer, matchExtra, mesa: mesaProp, ask }) {
   const mesa = isMesa(mesaProp) ? mesaProp : 'clasica'
   const m = view
   const h = m.hand
@@ -55,6 +55,17 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
     ({ accept: 'Quiero', reject: 'No quiero', achico: 'Me achico', buenas: 'Son buenas' })[a.type] ??
     `Tengo ${myEnvidoPoints(m, me)}`
   const mazo = actions.find((a) => a.type === 'mazo')
+
+  // De a cuatro: tocando las cartas de tu compañero, las ves por unos segundos
+  const partner = n === 4 ? (me + 2) % 4 : -1
+  const partnerCards = partner >= 0 ? h.cards[partner].filter(Boolean) : []
+  const [peek, setPeek] = useState(false)
+  useEffect(() => {
+    if (!peek) return
+    const t = setTimeout(() => setPeek(false), 5000)
+    return () => clearTimeout(t)
+  }, [peek])
+  useEffect(() => setPeek(false), [m.handNo])
 
   // Tanto (envido o flor querido): se muestra unos segundos y después desaparece
   const tantoIdx = m.log.findLastIndex((e) => e.t === 'envido' || e.t === 'flor')
@@ -140,11 +151,25 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
                       {showTimer && seat === timerSeat && turnTimer(true)}
                     </span>
                   </span>
-                  <span className="seat-hand">
-                    {h.cards[seat].map((_, i) => (
-                      <Card key={i} id={null} size="opp" />
-                    ))}
-                  </span>
+                  {seat === partner && partnerCards.length > 0 ? (
+                    <button
+                      type="button"
+                      className="seat-hand is-partner"
+                      onClick={() => setPeek((p) => !p)}
+                      aria-label={`Ver las cartas de ${names[seat]}`}
+                    >
+                      {h.cards[seat].map((_, i) => (
+                        <Card key={i} id={null} size="opp" />
+                      ))}
+                      <span className="peek-hint">ver</span>
+                    </button>
+                  ) : (
+                    <span className="seat-hand">
+                      {h.cards[seat].map((_, i) => (
+                        <Card key={i} id={null} size="opp" />
+                      ))}
+                    </span>
+                  )}
                 </div>
               )}
               {seat === me && chatBubbles[seat] && (
@@ -222,15 +247,41 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
             </span>
           </div>
         )}
+        {peek && partnerCards.length > 0 && (
+          <button type="button" className="partner-peek" onClick={() => setPeek(false)} aria-label="Esconder las cartas">
+            <span className="partner-peek-title">Cartas de {names[partner]}</span>
+            <span className="partner-peek-cards">
+              {partnerCards.map((id) => (
+                <Card key={id} id={id} size="sm" />
+              ))}
+            </span>
+          </button>
+        )}
         {showTimer && timerSeat === me && turnTimer(false)}
       </section>
 
       {/* Botones y cantos: suben desde abajo de la pantalla y quedan flotando sobre tus cartas,
           así la mesa ocupa todo el alto y no hace falta scrollear */}
       <FloatingControls
-        show={Boolean(pending || responses.length || calls.length || mazo)}
-        openKey={responses.length ? `${m.handNo}-${m.log.length}` : null}
+        show={Boolean(pending || responses.length || calls.length || mazo || ask)}
+        openKey={ask ? ask.key : responses.length ? `${m.handNo}-${m.log.length}` : null}
       >
+        {ask && (
+          <>
+            <div className="prompt prompt-ask" role="alert">
+              <p>
+                {names[ask.seat]}: {ask.text}
+              </p>
+            </div>
+            <div className="action-row">
+              {ask.options.map((o) => (
+                <button key={o.label} className="btn btn-call" onClick={o.onPick}>
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         {pending && (
           <div className="prompt" role="alert">
             <p>{pendingText(h, names)}</p>
