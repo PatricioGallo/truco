@@ -394,7 +394,7 @@ html:has(.screen-game), body:has(.screen-game) { overflow: hidden; }
 .trick .from-top { --in-y: -48px; }
 .trick .from-left { --in-x: -48px; --in-y: 0px; }
 .trick .from-right { --in-x: 48px; --in-y: 0px; }
-/* Celular, de a cuatro: cada uno deja sus cartas adelante suyo (como en la vida real) y la de
+/* De a cuatro (celular y compu): cada uno deja sus cartas adelante suyo (como en la vida real) y la de
    cada ronda va encima de la anterior, corrida a la derecha así se ve el número de todas.
    Tres filas que nunca se pisan: compañero arriba, los dos rivales al medio y vos abajo.
    El ancho de carta (--tw) sale del lugar libre: alto = 3 cartas + nombres de arriba y barra
@@ -429,7 +429,7 @@ html:has(.screen-game), body:has(.screen-game) { overflow: hidden; }
 .pile-right { left: calc(50% + 4px); }
 .pile-right .card { --in-x: 48px; --in-y: 0px; }
 /* el compañero con dorsos más chicos, así queda más alto libre para las pilas */
-@media (max-width: 600px) { .players-4 .seat-top .seat-hand .card { --w: 24px; margin-left: -8px; } }
+.players-4 .seat-top .seat-hand .card { --w: 24px; margin-left: -8px; }
 @keyframes card-in { from { opacity: 0; transform: translate(var(--in-x, 0px), var(--in-y, 36px)) scale(0.92); } }
 .bubble {
   position: absolute;

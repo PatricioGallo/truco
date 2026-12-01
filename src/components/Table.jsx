@@ -101,8 +101,8 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
   const turnTimer = (compact) => (
     <TurnTimer deadline={timer?.deadline} total={timer?.total} mine={timerSeat === me} onExpire={timer?.onExpire} compact={compact} />
   )
-  const narrow = useNarrow()
-  const piles = n === 4 && narrow
+  // De a cuatro (celular y compu): cada uno deja sus cartas adelante suyo, en pilas
+  const piles = n === 4
   const sideName = (us) => (n === 2 ? (us ? 'Vos' : names[(me + 1) % 2]) : us ? 'Nosotros' : 'Ellos')
 
   return (
@@ -188,7 +188,7 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
         {/* Cartas jugadas: una pila por baza; cada carta queda encima de la que contesta,
             corrida hacia el lado de quien la jugó */}
         {piles ? (
-          // Celular, de a cuatro: como en la vida real, cada uno deja sus cartas adelante suyo
+          // De a cuatro: como en la vida real, cada uno deja sus cartas adelante suyo
           // y la de cada ronda va encima de la anterior, un poco corrida para que se vean todas
           <div className="piles">
             {[...Array(n).keys()].map((seat) => {
@@ -507,20 +507,6 @@ function MatchOver({ m, me, onRestart, onQuit, extra }) {
  * Carta jugada en la mesa. Si sale de tu mano, vuela desde donde la soltaste hasta su lugar
  * (sin desaparecer en el medio); las de los demás entran desde su lado de la mesa.
  */
-/** Pantalla angosta (celular): ahí la mesa de a cuatro muestra las cartas en pilas por jugador. */
-const NARROW = '(max-width: 600px)'
-function useNarrow() {
-  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia?.(NARROW).matches)
-  useEffect(() => {
-    const mq = window.matchMedia?.(NARROW)
-    if (!mq) return
-    const on = () => setNarrow(mq.matches)
-    mq.addEventListener?.('change', on)
-    return () => mq.removeEventListener?.('change', on)
-  }, [])
-  return Boolean(narrow)
-}
-
 function TrickCard({ id, className, style }) {
   const ref = useRef(null)
   const [fromHand] = useState(() => Boolean(peekFlight(id)))
