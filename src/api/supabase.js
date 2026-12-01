@@ -408,14 +408,15 @@ export async function deleteTask(id) {
 // ---------- Chat de la partida (solo lo ven los de la mesa: lo controla la base) ----------
 export async function chatMessages(roomId) {
   return check(
-    await sb.from('truco_chat').select('id, user_id, text, created_at').eq('room_id', roomId).order('id').limit(200)
+    await sb.from('truco_chat').select('id, user_id, text, team, created_at').eq('room_id', roomId).order('id').limit(200)
   )
 }
-export async function sendChat(roomId, text) {
+/** `team` (0 o 1): mensaje solo para tu compañero; los rivales no lo reciben (lo controla la base). */
+export async function sendChat(roomId, text, team = null) {
   const t = String(text ?? '').trim()
   if (!t) return
   if (t.length > 200) throw new Error('El mensaje es muy largo (hasta 200 letras).')
-  check(await sb.from('truco_chat').insert({ room_id: roomId, text: t }))
+  check(await sb.from('truco_chat').insert({ room_id: roomId, text: t, ...(team === 0 || team === 1 ? { team } : {}) }))
 }
 export function subscribeChat(roomId, cb) {
   const channel = sb

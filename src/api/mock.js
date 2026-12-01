@@ -589,10 +589,10 @@ export async function deleteTask(id) {
 
 // ---------- Chat de la partida (modo de prueba) ----------
 const chatListeners = new Map()
-function pushChat(roomId, userId, text) {
+function pushChat(roomId, userId, text, team = null) {
   const d = db()
   d.chat = d.chat ?? []
-  const msg = { id: (d.chat.at(-1)?.id ?? 0) + 1, room_id: roomId, user_id: userId, text, created_at: new Date().toISOString() }
+  const msg = { id: (d.chat.at(-1)?.id ?? 0) + 1, room_id: roomId, user_id: userId, text, team, created_at: new Date().toISOString() }
   d.chat.push(msg)
   save(d)
   for (const cb of chatListeners.get(roomId) ?? []) cb(msg)
@@ -600,11 +600,11 @@ function pushChat(roomId, userId, text) {
 export async function chatMessages(roomId) {
   return (db().chat ?? []).filter((m) => m.room_id === roomId)
 }
-export async function sendChat(roomId, text) {
+export async function sendChat(roomId, text, team = null) {
   const t = String(text ?? '').trim()
   if (!t) return
   if (t.length > 200) throw new Error('El mensaje es muy largo (hasta 200 letras).')
-  pushChat(roomId, session(), t)
+  pushChat(roomId, session(), t, team === 0 || team === 1 ? team : null)
 }
 export function subscribeChat(roomId, cb) {
   if (!chatListeners.has(roomId)) chatListeners.set(roomId, new Set())

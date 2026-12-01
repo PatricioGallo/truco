@@ -1767,3 +1767,23 @@ html { background: var(--wood); }
 .partner-peek-cards { display: flex; gap: 6px; }
 .partner-peek .card { --w: clamp(54px, 17cqw, 76px); }
 .prompt-ask { background: var(--brass-2); }
+
+/* ---------- Chat con tu compañero (de a cuatro): en azul, para que no se confunda con el de la mesa ---------- */
+:root { --team: #2d6fa3; --team-soft: #dcebf7; }
+.chat-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 14px; background: rgb(42 27 20 / 0.08); }
+.chat-tabs button { position: relative; padding: 8px 10px; border-radius: 10px; font-weight: 800; font-size: 0.92rem; color: var(--ink-soft); }
+.chat-tabs button.is-on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / 0.15); }
+.chat-tabs button.is-team-tab.is-on { background: var(--team); color: #fff; }
+.chat-tab-dot { margin-left: 6px; display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font-size: 0.68rem; color: var(--cream); background: var(--red); }
+.chat-tab-dot.is-team, .chat-unread.is-team { background: var(--team); color: #fff; }
+.chat-sheet.is-team .chat-list { background: var(--team-soft); border-radius: 12px; padding: 6px; }
+.chat-msg.is-team { background: #fff; box-shadow: inset 3px 0 0 var(--team), 0 1px 2px rgb(0 0 0 / 0.12); }
+.chat-msg.is-team .chat-who { color: var(--team); }
+.chat-msg.is-team.is-mine { background: var(--team); color: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+.chat-msg.is-team.is-mine .chat-time { color: rgb(255 255 255 / 0.75); }
+.chat-sheet.is-team .chat-quick button { background: rgb(45 111 163 / 0.12); }
+.chat-sheet.is-team .chat-quick button:active { background: var(--team); color: #fff; }
+/* Globito en la mesa cuando te habla tu compañero por el chat privado */
+.chat-bubble.is-team { background: var(--team); color: #fff; }
+.chat-bubble.is-team::after { background: var(--team); }
+.chat-bubble.is-team > span::before { content: '🤫 '; }

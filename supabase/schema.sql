@@ -818,6 +818,38 @@ for each row execute function public.truco_chat_before();
 -- Que llegue al instante a los demás
 alter publication supabase_realtime add table public.truco_chat;
 
+-- Chat con tu compañero (de a cuatro): `team` = 0 o 1. Solo lo leen y escriben los de ese equipo;
+-- los rivales no lo reciben ni por la lista ni en tiempo real (el tiempo real respeta estas reglas).
+alter table public.truco_chat add column if not exists team smallint check (team in (0, 1));
+
+-- ¿De qué equipo soy en esa mesa? (solo de a cuatro; null si no)
+create or replace function public.truco_my_team(p_room uuid)
+returns smallint
+language sql
+stable
+security definer
+set search_path to 'public'
+as $$
+  select ((view->>'mySeat')::int % 2)::smallint
+  from truco_views
+  where room_id = p_room and user_id = auth.uid()
+    and (view->>'players')::int = 4 and (view->>'mySeat')::int >= 0;
+$$;
+grant execute on function public.truco_my_team(uuid) to authenticated;
+
+drop policy if exists "jugadores leen el chat de su mesa" on public.truco_chat;
+create policy "jugadores leen el chat de su mesa" on public.truco_chat
+  for select to authenticated using (
+    truco_in_room(room_id) and created_at > now() - interval '2 days'
+    and (team is null or team = truco_my_team(room_id))
+  );
+drop policy if exists "jugadores escriben en el chat de su mesa" on public.truco_chat;
+create policy "jugadores escriben en el chat de su mesa" on public.truco_chat
+  for insert to authenticated with check (
+    user_id = auth.uid() and truco_in_room(room_id)
+    and (team is null or team = truco_my_team(room_id))
+  );
+
 -- Limpieza diaria del chat (correr a mano en el editor SQL de Supabase; necesita la extensión pg_cron):
 -- select cron.schedule('truco-chat-limpieza', '0 6 * * *', $$delete from public.truco_chat where created_at < now() - interval '2 days'$$);
 

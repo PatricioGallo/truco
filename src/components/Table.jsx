@@ -141,7 +141,7 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
                 <div className="seat-head">
                   <span className="seat-name-wrap">
                     {chatBubbles[seat] && (
-                      <span key={chatBubbles[seat].id} className={`chat-bubble chat-bubble-${pos}`}>
+                      <span key={chatBubbles[seat].id} className={`chat-bubble chat-bubble-${pos} ${chatBubbles[seat].team ? 'is-team' : ''}`}>
                         <span>{chatBubbles[seat].text}</span>
                       </span>
                     )}
@@ -173,7 +173,7 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
                 </div>
               )}
               {seat === me && chatBubbles[seat] && (
-                <span key={chatBubbles[seat].id} className="chat-bubble chat-bubble-me">
+                <span key={chatBubbles[seat].id} className={`chat-bubble chat-bubble-me ${chatBubbles[seat].team ? 'is-team' : ''}`}>
                   <span>{chatBubbles[seat].text}</span>
                 </span>
               )}

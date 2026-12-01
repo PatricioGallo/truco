@@ -30,10 +30,18 @@ export default function OnlineRoom({ room, profile, people, onBack, onGone = onB
   const voiceKey = room.seats.map((s) => (s.userId ? voiceOf(people[s.userId], s.userId) : '')).join()
   useEffect(() => preloadVoices([voiceOf(profile), ...voiceKey.split(',').filter(Boolean)]), [voiceKey]) // eslint-disable-line react-hooks/exhaustive-deps
   // Chat de la partida: mensajes y globitos arriba del nombre de quien habla
-  const chat = useRoomChat(room.id, profile.id, (userId) => {
-    const i = room.seats.findIndex((s) => s.userId === userId)
-    return i >= 0 ? i : null
-  })
+  // De a cuatro con un compañero de verdad (no la compu), también se puede hablar solo con él
+  const partnerSeat = room.players === 4 && room.mySeat >= 0 ? (room.mySeat + 2) % 4 : -1
+  const partnerIsPerson = partnerSeat >= 0 && room.seats[partnerSeat]?.type === 'user'
+  const chat = useRoomChat(
+    room.id,
+    profile.id,
+    (userId) => {
+      const i = room.seats.findIndex((s) => s.userId === userId)
+      return i >= 0 ? i : null
+    },
+    partnerIsPerson ? room.mySeat % 2 : null
+  )
   const userIds = room.seats.filter((s) => s.type === 'user').map((s) => s.userId).join(',')
   useEffect(() => {
     if (room.visibility !== 'public' || !userIds) return
@@ -363,6 +371,7 @@ export default function OnlineRoom({ room, profile, people, onBack, onGone = onB
         chat={chat}
         roomId={room.id}
         myId={profile.id}
+        partnerName={partnerIsPerson ? names[partnerSeat]?.replace(' (compu)', '') : null}
         nameOf={(userId) => {
           const i = room.seats.findIndex((s) => s.userId === userId)
           const p = people[userId]
