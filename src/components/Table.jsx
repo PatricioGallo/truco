@@ -53,7 +53,9 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
 
   // Tanto (envido o flor querido): se muestra unos segundos y después desaparece
   const tantoIdx = m.log.findLastIndex((e) => e.t === 'envido' || e.t === 'flor')
-  const tanto = tantoIdx >= 0 ? m.log[tantoIdx] : null
+  // ...o antes, apenas alguien sigue jugando (tira una carta, canta o se va al mazo)
+  const movedOn = tantoIdx >= 0 && m.log.slice(tantoIdx + 1).some((e) => ['play', 'call', 'mazo'].includes(e.t))
+  const tanto = tantoIdx >= 0 && !movedOn ? m.log[tantoIdx] : null
   const tantoKey = tanto ? `${m.handNo}-${tantoIdx}` : null
   const [bigTanto, setBigTanto] = useState(null)
   useEffect(() => {

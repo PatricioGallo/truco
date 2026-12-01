@@ -122,16 +122,17 @@ export default function OnlineRoom({ room, profile, people, onBack, onGone = onB
     seen.current = { handNo, len: log.length }
     if (prev.handNo === null) return // al abrir la sala no repetimos lo viejo
     for (const e of fresh) {
-      if (e.seat === room.mySeat) continue
+      const mine = e.seat === room.mySeat
       const s = room.seats[e.seat]
-      speak(voiceOf(s?.userId ? people[s.userId] : null, s?.userId ?? `asiento-${e.seat}`), e)
+      // Tu voz ya sonó al apretar el botón; el globito sí se muestra también para vos
+      if (!mine) speak(voiceOf(s?.userId ? people[s.userId] : null, s?.userId ?? `asiento-${e.seat}`), e)
       const text =
         e.t === 'call'
           ? actionText({ type: 'call', call: e.call })
           : e.t === 'declare'
             ? `¡${e.points}!`
             : e.t === 'timeout'
-              ? 'Se le acabó el tiempo'
+              ? mine ? 'Se te acabó el tiempo' : 'Se le acabó el tiempo'
               : actionText({ type: e.t })
       const id = Math.random()
       setBubbles((b) => ({ ...b, [e.seat]: { text, id } }))

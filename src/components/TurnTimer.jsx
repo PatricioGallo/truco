@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 /** Cuenta regresiva de la jugada. `deadline` es una hora (ms); al llegar a 0 llama a onExpire una vez.
- *  `compact`: versión chica para ir adentro del nombre del rival (segundos + línea que se achica). */
+ *  `compact`: versión chica para ir adentro del nombre del rival (solo los segundos). */
 export default function TurnTimer({ deadline, total, mine, onExpire, compact }) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
@@ -27,14 +27,9 @@ export default function TurnTimer({ deadline, total, mine, onExpire, compact }) 
   const urgent = secs <= 7 ? 'is-urgent' : ''
   if (compact) {
     return (
-      <>
-        <span className={`turn-mini-text ${urgent}`} role="timer" aria-label={`Le quedan ${secs} segundos`}>
-          {secs}
-        </span>
-        <span className={`turn-mini-bar ${urgent}`} aria-hidden="true">
-          <i style={{ transform: `scaleX(${ratio})` }} />
-        </span>
-      </>
+      <span className={`turn-mini-text ${urgent}`} role="timer" aria-label={`Le quedan ${secs} segundos`}>
+        {secs}s
+      </span>
     )
   }
   return (
