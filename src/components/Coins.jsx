@@ -60,6 +60,7 @@ export function CoinResult({ award, won }) {
     return (
       <p className="coin-result">
         <CoinIcon size={22} /> <b>+{award.amount}</b> trucoins
+        {award.mult > 1 && <span className="coin-mult">x{award.mult}</span>}
         {award.reason === 'escalera-primera' && <span> · ¡premio por la primera victoria!</span>}
         {award.left_today === 0 && <span className="muted"> · llegaste al tope de hoy</span>}
       </p>

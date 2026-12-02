@@ -62,6 +62,18 @@ export const CATEGORIES = [
     ],
   },
   {
+    id: 'consumables',
+    name: 'Consumibles',
+    icon: 'bolt',
+    hint: 'Multiplican las trucoins que ganás. Se activan de a uno y se gastan solo cuando ganás.',
+    consumable: true,
+    items: [
+      { id: 'envion', name: 'Envión', mult: 1.5, wins: 5, hint: 'x1.5 trucoins durante 5 partidas ganadas.' },
+      { id: 'doble', name: 'Doble o nada', mult: 2, wins: 5, hint: 'x2 trucoins durante 5 partidas ganadas.' },
+      { id: 'racha', name: 'Racha de oro', mult: 3, wins: 3, hint: 'x3 trucoins durante 3 partidas ganadas.' },
+    ],
+  },
+  {
     id: 'dialogs',
     name: 'Diálogos',
     icon: 'chat',

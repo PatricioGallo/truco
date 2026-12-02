@@ -181,6 +181,19 @@ export async function shopItems() {
 export async function dailyOffer() {
   return check(await sb.rpc('truco_daily_offer'))
 }
+/** Tus consumibles guardados: [{ item_id, qty }]. */
+export async function myConsumables() {
+  return check(await sb.from('truco_consumables').select('item_id, qty'))
+}
+/** El multiplicador activo (o null): { item_id, mult, wins_left }. */
+export async function myBoost() {
+  const rows = check(await sb.from('truco_boosts').select('item_id, mult, wins_left'))
+  return rows[0]?.wins_left > 0 ? { ...rows[0], mult: Number(rows[0].mult) } : null
+}
+/** Activa un consumible (uno a la vez). */
+export async function activateBoost(itemId) {
+  return check(await sb.rpc('truco_activate_boost', { p_item: itemId }))
+}
 /** Compra un ítem: descuenta las trucoins y lo suma a tu colección. → { balance } */
 export async function buyItem(kind, itemId) {
   return check(await sb.rpc('truco_buy', { p_kind: kind, p_item: itemId }))

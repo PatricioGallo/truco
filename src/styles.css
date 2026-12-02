@@ -1012,6 +1012,15 @@ html:has(.screen-game), body:has(.screen-game) { overflow: hidden; }
 .col-to-shop { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .category-shop .category-icon { color: #f2c94c; }
 .tag-offer { margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 0.65rem; font-weight: 800; vertical-align: 3px; background: var(--red); color: var(--cream); }
+/* Consumibles */
+.col-boost { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; font-family: 'Alfa Slab One', serif; font-size: 1.35rem; color: #fff; box-shadow: inset 0 0 0 3px rgb(255 255 255 / 0.35), 0 4px 10px rgb(0 0 0 / 0.35); }
+.boost-envion { background: radial-gradient(circle at 35% 30%, #6fd3ff, #1e7fb8); }
+.boost-doble { background: radial-gradient(circle at 35% 30%, #c08bff, #6a2fb8); }
+.boost-racha { background: radial-gradient(circle at 35% 30%, #ffe27a, #c98a12); color: #4a3206; }
+.boost-active { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: rgb(242 201 76 / 0.14); box-shadow: inset 0 0 0 2px #f2c94c; }
+.boost-active > span:last-child { display: flex; flex-direction: column; }
+.col-qty { position: absolute; top: 6px; right: 6px; padding: 1px 7px; border-radius: 999px; font-size: 0.7rem; font-weight: 800; background: var(--brass-2); color: var(--ink); }
+.coin-mult { padding: 1px 8px; border-radius: 999px; background: #6a2fb8; color: #fff; font-weight: 800; font-size: 0.8rem; }
 /* Colección */
 .collection .settings-tabs button { font-size: 0.74rem; }
 .col-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }

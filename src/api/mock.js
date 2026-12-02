@@ -156,12 +156,32 @@ export async function friendCount(id) {
 }
 // ---------- Trucoins (modo de prueba: sin tope ni controles) ----------
 const SHOP = [
-  { kind: 'mesas', item_id: 'medianoche', price: 300 },
-  { kind: 'mesas', item_id: 'tango', price: 300 },
-  { kind: 'mesas', item_id: 'playa', price: 300 },
-  { kind: 'decks', item_id: 'neon', price: 500 },
-  { kind: 'decks', item_id: 'deco', price: 500 },
+  { kind: 'mesas', item_id: 'medianoche', price: 600 },
+  { kind: 'mesas', item_id: 'tango', price: 600 },
+  { kind: 'mesas', item_id: 'playa', price: 600 },
+  { kind: 'decks', item_id: 'neon', price: 1000 },
+  { kind: 'decks', item_id: 'deco', price: 1000 },
+  { kind: 'consumables', item_id: 'envion', price: 150 },
+  { kind: 'consumables', item_id: 'doble', price: 300 },
+  { kind: 'consumables', item_id: 'racha', price: 400 },
 ]
+const BOOSTS = { envion: [1.5, 5], doble: [2, 5], racha: [3, 3] }
+export async function myConsumables() {
+  return Object.entries(db().consumables ?? {}).map(([item_id, qty]) => ({ item_id, qty }))
+}
+export async function myBoost() {
+  const b = db().boost
+  return b?.wins_left > 0 ? b : null
+}
+export async function activateBoost(itemId) {
+  const d = db()
+  if (d.boost?.wins_left > 0) throw new Error('Ya tenés un multiplicador activo: terminalo antes de usar otro')
+  if (!d.consumables?.[itemId]) throw new Error('No tenés ese consumible')
+  d.consumables[itemId]--
+  d.boost = { item_id: itemId, mult: BOOSTS[itemId][0], wins_left: BOOSTS[itemId][1] }
+  save(d)
+  return d.boost
+}
 export async function wallet() {
   return db().coins ?? 0
 }
@@ -189,7 +209,8 @@ export async function buyItem(kind, itemId) {
   const cost = offer.kind === kind && offer.item_id === itemId ? offer.offer_price : item.price
   if ((d.coins ?? 0) < cost) throw new Error('No te alcanzan las trucoins')
   d.coins -= cost
-  d.items = [...(d.items ?? []), { kind, item_id: itemId, source: 'tienda' }]
+  if (kind === 'consumables') d.consumables = { ...d.consumables, [itemId]: (d.consumables?.[itemId] ?? 0) + 1 }
+  else d.items = [...(d.items ?? []), { kind, item_id: itemId, source: 'tienda' }]
   save(d)
   return { balance: d.coins }
 }

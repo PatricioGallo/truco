@@ -1227,8 +1227,8 @@ alter table public.truco_shop enable row level security;
 drop policy if exists "ver la tienda" on public.truco_shop;
 create policy "ver la tienda" on public.truco_shop for select using (true);
 insert into public.truco_shop (kind, item_id, price) values
-  ('mesas', 'medianoche', 300), ('mesas', 'tango', 300), ('mesas', 'playa', 300),
-  ('decks', 'neon', 500), ('decks', 'deco', 500)
+  ('mesas', 'medianoche', 600), ('mesas', 'tango', 600), ('mesas', 'playa', 600),
+  ('decks', 'neon', 1000), ('decks', 'deco', 1000)
 on conflict (kind, item_id) do update set price = excluded.price, active = true;
 
 -- Escalera: orden de los rivales, premio de la primera victoria y de la revancha
@@ -1433,3 +1433,292 @@ end;
 $$;
 revoke all on function public.truco_buy(text, text) from public, anon;
 grant execute on function public.truco_buy(text, text) to authenticated;
+
+-- ---------- Consumibles: multiplicadores de trucoins ----------
+-- Se compran (se pueden tener varios), se activan de a uno y se gastan solo ganando.
+alter table public.truco_shop drop constraint if exists truco_shop_kind_check;
+alter table public.truco_shop add constraint truco_shop_kind_check check (kind in ('voices', 'decks', 'mesas', 'dialogs', 'stickers', 'consumables'));
+insert into public.truco_shop (kind, item_id, price) values
+  ('consumables', 'envion', 150), ('consumables', 'doble', 300), ('consumables', 'racha', 400)
+on conflict (kind, item_id) do update set price = excluded.price, active = true;
+
+-- Qué multiplica cada consumible y cuántas partidas ganadas dura
+create or replace function public.truco_consumable_info(p_item text, out mult numeric, out wins integer)
+language sql immutable as $$
+  select x.mult, x.wins from (values ('envion', 1.5, 5), ('doble', 2.0, 5), ('racha', 3.0, 3)) as x(item, mult, wins)
+  where x.item = p_item;
+$$;
+
+-- Los que tenés guardados
+create table if not exists public.truco_consumables (
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  item_id text not null,
+  qty integer not null default 0 check (qty >= 0),
+  primary key (user_id, item_id)
+);
+alter table public.truco_consumables enable row level security;
+drop policy if exists "ver mis consumibles" on public.truco_consumables;
+create policy "ver mis consumibles" on public.truco_consumables for select to authenticated using (user_id = auth.uid());
+
+-- El que está activo (uno a la vez)
+create table if not exists public.truco_boosts (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  item_id text not null,
+  mult numeric not null,
+  wins_left integer not null check (wins_left >= 0),
+  started_at timestamptz not null default now()
+);
+alter table public.truco_boosts enable row level security;
+drop policy if exists "ver mi multiplicador" on public.truco_boosts;
+create policy "ver mi multiplicador" on public.truco_boosts for select to authenticated using (user_id = auth.uid());
+
+-- Para el tope diario se cuenta lo ganado SIN multiplicar (así el tope sube con el multiplicador)
+alter table public.truco_coin_log add column if not exists base integer;
+update public.truco_coin_log set base = amount where base is null;
+create unique index if not exists truco_coin_log_online on public.truco_coin_log (user_id, ref) where reason in ('online', 'online-perdida');
+
+/** Activar un consumible: lo saca de los guardados y queda multiplicando. */
+create or replace function public.truco_activate_boost(p_item text)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+declare
+  uid uuid := auth.uid();
+  info record;
+begin
+  if uid is null then raise exception 'Tenés que iniciar sesión'; end if;
+  select * into info from truco_consumable_info(p_item);
+  if info.mult is null then raise exception 'Consumible desconocido'; end if;
+  if exists (select 1 from truco_boosts b where b.user_id = uid and b.wins_left > 0) then
+    raise exception 'Ya tenés un multiplicador activo: terminalo antes de usar otro';
+  end if;
+  update truco_consumables c set qty = c.qty - 1 where c.user_id = uid and c.item_id = p_item and c.qty > 0;
+  if not found then raise exception 'No tenés ese consumible'; end if;
+  insert into truco_boosts (user_id, item_id, mult, wins_left, started_at) values (uid, p_item, info.mult, info.wins, now())
+  on conflict (user_id) do update set item_id = excluded.item_id, mult = excluded.mult, wins_left = excluded.wins_left, started_at = now();
+  return jsonb_build_object('item_id', p_item, 'mult', info.mult, 'wins_left', info.wins);
+end;
+$$;
+revoke all on function public.truco_activate_boost(text) from public, anon;
+grant execute on function public.truco_activate_boost(text) to authenticated;
+
+/**
+ * Suma trucoins con el tope del día y el multiplicador activo (uso interno).
+ * p_base: lo que corresponde sin multiplicar · p_cap: tope diario (sin multiplicar) de ese grupo de premios
+ * p_group: qué premios cuentan juntos para el tope ('maquina' u 'online') · p_win: si fue una victoria (gasta el multiplicador)
+ */
+create or replace function public.truco_credit(p_user uuid, p_base integer, p_reason text, p_ref text, p_cap integer, p_group text, p_win boolean)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+declare
+  today date := (now() at time zone 'America/Argentina/Buenos_Aires')::date;
+  reasons text[] := case p_group when 'online' then array['online', 'online-perdida'] else array['libre', 'escalera'] end;
+  used integer := 0;
+  base integer := p_base;
+  boost record;
+  mult numeric := 1;
+  amount integer;
+begin
+  if p_cap is not null then
+    select coalesce(sum(l.base), 0) into used from truco_coin_log l
+    where l.user_id = p_user and l.reason = any (reasons) and l.amount > 0
+      and (l.created_at at time zone 'America/Argentina/Buenos_Aires')::date = today;
+    base := greatest(0, least(base, p_cap - used));
+  end if;
+  if base > 0 and p_win then
+    update truco_boosts b set wins_left = b.wins_left - 1 where b.user_id = p_user and b.wins_left > 0
+    returning b.mult, b.item_id into boost;
+    if boost.mult is not null then mult := boost.mult; end if;
+  end if;
+  amount := round(base * mult)::integer;
+  if amount > 0 then
+    insert into truco_coin_log (user_id, amount, base, reason, ref, capped) values (p_user, amount, base, p_reason, p_ref, p_cap is not null);
+    insert into truco_wallets (user_id, balance) values (p_user, amount)
+    on conflict (user_id) do update set balance = truco_wallets.balance + excluded.balance, updated_at = now();
+  end if;
+  return jsonb_build_object(
+    'amount', amount,
+    'mult', mult,
+    'left_today', case when p_cap is not null then greatest(0, p_cap - used - base) end,
+    'balance', coalesce((select w.balance from truco_wallets w where w.user_id = p_user), 0)
+  );
+end;
+$$;
+revoke all on function public.truco_credit(uuid, integer, text, text, integer, text, boolean) from public, anon, authenticated;
+
+-- Contra la máquina (reemplaza la anterior): mismos premios, ahora con el multiplicador
+create or replace function public.truco_award(p_mode text, p_level text default null, p_target integer default null, p_rival text default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+declare
+  uid uuid := auth.uid();
+  daily_cap constant integer := 50;
+  base integer := 0;
+  why text;
+  prize record;
+  prev text;
+  res jsonb;
+begin
+  if uid is null then raise exception 'Tenés que iniciar sesión'; end if;
+  -- Una partida dura minutos: dos premios en menos de 60 segundos no son de verdad
+  if exists (select 1 from truco_coin_log l where l.user_id = uid and l.amount > 0 and l.reason in ('libre', 'escalera', 'escalera-primera')
+             and l.created_at > now() - interval '60 seconds') then
+    return jsonb_build_object('amount', 0, 'reason', 'muy-rapido', 'balance', coalesce((select w.balance from truco_wallets w where w.user_id = uid), 0));
+  end if;
+
+  if p_mode = 'libre' then
+    why := 'libre';
+    base := case p_level
+      when 'facil' then case when p_target >= 30 then 2 else 1 end
+      when 'normal' then case when p_target >= 30 then 5 else 3 end
+      when 'dificil' then case when p_target >= 30 then 10 else 5 end
+      else 0 end;
+  elsif p_mode = 'escalera' then
+    select * into prize from truco_ladder_prize(p_rival);
+    if prize.pos is null then raise exception 'Rival desconocido'; end if;
+    if not exists (select 1 from truco_coin_log l where l.user_id = uid and l.reason = 'escalera-primera' and l.ref = p_rival) then
+      prev := truco_ladder_rival_at(prize.pos - 1);
+      if prev is null or exists (select 1 from truco_coin_log l where l.user_id = uid and l.reason = 'escalera-primera' and l.ref = prev) then
+        -- Primera victoria: premio fijo, sin tope y sin multiplicador
+        insert into truco_coin_log (user_id, amount, base, reason, ref, capped) values (uid, prize.first_prize, prize.first_prize, 'escalera-primera', p_rival, false);
+        insert into truco_wallets (user_id, balance) values (uid, prize.first_prize)
+        on conflict (user_id) do update set balance = truco_wallets.balance + excluded.balance, updated_at = now();
+        return jsonb_build_object('amount', prize.first_prize, 'reason', 'escalera-primera', 'mult', 1,
+          'balance', (select w.balance from truco_wallets w where w.user_id = uid));
+      end if;
+    end if;
+    why := 'escalera';
+    base := prize.replay;
+  else
+    raise exception 'Modo desconocido';
+  end if;
+
+  res := truco_credit(uid, base, why, p_rival, daily_cap, 'maquina', true);
+  return res || jsonb_build_object('reason', case when (res ->> 'amount')::int = 0 and base > 0 then 'tope' else why end);
+end;
+$$;
+revoke all on function public.truco_award(text, text, integer, text) from public, anon;
+grant execute on function public.truco_award(text, text, integer, text) to authenticated;
+
+/**
+ * Online: al terminar la partida, el servidor reparte las trucoins (una sola vez por sala).
+ * p_rows: [{ user_id, won }] solo de quienes la terminaron (sin los que abandonaron).
+ * Pública mano a mano: 12 ganando / 3 perdiendo · pública de a 4: 10 / 3 · privada: 4 / 1. Sin tope diario.
+ */
+create or replace function public.truco_award_online(p_room uuid, p_rows jsonb, p_public boolean, p_players integer)
+returns void
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+declare
+  r jsonb;
+  uid uuid;
+  won boolean;
+  base integer;
+begin
+  for r in select * from jsonb_array_elements(p_rows) loop
+    uid := (r ->> 'user_id')::uuid;
+    won := coalesce((r ->> 'won')::boolean, false);
+    if exists (select 1 from truco_coin_log l where l.user_id = uid and l.ref = p_room::text and l.reason in ('online', 'online-perdida')) then
+      continue;
+    end if;
+    base := case
+      when p_public and won then case when p_players = 4 then 10 else 12 end
+      when p_public then 3
+      when won then 4
+      else 1 end;
+    perform truco_credit(uid, base, case when won then 'online' else 'online-perdida' end, p_room::text, null, 'online', won); -- online no tiene tope
+  end loop;
+end;
+$$;
+revoke all on function public.truco_award_online(uuid, jsonb, boolean, integer) from public, anon, authenticated;
+grant execute on function public.truco_award_online(uuid, jsonb, boolean, integer) to service_role;
+
+-- Comprar (reemplaza la anterior): los consumibles se pueden comprar varias veces y no entran en la oferta del día
+create or replace function public.truco_buy(p_kind text, p_item text)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+declare
+  uid uuid := auth.uid();
+  cost integer;
+  offer jsonb;
+  bal integer;
+begin
+  if uid is null then raise exception 'Tenés que iniciar sesión'; end if;
+  select coalesce(s.sale_price, s.price) into cost from truco_shop s where s.kind = p_kind and s.item_id = p_item and s.active;
+  if cost is null then raise exception 'Ese ítem no está a la venta'; end if;
+  if p_kind <> 'consumables' then
+    if exists (select 1 from truco_items i where i.user_id = uid and i.kind = p_kind and i.item_id = p_item) then
+      raise exception 'Ya lo tenés en tu colección';
+    end if;
+    offer := truco_daily_offer();
+    if offer is not null and offer ->> 'kind' = p_kind and offer ->> 'item_id' = p_item then
+      cost := least(cost, (offer ->> 'offer_price')::integer);
+    end if;
+  end if;
+  update truco_wallets w set balance = w.balance - cost, updated_at = now()
+  where w.user_id = uid and w.balance >= cost
+  returning w.balance into bal;
+  if bal is null then raise exception 'No te alcanzan las trucoins'; end if;
+  if p_kind = 'consumables' then
+    insert into truco_consumables (user_id, item_id, qty) values (uid, p_item, 1)
+    on conflict (user_id, item_id) do update set qty = truco_consumables.qty + 1;
+  else
+    insert into truco_items (user_id, kind, item_id, source) values (uid, p_kind, p_item, 'tienda');
+  end if;
+  insert into truco_coin_log (user_id, amount, base, reason, ref, capped) values (uid, -cost, -cost, 'compra', p_kind || ':' || p_item, false);
+  return jsonb_build_object('balance', bal, 'paid', cost);
+end;
+$$;
+revoke all on function public.truco_buy(text, text) from public, anon;
+grant execute on function public.truco_buy(text, text) to authenticated;
+
+-- La oferta del día no incluye consumibles
+create or replace function public.truco_daily_offer()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path to 'public'
+as $$
+declare
+  uid uuid := auth.uid();
+  today date := (now() at time zone 'America/Argentina/Buenos_Aires')::date;
+  pick record;
+begin
+  if uid is null then return null; end if;
+  select s.kind, s.item_id, s.price into pick
+  from truco_shop s
+  where s.active and s.kind <> 'consumables'
+    -- lo que ya tenías antes de hoy no entra; lo que compraste hoy sí (así la oferta queda fija todo el día)
+    and not exists (
+      select 1 from truco_items i where i.user_id = uid and i.kind = s.kind and i.item_id = s.item_id
+        and i.created_at < (today::timestamp at time zone 'America/Argentina/Buenos_Aires')
+    )
+  order by md5(uid::text || today::text || s.kind || s.item_id)
+  limit 1;
+  if pick.item_id is null then return null; end if;
+  return jsonb_build_object(
+    'kind', pick.kind,
+    'item_id', pick.item_id,
+    'price', pick.price,
+    'offer_price', greatest(1, round(pick.price * 0.7)::integer),
+    'ends_at', ((today + 1)::timestamp at time zone 'America/Argentina/Buenos_Aires'),
+    'owned', exists (select 1 from truco_items i where i.user_id = uid and i.kind = pick.kind and i.item_id = pick.item_id)
+  );
+end;
+$$;
+revoke all on function public.truco_daily_offer() from public, anon;
+grant execute on function public.truco_daily_offer() to authenticated;

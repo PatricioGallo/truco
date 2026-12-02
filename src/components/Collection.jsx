@@ -11,6 +11,78 @@ import { CoinBalance } from './Coins.jsx'
 
 const TAB_KEY = 'truco.collectionTab'
 
+/** Consumibles: el multiplicador activo y los que tenés guardados para activar. */
+function Consumables({ cat }) {
+  const [stock, setStock] = useState(null) // { item_id: qty }
+  const [boost, setBoost] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const load = () =>
+    Promise.all([api.myConsumables(), api.myBoost()])
+      .then(([rows, b]) => {
+        setStock(Object.fromEntries(rows.map((r) => [r.item_id, r.qty])))
+        setBoost(b)
+      })
+      .catch((e) => setError(e.message))
+  useEffect(() => {
+    load()
+  }, [])
+  const activate = async (id) => {
+    setBusy(true)
+    setError('')
+    try {
+      await api.activateBoost(id)
+      await load()
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const owned = cat.items.filter((it) => stock?.[it.id] > 0)
+  const active = boost && cat.items.find((it) => it.id === boost.item_id)
+  return (
+    <section className="settings-block">
+      <h3>{cat.name}</h3>
+      <p className="muted small">{cat.hint}</p>
+      {error && <p className="form-error">{error}</p>}
+      {active && (
+        <div className="boost-active">
+          <Preview category="consumables" id={active.id} />
+          <span>
+            <b>{active.name} activo</b>
+            <span className="muted small">
+              Te quedan {boost.wins_left} {boost.wins_left === 1 ? 'partida ganada' : 'partidas ganadas'} con x{boost.mult}
+            </span>
+          </span>
+        </div>
+      )}
+      {stock === null ? (
+        <p className="muted small">Cargando…</p>
+      ) : owned.length === 0 ? (
+        <p className="col-soon">
+          <Icon name="bolt" size={18} strokeWidth={2} /> No tenés consumibles guardados. Se compran en la tienda.
+        </p>
+      ) : (
+        <div className="col-grid col-consumables">
+          {owned.map((it) => (
+            <div key={it.id} className="col-item is-shop">
+              <span className="col-qty">x{stock[it.id]}</span>
+              <Preview category="consumables" id={it.id} />
+              <b>{it.name}</b>
+              <span className="muted small">{it.hint}</span>
+              <button className="btn btn-small shop-buy" disabled={busy || Boolean(boost)} onClick={() => activate(it.id)}>
+                Activar
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {boost && owned.length > 0 && <p className="muted small">Cuando se termine el activo, vas a poder activar otro.</p>}
+    </section>
+  )
+}
+
 /** Cómo se ve cada ítem en su tarjeta. */
 export function Preview({ category, id }) {
   if (category === 'decks')
@@ -27,6 +99,14 @@ export function Preview({ category, id }) {
         <MesaDecor mesa={id} />
       </span>
     )
+  if (category === 'consumables') {
+    const it = CATEGORIES.find((c) => c.id === 'consumables').items.find((x) => x.id === id)
+    return (
+      <span className={`col-boost boost-${id}`} aria-hidden="true">
+        x{it?.mult}
+      </span>
+    )
+  }
   if (category === 'voices')
     return (
       <span className="col-voice" aria-hidden="true">
@@ -129,53 +209,57 @@ export default function Collection({ profile, onProfile, onBack, onShop }) {
       </nav>
 
       <div className="settings-panel" role="tabpanel" key={tab}>
-        <section className="settings-block">
-          <div className="col-head">
-            <h3>{cat.name}</h3>
-            {total > 0 && (
-              <span className="muted small">
-                Tenés {owned.length} de {total}
-              </span>
-            )}
-          </div>
-          <p className="muted small">{cat.hint}</p>
-          {error && <p className="form-error">{error}</p>}
-
-          <div className={`col-grid col-${cat.id}`} role="radiogroup" aria-label={cat.name}>
-            {cat.none && (
-              <button className="col-item" role="radio" aria-checked={chosen === null} disabled={busy} onClick={() => choose(null)}>
-                <span className="col-random" aria-hidden="true">
-                  —
+        {cat.consumable ? (
+          <Consumables cat={cat} />
+        ) : (
+          <section className="settings-block">
+            <div className="col-head">
+              <h3>{cat.name}</h3>
+              {total > 0 && (
+                <span className="muted small">
+                  Tenés {owned.length} de {total}
                 </span>
-                <b>{cat.none}</b>
-              </button>
-            )}
-            {cat.random && owned.length > 1 && (
-              <button className="col-item" role="radio" aria-checked={chosen === RANDOM} disabled={busy} onClick={() => choose(RANDOM)}>
-                <RandomPreview />
-                <b>Aleatoria</b>
-                <span className="muted small">Una distinta en cada partida</span>
-              </button>
-            )}
-            {owned.map((it) => (
-              <button
-                key={it.id}
-                className="col-item"
-                role="radio"
-                aria-checked={chosen === it.id}
-                disabled={busy}
-                onClick={() => (cat.id === 'voices' && chosen === it.id ? speak(it.id, { type: 'call', call: 'truco' }) : choose(it.id))}
-              >
-                <Preview category={cat.id} id={it.id} />
-                <b>{it.name}</b>
-                {it.hint && <span className="muted small">{it.hint}</span>}
-                {chosen === it.id && <span className="col-check">En uso</span>}
-              </button>
-            ))}
-          </div>
+              )}
+            </div>
+            <p className="muted small">{cat.hint}</p>
+            {error && <p className="form-error">{error}</p>}
 
-          {cat.id === 'voices' && <p className="muted small">Tocá una voz para elegirla y escucharla.</p>}
-        </section>
+            <div className={`col-grid col-${cat.id}`} role="radiogroup" aria-label={cat.name}>
+              {cat.none && (
+                <button className="col-item" role="radio" aria-checked={chosen === null} disabled={busy} onClick={() => choose(null)}>
+                  <span className="col-random" aria-hidden="true">
+                    —
+                  </span>
+                  <b>{cat.none}</b>
+                </button>
+              )}
+              {cat.random && owned.length > 1 && (
+                <button className="col-item" role="radio" aria-checked={chosen === RANDOM} disabled={busy} onClick={() => choose(RANDOM)}>
+                  <RandomPreview />
+                  <b>Aleatoria</b>
+                  <span className="muted small">Una distinta en cada partida</span>
+                </button>
+              )}
+              {owned.map((it) => (
+                <button
+                  key={it.id}
+                  className="col-item"
+                  role="radio"
+                  aria-checked={chosen === it.id}
+                  disabled={busy}
+                  onClick={() => (cat.id === 'voices' && chosen === it.id ? speak(it.id, { type: 'call', call: 'truco' }) : choose(it.id))}
+                >
+                  <Preview category={cat.id} id={it.id} />
+                  <b>{it.name}</b>
+                  {it.hint && <span className="muted small">{it.hint}</span>}
+                  {chosen === it.id && <span className="col-check">En uso</span>}
+                </button>
+              ))}
+            </div>
+
+            {cat.id === 'voices' && <p className="muted small">Tocá una voz para elegirla y escucharla.</p>}
+          </section>
+        )}
         {onShop && (
           <button className="btn btn-ghost col-to-shop" onClick={onShop}>
             <Icon name="shop" size={20} strokeWidth={1.9} /> ¿Querés más? Andá a la tienda

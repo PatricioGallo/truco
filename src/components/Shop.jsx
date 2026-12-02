@@ -53,7 +53,16 @@ export default function Shop({ profile, onBack, onCollection }) {
     load()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const owns = (kind, id) => items.some((i) => i.kind === kind && i.item_id === id)
+  const owns = (kind, id) => kind !== 'consumables' && items.some((i) => i.kind === kind && i.item_id === id)
+  const [stock, setStock] = useState({}) // consumibles guardados
+  const loadStock = () =>
+    api
+      .myConsumables()
+      .then((rows) => setStock(Object.fromEntries(rows.map((r) => [r.item_id, r.qty]))))
+      .catch(() => {})
+  useEffect(() => {
+    loadStock()
+  }, [])
   const itemOf = (kind, id) => CATEGORIES.find((c) => c.id === kind)?.items.find((it) => it.id === id)
   const isOffer = (kind, id) => offer && offer.kind === kind && offer.item_id === id
   /** Lo que se paga: oferta del día, oferta puesta a mano o el precio normal. */
@@ -67,8 +76,14 @@ export default function Shop({ profile, onBack, onCollection }) {
       const r = await api.buyItem(s.kind, s.item_id)
       setBalance(r.balance)
       setBuying(null)
-      setMsg({ ok: true, text: `¡Listo! ${it.name} ya está en tu colección.` })
-      await load()
+      setMsg({
+        ok: true,
+        text:
+          s.kind === 'consumables'
+            ? `¡Listo! Compraste ${it.name}. Activalo desde tu colección, en Consumibles.`
+            : `¡Listo! ${it.name} ya está en tu colección.`,
+      })
+      await Promise.all([load(), loadStock()])
     } catch (e) {
       setMsg({ ok: false, text: e.message })
     } finally {
@@ -182,6 +197,9 @@ export default function Shop({ profile, onBack, onCollection }) {
                           {it.hint && <span className="muted small">{it.hint}</span>}
                           {!owns(s.kind, s.item_id) && <Price price={s.price} offer={costOf(s)} />}
                           <BuyButton s={s} />
+                          {s.kind === 'consumables' && stock[s.item_id] > 0 && (
+                            <span className="muted small">Tenés {stock[s.item_id]}</span>
+                          )}
                         </div>
                       )
                     })}

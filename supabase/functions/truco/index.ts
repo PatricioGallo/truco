@@ -161,6 +161,31 @@ async function save(room: any, prev: number | null, extraViews: { user_id: strin
   await syncLobby(room)
   if (room.status === 'playing') await notifyTurn(room)
   if (room.status === 'finished' && room.visibility === 'public') await applyRanking(room)
+  if (room.status === 'finished') await awardOnline(room)
+}
+
+/**
+ * Trucoins al terminar una partida online (las calcula la base, una sola vez por sala):
+ * ganan los del equipo ganador, y algo menos los que perdieron. Los que abandonaron, nada.
+ */
+async function awardOnline(room: any) {
+  try {
+    const winner = room.match?.winner
+    if (room.fake || winner === null || winner === undefined) return
+    const rows = room.seats
+      .map((s: any, i: number) => (s.type === 'user' && !s.bot && !s.left ? { user_id: s.userId, won: i % 2 === winner } : null))
+      .filter(Boolean)
+    if (!rows.length) return
+    const { error } = await admin.rpc('truco_award_online', {
+      p_room: room.id,
+      p_rows: rows,
+      p_public: room.visibility === 'public',
+      p_players: room.players,
+    })
+    if (error) console.error('trucoins', error)
+  } catch (e) {
+    console.error('trucoins', e)
+  }
 }
 
 /**
