@@ -177,7 +177,7 @@ export async function changePassword(username, current, next) {
   u.password = next
   save(d)
 }
-export const DEFAULT_SETTINGS = { country: null, private_profile: false, notify_invites: true, notify_friends: true }
+export const DEFAULT_SETTINGS = { country: null, private_profile: false, notify_invites: true, notify_friends: true, notify_turn: true, notify_news: true }
 export async function getSettings(userId) {
   await net()
   return { ...DEFAULT_SETTINGS, ...db().settings?.[userId] }
@@ -192,6 +192,10 @@ export async function saveSettings(userId, patch) {
 }
 export async function pushSubscribe() {}
 export async function pushUnsubscribe() {}
+export async function pushBroadcast() {
+  return { ok: true, configured: false, sent: 0 }
+}
+export async function setAway() {}
 export async function pushTest() {
   return { ok: true }
 }

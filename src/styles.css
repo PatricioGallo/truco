@@ -1209,6 +1209,7 @@ html { background: var(--wood); }
 }
 .install-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; }
 .install-icon { width: 46px; height: 46px; border-radius: 12px; box-shadow: 0 2px 6px rgb(0 0 0 / 0.3); }
+.push-banner-icon { display: grid; place-items: center; background: var(--brass); color: var(--wood); flex: none; }
 .install-text { display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
 .install-text span { font-size: 0.85rem; color: var(--ink-soft); }
 .install-actions { display: flex; gap: 8px; }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import Icon from './Icon.jsx'
-import { platform, isStandalone, isIosSafari, canPromptInstall, onInstallAvailable, promptInstall } from '../pwa.js'
+import { platform, isStandalone, isIosSafari, canPromptInstall, onInstallAvailable, promptInstall, pushStatus, enablePush } from '../pwa.js'
 
 const DISMISS_KEY = 'truco.installDismissedAt'
 const REMIND_AFTER = 3 * 24 * 60 * 60 * 1000 // vuelve a aparecer a los 3 días
@@ -137,6 +137,79 @@ export default function InstallBanner() {
             {open ? 'Ocultar pasos' : '¿Cómo la instalo?'}
           </button>
         )}
+        <button className="btn btn-ghost btn-small" onClick={dismiss}>
+          Ahora no
+        </button>
+      </div>
+    </section>
+  )
+}
+
+const PUSH_DISMISS_KEY = 'truco.pushBannerDismissedAt'
+const PUSH_REMIND_AFTER = 7 * 24 * 60 * 60 * 1000 // vuelve a aparecer a la semana
+
+/**
+ * Con la app instalada en el celular: si los avisos están apagados, ofrece activarlos con un toque.
+ * (En iPhone solo se pueden pedir con la app instalada.)
+ */
+export function PushBanner() {
+  const [status, setStatus] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return Date.now() - Number(localStorage.getItem(PUSH_DISMISS_KEY) || 0) < PUSH_REMIND_AFTER
+    } catch {
+      return false
+    }
+  })
+  const show = !hidden && platform() !== 'desktop' && isStandalone()
+  useEffect(() => {
+    if (show) pushStatus().then(setStatus).catch(() => setStatus('unsupported'))
+  }, [show])
+  if (!show || status !== 'off') return null
+
+  const dismiss = () => {
+    try {
+      localStorage.setItem(PUSH_DISMISS_KEY, String(Date.now()))
+    } catch {
+      /* sin storage */
+    }
+    setHidden(true)
+  }
+  const enable = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      await enablePush()
+      setStatus('on')
+    } catch (e) {
+      setError(e.message)
+      if (Notification.permission === 'denied') setStatus('denied')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="install-banner" role="region" aria-label="Activar avisos">
+      <div className="install-head">
+        <span className="install-icon push-banner-icon">
+          <Icon name="bell" size={26} strokeWidth={1.9} />
+        </span>
+        <span className="install-text">
+          <b>Activá los avisos</b>
+          <span>Te avisamos cuando te invitan, te agregan de amigo o te toca jugar, aunque tengas la app cerrada.</span>
+        </span>
+        <button className="notif-close" onClick={dismiss} aria-label="Ahora no">
+          ×
+        </button>
+      </div>
+      {error && <p className="form-error">{error}</p>}
+      <div className="install-actions">
+        <button className="btn btn-primary btn-small" onClick={enable} disabled={busy}>
+          {busy ? 'Activando…' : 'Activar avisos'}
+        </button>
         <button className="btn btn-ghost btn-small" onClick={dismiss}>
           Ahora no
         </button>

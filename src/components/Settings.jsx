@@ -363,6 +363,20 @@ function Notifications({ profile, settings, onSettings }) {
         disabled={busy}
         onChange={toggle('notify_friends')}
       />
+      <Switch
+        label="Te toca jugar"
+        hint="Si en una partida online te toca y tenés la app cerrada o en segundo plano."
+        checked={settings.notify_turn !== false}
+        disabled={busy}
+        onChange={toggle('notify_turn')}
+      />
+      <Switch
+        label="Novedades del Trucazo"
+        hint="Avisos generales: torneos, cosas nuevas en la app."
+        checked={settings.notify_news !== false}
+        disabled={busy}
+        onChange={toggle('notify_news')}
+      />
       {status === 'on' && (
         <button
           className="btn btn-ghost btn-small"

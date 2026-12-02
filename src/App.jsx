@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as api from '@api'
 import { legalActions } from './engine/game.js'
 import { useLocalMatch, savedLocalMatch } from './useLocalMatch.js'
@@ -20,7 +20,7 @@ import PlayerProfile, { PlayerHeader, StatsGrid, usePlayerStats, ProfileExtras }
 import Settings from './components/Settings.jsx'
 import Admin from './components/Admin.jsx'
 import { startVisits, setPlaying } from './visits.js'
-import InstallBanner from './components/InstallBanner.jsx'
+import InstallBanner, { PushBanner } from './components/InstallBanner.jsx'
 import { useNotifications, Toast, Bell } from './components/Notifications.jsx'
 
 const LOCAL_NAMES = { 2: ['Vos', 'La compu'], 4: ['Vos', 'Compu 1', 'Compañero', 'Compu 2'] }
@@ -104,8 +104,25 @@ function Splash() {
   )
 }
 
+/** Partida que pidió abrir un aviso (?sala=...). La saca de la dirección. */
+function takeRoomLink() {
+  const id = new URLSearchParams(window.location.search).get('sala')
+  if (id) window.history.replaceState(null, '', window.location.pathname)
+  return id
+}
+
 function Main({ profile, setProfile }) {
-  const [screen, setScreen] = useState({ name: 'home' })
+  const [screen, setScreen] = useState(() => {
+    const roomId = takeRoomLink()
+    return roomId ? { name: 'room', roomId } : { name: 'home' }
+  })
+  // Tocaron un aviso con la app ya abierta: va a esa partida
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return
+    const onMessage = (e) => e.data?.type === 'open-room' && e.data.roomId && setScreen({ name: 'room', roomId: e.data.roomId })
+    navigator.serviceWorker.addEventListener('message', onMessage)
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage)
+  }, [])
   // Recién registrado: se guarda la voz que salió del formulario
   useEffect(() => {
     const v = takePendingVoice()
@@ -188,6 +205,22 @@ function Main({ profile, setProfile }) {
       unsub()
     }
   }, [profile.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // "Te toca": si la app queda en segundo plano con una partida online en juego, el servidor avisa
+  const playingRef = useRef(false)
+  playingRef.current = Object.values(rooms).some((r) => r.status === 'playing')
+  useEffect(() => {
+    let marked = true // por si quedó una marca de antes (la app se cerró sin volver)
+    const sync = () => {
+      const away = document.visibilityState === 'hidden' && playingRef.current
+      if (away === marked) return
+      marked = away
+      api.setAway(profile.id, away).catch(() => {})
+    }
+    sync()
+    document.addEventListener('visibilitychange', sync)
+    return () => document.removeEventListener('visibilitychange', sync)
+  }, [profile.id])
+
   // Al volver a la lista de partidas, se actualiza
   useEffect(() => {
     if (screen.name === 'online' || screen.name === 'home') reloadRooms()
@@ -475,6 +508,7 @@ function Home({ profile, friends, rooms, local, onCpu, onOnline, onRanking, onOp
       </div>
 
       <InstallBanner />
+      <PushBanner />
 
       {invites.length > 0 && (
         <section className="panel invites">

@@ -177,7 +177,7 @@ export async function changePassword(username, current, next) {
 }
 
 // ---------- Configuración ----------
-export const DEFAULT_SETTINGS = { country: null, private_profile: false, notify_invites: true, notify_friends: true }
+export const DEFAULT_SETTINGS = { country: null, private_profile: false, notify_invites: true, notify_friends: true, notify_turn: true, notify_news: true }
 
 /** Mi configuración del truco (privacidad, país y avisos). */
 export async function getSettings(userId) {
@@ -288,6 +288,13 @@ export const nudgeRoom = (roomId) => server('house', { roomId }).then((d) => d.v
 export const pushSubscribe = (subscription) => server('push_subscribe', { subscription })
 export const pushUnsubscribe = (endpoint) => server('push_unsubscribe', { endpoint })
 export const pushTest = () => server('push_test')
+/** Avisos generales a todos (solo administradores). Con onlyMe, una prueba a uno mismo. */
+export const pushBroadcast = (title, body, onlyMe = false) => server('push_broadcast', { title, body, onlyMe })
+/** La app quedó cerrada o en segundo plano (true) o volvió (false): para el aviso de "te toca". */
+export async function setAway(userId, away) {
+  if (away) await sb.from('truco_away').upsert({ user_id: userId, since: new Date().toISOString(), notified: false })
+  else await sb.from('truco_away').delete().eq('user_id', userId)
+}
 
 /** Mesas públicas esperando gente (las de la última media hora). */
 export async function openTables() {

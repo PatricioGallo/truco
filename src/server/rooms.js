@@ -62,6 +62,15 @@ export const invitedUserIds = (room) => room.seats.filter((s) => s.type === 'use
 export const humanUserIds = (room) => room.seats.filter((s) => s.type === 'user' && !s.bot).map((s) => s.userId)
 export const memberIds = (room) => room.seats.filter((s) => s.type === 'user' && s.joined).map((s) => s.userId)
 /** Asientos que juega la compu: los suyos y los de quien está ausente. */
+/** Personas que tienen que jugar o contestar ahora (para el aviso de "te toca"). */
+export function humansToAct(room) {
+  const m = room.match
+  if (room.status !== 'playing' || !m || m.winner !== null || m.hand?.finished) return []
+  return room.seats
+    .map((s, i) => (s.type === 'user' && !s.bot && !s.away && legalActions(m, i).length ? s.userId : null))
+    .filter(Boolean)
+}
+
 const isBot = (s) => s.type === 'cpu' || (s.type === 'user' && s.away)
 /** Jugador de la casa: para los demás es una persona más; juega solo, con demora de persona. */
 const isHouse = (s) => s.type === 'user' && Boolean(s.bot) && !s.away

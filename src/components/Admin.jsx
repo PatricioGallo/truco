@@ -747,8 +747,73 @@ const TABS = [
   ['usuarios', 'users', 'Usuarios'],
   ['estadisticas', 'chart', 'Estadísticas'],
   ['tareas', 'tasks', 'Tareas'],
+  ['avisos', 'bell', 'Avisos'],
 ]
 const TAB_KEY = 'truco.adminTab'
+
+// =============== Avisos generales ===============
+/** Manda una notificación push a todos los que tienen los avisos activados (y no apagaron las novedades). */
+function NewsTab() {
+  const [form, setForm] = useState({ title: '', body: '' })
+  const [busy, setBusy] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [msg, setMsg] = useState('')
+  const [error, setError] = useState('')
+  const set = (k) => (e) => (setForm((f) => ({ ...f, [k]: e.target.value })), setConfirming(false), setMsg(''))
+  const ready = form.title.trim() && form.body.trim()
+  const send = async (onlyMe) => {
+    setBusy(true)
+    setError('')
+    setMsg('')
+    try {
+      const r = await api.pushBroadcast(form.title.trim(), form.body.trim(), onlyMe)
+      if (r?.configured === false) throw new Error('El servidor todavía no tiene configurado el envío de avisos.')
+      if (onlyMe) setMsg(r.sent ? 'Te mandamos la prueba: fijate en tu celular.' : 'No tenés los avisos activados en ningún celular.')
+      else {
+        setMsg(`Aviso enviado a ${num(r.sent)} ${r.sent === 1 ? 'celular' : 'celulares'}.`)
+        setForm({ title: '', body: '' })
+      }
+      setConfirming(false)
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section className="settings-block">
+      <h3>Aviso a todos</h3>
+      <p className="muted small">
+        Les llega como notificación a todos los que activaron los avisos, aunque tengan la app cerrada. Quien apagó
+        "Novedades del Trucazo" no lo recibe.
+      </p>
+      <label className="field">
+        <span>Título</span>
+        <input value={form.title} onChange={set('title')} maxLength={60} placeholder="¡Torneo este sábado!" />
+      </label>
+      <label className="field">
+        <span>Mensaje</span>
+        <textarea value={form.body} onChange={set('body')} rows={3} maxLength={200} placeholder="Anotate desde la app…" />
+      </label>
+      {error && <p className="form-error">{error}</p>}
+      {msg && <p className="muted small">{msg}</p>}
+      <div className="sheet-actions">
+        <button className="btn btn-ghost btn-small" disabled={!ready || busy} onClick={() => send(true)}>
+          Probar conmigo
+        </button>
+        {confirming ? (
+          <button className="btn btn-danger btn-small" disabled={busy} onClick={() => send(false)}>
+            {busy ? 'Mandando…' : '¿Seguro? Mandar a todos'}
+          </button>
+        ) : (
+          <button className="btn btn-primary btn-small" disabled={!ready || busy} onClick={() => setConfirming(true)}>
+            Mandar a todos
+          </button>
+        )}
+      </div>
+    </section>
+  )
+}
 
 /** Administración: usuarios, estadísticas y tareas. Solo la ven los administradores (lo controla la base). */
 export default function Admin({ profile, onBack, onOpenPlayer }) {
@@ -786,6 +851,7 @@ export default function Admin({ profile, onBack, onOpenPlayer }) {
         {tab === 'usuarios' && <UsersTab profile={profile} onOpenPlayer={onOpenPlayer} />}
         {tab === 'estadisticas' && <StatsTab />}
         {tab === 'tareas' && <TasksTab />}
+        {tab === 'avisos' && <NewsTab />}
       </div>
     </main>
   )

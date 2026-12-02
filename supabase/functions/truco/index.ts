@@ -33,9 +33,10 @@ import {
   finishRoom,
   humanUserIds,
   seatOf,
+  humansToAct,
 } from './server/rooms.js'
 import { rateRoom, levelOf, rankingDay, rivalPairs, pairLimitSkip, pairsToCount } from './server/ranking.js'
-import { sendPush } from './push.ts'
+import { sendPush, broadcastPush } from './push.ts'
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -75,6 +76,7 @@ async function notifyStarted(room: any, actorId: string) {
     title: '¡Arrancó la partida!',
     body: room.players === 2 ? 'Ya están los dos: a jugar el mano a mano.' : 'Se llenó la mesa de a cuatro: a jugar.',
     tag: room.id,
+    url: `./?sala=${room.id}`,
   })
 }
 
@@ -87,7 +89,30 @@ async function notifyJoined(room: any, joinerId: string) {
     title: full ? 'Tu mesa está llena' : 'Se sumó alguien a tu mesa',
     body: `${await nameOf(joinerId)} se sentó. Entrá a ver su nivel y arrancá la partida o sacalo.`,
     tag: room.id,
+    url: `./?sala=${room.id}`,
   })
+}
+
+/**
+ * "Te toca": avisa a quien tiene que jugar si tiene la app cerrada o en segundo plano
+ * (la app lo anota en truco_away). Una sola vez por cada vez que se va: al volver se borra la marca.
+ */
+async function notifyTurn(room: any) {
+  try {
+    const ids = humansToAct(room)
+    if (!ids.length) return
+    const { data } = await admin.from('truco_away').update({ notified: true }).in('user_id', ids).eq('notified', false).select('user_id')
+    const away = (data ?? []).map((r: any) => r.user_id)
+    if (!away.length) return
+    await sendPush(admin, away, 'turn', {
+      title: '¡Te toca!',
+      body: 'Tenés 30 segundos para jugar; si no, la compu juega por vos.',
+      tag: `turn-${room.id}`,
+      url: `./?sala=${room.id}`,
+    })
+  } catch (e) {
+    console.error('aviso te toca', e)
+  }
 }
 
 /** El token ya lo validó Supabase antes de llegar acá (verify_jwt): solo leemos el usuario. */
@@ -134,6 +159,7 @@ async function save(room: any, prev: number | null, extraViews: { user_id: strin
     if (gone.length) await admin.from('truco_views').delete().eq('room_id', room.id).in('user_id', gone)
   }
   await syncLobby(room)
+  if (room.status === 'playing') await notifyTurn(room)
   if (room.status === 'finished' && room.visibility === 'public') await applyRanking(room)
 }
 
@@ -487,6 +513,7 @@ Deno.serve(async (req) => {
                     ? `${who} te eligió de compañero en una mesa de a cuatro`
                     : `${who} te invitó a ${players === 2 ? 'un mano a mano' : 'jugar de a cuatro'}`,
                 tag: room.id,
+                url: `./?sala=${room.id}`,
               })
             }
             return json({ view: viewForUser(room, userId) })
@@ -511,6 +538,7 @@ Deno.serve(async (req) => {
             title: 'Te invitaron a jugar',
             body: `${await nameOf(userId)} te eligió de compañero en una mesa de a cuatro`,
             tag: body.roomId,
+            url: `./?sala=${body.roomId}`,
           })
         }
         return res
@@ -609,6 +637,21 @@ Deno.serve(async (req) => {
       case 'push_test':
         await sendPush(admin, [userId], 'test', { title: 'Trucazo', body: '¡Listo! Las notificaciones funcionan en este celular.' })
         return json({ ok: true, configured: Boolean(Deno.env.get('VAPID_PRIVATE_KEY')) })
+
+      case 'push_broadcast': {
+        // Avisos generales: solo administradores. Con onlyMe, una prueba a uno mismo.
+        const { data: isAdmin } = await admin.from('truco_admins').select('user_id').eq('user_id', userId).maybeSingle()
+        if (!isAdmin) return json({ error: 'Solo para administradores' }, 403)
+        const title = String(body.title ?? '').trim().slice(0, 60)
+        const text = String(body.body ?? '').trim().slice(0, 200)
+        if (!title || !text) throw new UserError('Faltan el título o el mensaje del aviso.')
+        const payload = { title, body: text, tag: `news-${Date.now()}` }
+        if (body.onlyMe) {
+          const sent = await sendPush(admin, [userId], 'test', payload)
+          return json({ ok: true, configured: Boolean(Deno.env.get('VAPID_PRIVATE_KEY')), sent })
+        }
+        return json({ ok: true, ...(await broadcastPush(admin, payload)) })
+      }
 
       case 'dismiss':
         await admin.from('truco_views').delete().eq('room_id', body.roomId).eq('user_id', userId)

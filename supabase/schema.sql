@@ -1056,3 +1056,24 @@ as $$
 $$;
 revoke execute on function public.truco_friend_count(uuid) from public, anon;
 grant execute on function public.truco_friend_count(uuid) to authenticated;
+
+-- ================= Avisos: "te toca" y novedades =================
+alter table public.truco_settings add column if not exists notify_turn boolean not null default true;
+alter table public.truco_settings add column if not exists notify_news boolean not null default true;
+
+-- Quién tiene la app cerrada o en segundo plano durante una partida (para avisarle que le toca).
+-- La app anota y borra su propia fila; el servidor marca notified para avisar una sola vez.
+create table if not exists public.truco_away (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  since timestamptz not null default now(),
+  notified boolean not null default false
+);
+alter table public.truco_away enable row level security;
+drop policy if exists "ver mi ausencia" on public.truco_away;
+create policy "ver mi ausencia" on public.truco_away for select using (auth.uid() = user_id);
+drop policy if exists "anotar mi ausencia" on public.truco_away;
+create policy "anotar mi ausencia" on public.truco_away for insert with check (auth.uid() = user_id);
+drop policy if exists "cambiar mi ausencia" on public.truco_away;
+create policy "cambiar mi ausencia" on public.truco_away for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "borrar mi ausencia" on public.truco_away;
+create policy "borrar mi ausencia" on public.truco_away for delete using (auth.uid() = user_id);

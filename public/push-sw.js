@@ -26,8 +26,11 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       const open = list.find((c) => c.url.startsWith(self.registration.scope))
-      if (open) return open.focus()
-      return self.clients.openWindow(url)
+      if (!open) return self.clients.openWindow(url)
+      // La app ya estaba abierta: que vaya a la partida del aviso (si tiene una)
+      const roomId = new URL(url).searchParams.get('sala')
+      if (roomId) open.postMessage({ type: 'open-room', roomId })
+      return open.focus()
     })
   )
 })
