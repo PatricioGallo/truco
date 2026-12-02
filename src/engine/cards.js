@@ -35,6 +35,19 @@ export function envidoPoints(cards) {
   return best
 }
 
+/** Las cartas que forman el envido (las dos del mismo palo, o la más alta si no hay par). */
+export function envidoCards(cards) {
+  let best = { pts: -1, cards: [] }
+  for (const suit of SUITS) {
+    const same = cards.filter((c) => c.suit === suit).sort((a, b) => envidoValue(b) - envidoValue(a))
+    if (!same.length) continue
+    const pick = same.slice(0, 2)
+    const pts = pick.length === 2 ? 20 + envidoValue(pick[0]) + envidoValue(pick[1]) : envidoValue(pick[0])
+    if (pts > best.pts) best = { pts, cards: pick }
+  }
+  return best.cards
+}
+
 /** ¿Tiene flor? (las tres cartas del mismo palo) */
 export const hasFlor = (cards) => cards.length === 3 && cards.every((c) => c.suit === cards[0].suit)
 

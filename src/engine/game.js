@@ -2,7 +2,7 @@
 // Todo el estado es JSON plano: sirve igual en el celular y en el servidor.
 // `apply` nunca modifica el estado recibido: devuelve uno nuevo.
 
-import { newDeck, shuffle, cardId, parseCard, rank, envidoPoints, hasFlor, florPoints } from './cards.js'
+import { newDeck, shuffle, cardId, parseCard, rank, envidoPoints, envidoCards, hasFlor, florPoints } from './cards.js'
 
 export const teamOf = (seat) => seat % 2
 const other = (team) => 1 - team
@@ -253,10 +253,10 @@ function advanceDeclare(m) {
     points[t] = Math.max(points[t] ?? -1, pts)
   }
   m.log.push({ t: 'envido', points, winner })
+  // Como en la mesa de verdad: al final solo muestra el que ganó el envido, y solo las cartas del envido
   h.showdown = true
-  h.showSeats = Object.entries(d.said)
-    .filter(([, pts]) => pts !== null)
-    .map(([seat]) => Number(seat))
+  h.showKind = 'envido'
+  h.showSeats = [d.best.seat]
   h.envido.done = true
   h.pending = null
   addPoints(m, winner, envidoAcceptedValue(m, h.envido.chain, winner), 'envido')
@@ -275,8 +275,10 @@ function resolveFlor(m, outcome) {
   } else if (outcome === 'accept') {
     const { winner, best } = compareTeams(m, (s) => (hasFlor(cardsOf(m, s)) ? florPoints(cardsOf(m, s)) : -1))
     m.log.push({ t: 'flor', points: best, winner })
+    // Muestra su flor solo el equipo que ganó
     h.showdown = true
-    h.showSeats = [...Array(m.config.players).keys()].filter((s) => hasFlor(cardsOf(m, s)))
+    h.showKind = 'flor'
+    h.showSeats = seatsOfTeam(m, winner).filter((s) => hasFlor(cardsOf(m, s)))
     addPoints(m, winner, last === 'contraflor_resto' ? faltaPoints(m, winner) : 6, 'flor')
   } else if (outcome === 'reject') {
     addPoints(m, h.pending.byTeam, chain.length === 2 ? 4 : 6, 'flor')
@@ -506,12 +508,18 @@ export function viewFor(match, seat) {
   const m = clone(match)
   if (!m.hand) return m
   const h = m.hand
-  // Las cartas ajenas no jugadas solo se muestran al final si hubo envido o flor querido
-  // Al final se muestran las cartas de quienes cantaron sus puntos (los que dijeron "son buenas", no)
+  // Las cartas ajenas solo se muestran al final, y solo las de quien ganó el envido (las dos del envido)
+  // o la flor querida (las tres)
   const reveal = (s) => h.finished && h.showdown && (h.showSeats ?? []).includes(s)
+  const shown = (s) => {
+    const c = h.initial[s]
+    if (h.showKind !== 'envido') return c
+    const keep = envidoCards(c.map(parseCard)).map(cardId)
+    return c.filter((id) => keep.includes(id))
+  }
   // De a cuatro, las cartas del compañero se pueden ver (tocándolas en la mesa)
   const mine = (s) => s === seat || (m.config.players === 4 && s === (seat + 2) % 4)
   h.cards = h.cards.map((c, s) => (mine(s) ? c : c.map(() => null)))
-  h.initial = h.initial.map((c, s) => (mine(s) || reveal(s) ? c : null))
+  h.initial = h.initial.map((c, s) => (mine(s) ? c : reveal(s) ? shown(s) : null))
   return m
 }

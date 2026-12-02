@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { rank, parseCard, envidoPoints, florPoints, hasFlor } from '../src/engine/cards.js'
+import { rank, parseCard, envidoPoints, florPoints, hasFlor, envidoCards } from '../src/engine/cards.js'
 import { createMatch, deal, apply, legalActions, handWinner, viewFor, faltaPoints } from '../src/engine/game.js'
 
 const C = (id) => parseCard(id)
@@ -299,4 +299,22 @@ test('miles de partidas al azar terminan sin errores', () => {
       }
     }
   }
+})
+
+test('al final solo se ven las cartas del envido de quien lo ganó', () => {
+  // 0 tiene 29 (4c, 5c), 1 tiene 33 (7e, 6e)
+  let m = fixed([['4c', '5c', '1e'], ['7e', '6e', '4o']])
+  m = call(m, 0, 'envido')
+  m = yes(m, 1)
+  ;[m] = sayPoints(m)
+  m = play(m, 0, '1e'); m = play(m, 1, '4o'); m = play(m, 0, '4c'); m = play(m, 1, '7e'); m = play(m, 1, '6e'); m = play(m, 0, '5c')
+  assert.equal(m.hand.finished, true)
+  assert.deepEqual(viewFor(m, 0).hand.initial[1], ['7e', '6e']) // sin el 4 de oro
+  assert.equal(viewFor(m, 1).hand.initial[0], null) // el que perdió el envido no muestra nada
+})
+
+test('las cartas del envido: el par del mismo palo, o la más alta si no hay par', () => {
+  const ids = (cs) => envidoCards(cs.map(C)).map((c) => `${c.num}${c.suit[0]}`)
+  assert.deepEqual(ids(['7e', '4o', '6e']), ['7e', '6e'])
+  assert.deepEqual(ids(['12e', '4o', '6c']), ['6c'])
 })

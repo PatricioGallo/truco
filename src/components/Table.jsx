@@ -497,7 +497,12 @@ function HandSummary({ m, me, names, rival, onNext }) {
         good: e.team === myTeam,
       })
   }
-  const revealed = m.hand.initial.map((c, s) => (s !== me && c ? { seat: s, cards: c } : null)).filter(Boolean)
+  // Solo se ven las cartas del envido (o la flor) de quien lo ganó; las demás no se muestran nunca
+  const h = m.hand
+  const revealed = (h.showdown ? (h.showSeats ?? []) : [])
+    .filter((s) => s !== me && h.initial[s])
+    .map((s) => ({ seat: s, cards: h.initial[s] }))
+  const revealedLabel = (seat) => `${h.showKind === 'flor' ? 'Flor' : 'Envido'} de ${names[seat]}`
   return (
     <div className="sheet-backdrop">
       <div className="sheet">
@@ -513,7 +518,7 @@ function HandSummary({ m, me, names, rival, onNext }) {
           <div className="revealed">
             {revealed.map((r) => (
               <div key={r.seat}>
-                <span className="muted">{names[r.seat]} tenía</span>
+                <span className="muted">{revealedLabel(r.seat)}</span>
                 <div className="revealed-cards">
                   {r.cards.map((id) => (
                     <Card key={id} id={id} size="sm" />
