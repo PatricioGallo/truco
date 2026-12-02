@@ -177,7 +177,7 @@ export async function changePassword(username, current, next) {
   u.password = next
   save(d)
 }
-export const DEFAULT_SETTINGS = { country: null, private_profile: false, notify_invites: true, notify_friends: true, notify_turn: true, notify_news: true }
+export const DEFAULT_SETTINGS = { country: null, private_profile: false, notify_invites: true, notify_friends: true, notify_turn: true, notify_news: true, notify_signups: true }
 export async function getSettings(userId) {
   await net()
   return { ...DEFAULT_SETTINGS, ...db().settings?.[userId] }

@@ -4,7 +4,7 @@
 
 export const VAPID_PUBLIC_KEY = 'BBGouHY2ycmG0xjmt-pOipVlrmWO6CltkfsPdJettHk5feu6x0dFo1pP9PJtXJ8PzB5KEGbRVzmpYFWIggb5j0U'
 
-type Kind = 'invites' | 'friends' | 'turn' | 'news' | 'test'
+type Kind = 'invites' | 'friends' | 'turn' | 'news' | 'signups' | 'test'
 
 // Qué opción de la configuración apaga cada tipo de aviso
 const SETTING: Record<string, string> = {
@@ -12,6 +12,7 @@ const SETTING: Record<string, string> = {
   friends: 'notify_friends',
   turn: 'notify_turn',
   news: 'notify_news',
+  signups: 'notify_signups',
 }
 type Payload = { title: string; body: string; tag?: string; url?: string }
 

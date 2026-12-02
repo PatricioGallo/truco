@@ -455,6 +455,27 @@ async function botsTick() {
   return { goal, realOpen, houseOpen: houseOpen.length, fakes: fakes.length, log }
 }
 
+/** Aviso a los administradores: se registró alguien nuevo (los de la casa no cuentan). */
+async function notifySignup(newId: string) {
+  if (!newId) return { ok: false }
+  const [{ data: p }, { data: bot }, { data: admins }, { count }] = await Promise.all([
+    admin.from('profiles').select('first_name, last_name, username').eq('id', newId).maybeSingle(),
+    admin.from('truco_bots').select('user_id').eq('user_id', newId).maybeSingle(),
+    admin.from('truco_admins').select('user_id'),
+    admin.from('profiles').select('id', { count: 'exact', head: true }),
+  ])
+  if (!p || bot) return { ok: true, skipped: true }
+  const name = [p.first_name, p.last_name].filter(Boolean).join(' ')
+  const who = name ? `${name} (@${p.username})` : `@${p.username}`
+  const sent = await sendPush(
+    admin,
+    (admins ?? []).map((a: any) => a.user_id).filter((id: string) => id !== newId),
+    'signups',
+    { title: 'Nuevo jugador', body: `${who} se registró.${count ? ` Ya son ${count}.` : ''}`, tag: `signup-${newId}` }
+  )
+  return { ok: true, sent }
+}
+
 /** La clave del trabajo programado (la guarda la base; solo la ve el servidor). */
 async function cronKeyOk(req: Request) {
   const given = req.headers.get('x-cron-key') ?? ''
@@ -471,6 +492,11 @@ Deno.serve(async (req) => {
     if (body?.op === 'bots_tick') {
       if (!(await cronKeyOk(req))) return json({ error: 'No autorizado' }, 403)
       return json(await botsTick())
+    }
+    if (body?.op === 'new_user') {
+      // Lo llama la base cuando se crea una cuenta: aviso a los administradores
+      if (!(await cronKeyOk(req))) return json({ error: 'No autorizado' }, 403)
+      return json(await notifySignup(String(body.userId ?? '')))
     }
     const userId = userIdFrom(req)
     if (!userId) return json({ error: 'Iniciá sesión para jugar online.' }, 401)

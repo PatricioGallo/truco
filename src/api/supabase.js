@@ -177,7 +177,7 @@ export async function changePassword(username, current, next) {
 }
 
 // ---------- Configuración ----------
-export const DEFAULT_SETTINGS = { country: null, private_profile: false, notify_invites: true, notify_friends: true, notify_turn: true, notify_news: true }
+export const DEFAULT_SETTINGS = { country: null, private_profile: false, notify_invites: true, notify_friends: true, notify_turn: true, notify_news: true, notify_signups: true }
 
 /** Mi configuración del truco (privacidad, país y avisos). */
 export async function getSettings(userId) {

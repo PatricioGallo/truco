@@ -321,6 +321,10 @@ const STATUS_TEXT = {
 
 function Notifications({ profile, settings, onSettings }) {
   const [status, setStatus] = useState('loading')
+  const [isAdmin, setIsAdmin] = useState(false)
+  useEffect(() => {
+    api.isAdmin().then(setIsAdmin).catch(() => {})
+  }, [profile.id])
   const { busy, msg, run, setMsg } = useSaving()
   const refresh = () => pushStatus().then(setStatus).catch(() => setStatus('unsupported'))
   useEffect(() => {
@@ -377,6 +381,15 @@ function Notifications({ profile, settings, onSettings }) {
         disabled={busy}
         onChange={toggle('notify_news')}
       />
+      {isAdmin && (
+        <Switch
+          label="Nuevos registros"
+          hint="Solo para administradores: cuando alguien se crea una cuenta."
+          checked={settings.notify_signups !== false}
+          disabled={busy}
+          onChange={toggle('notify_signups')}
+        />
+      )}
       {status === 'on' && (
         <button
           className="btn btn-ghost btn-small"

@@ -1077,3 +1077,35 @@ drop policy if exists "cambiar mi ausencia" on public.truco_away;
 create policy "cambiar mi ausencia" on public.truco_away for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 drop policy if exists "borrar mi ausencia" on public.truco_away;
 create policy "borrar mi ausencia" on public.truco_away for delete using (auth.uid() = user_id);
+
+-- ================= Aviso a los administradores: nuevo registro =================
+alter table public.truco_settings add column if not exists notify_signups boolean not null default true;
+
+-- Al crearse un perfil, la base le pide al servidor del truco que avise a los administradores.
+-- Si algo falla, el registro sigue igual (el aviso no es importante).
+create or replace function public.truco_notify_signup() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  begin
+    perform net.http_post(
+      url := 'https://piuqvrtqooqppcurueid.supabase.co/functions/v1/truco',
+      headers := jsonb_build_object(
+        'Content-Type', 'application/json',
+        'Authorization', 'Bearer sb_publishable_pGTOCLWitz928WEb9lTfIQ_44rVgLTh',
+        'apikey', 'sb_publishable_pGTOCLWitz928WEb9lTfIQ_44rVgLTh',
+        'x-region', 'us-west-2',
+        'x-cron-key', (select value from public.truco_config where key = 'cron_key')
+      ),
+      body := jsonb_build_object('op', 'new_user', 'userId', new.id),
+      timeout_milliseconds := 10000
+    );
+  exception when others then
+    null;
+  end;
+  return new;
+end;
+$$;
+revoke execute on function public.truco_notify_signup() from public, anon, authenticated;
+drop trigger if exists truco_notify_signup on public.profiles;
+create trigger truco_notify_signup after insert on public.profiles
+  for each row execute function public.truco_notify_signup();
