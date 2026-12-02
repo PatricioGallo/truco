@@ -241,6 +241,19 @@ html:has(.screen-game), body:has(.screen-game) { overflow: hidden; }
 .score-name { display: flex; flex-direction: column; align-items: center; font-size: 0.64rem; line-height: 1.1; color: var(--text-dim); white-space: nowrap; }
 .score-name b { color: var(--text); font-family: 'Alfa Slab One', serif; font-weight: 400; font-size: 1.2rem; line-height: 1.05; }
 .is-us .score-name b { color: var(--brass-2); }
+.score-avatar { position: relative; flex: none; display: flex; }
+.score-avatar .avatar { border-radius: 50%; }
+.score-avatar .mano-tag {
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0 4px;
+  font-size: 0.5rem;
+  line-height: 1.4;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+}
 .score-meta { margin-left: auto; display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .scoreboard .chip-icon { flex-shrink: 0; padding: 0; width: 32px; height: 32px; border-radius: 50%; }
 .scoreboard .chip-chat { justify-content: center; padding: 0; width: 32px; height: 32px; border-radius: 50%; }
@@ -286,6 +299,13 @@ html:has(.screen-game), body:has(.screen-game) { overflow: hidden; }
 .scoreboard .fosforos { display: grid; grid-template-columns: repeat(3, 14px); gap: 1px 2px; min-height: 0; }
 .scoreboard .fosforos > span { display: block; line-height: 0; }
 .scoreboard .fosforos > .fosforos-zero { display: none; }
+/* En el celular no entran los palitos junto a las fotos: queda solo el número */
+@media (max-width: 719px) {
+  .scoreboard .fosforos { display: none; }
+  /* sin palitos sobra lugar: cada equipo ocupa su mitad, centrado, con la foto un poco separada */
+  .score-team { flex: 1; justify-content: center; gap: 10px; }
+  .score-team + .score-team { padding-left: 10px; }
+}
 .fosforo-group { width: 22px; height: 22px; }
 .fosforo-buenas { margin-left: 6px; padding-left: 6px; border-left: 1px dashed rgb(255 255 255 / 0.25); }
 .scoreboard .fosforo-group { width: 14px; height: 14px; display: block; }
@@ -333,6 +353,8 @@ html:has(.screen-game), body:has(.screen-game) { overflow: hidden; }
   transition: box-shadow 0.2s ease;
 }
 .seat-name.team-us { color: var(--brass-2); }
+.seat-name.has-avatar { display: inline-flex; align-items: center; gap: 8px; padding-left: 4px; }
+.seat-name.has-avatar .avatar { border-radius: 50%; }
 .seat.is-turn .seat-name { box-shadow: 0 0 0 2px var(--brass-2), 0 0 12px rgb(227 196 120 / 0.5); }
 
 /* Cartas del rival: en abanico, con el dorso de la baraja */
@@ -384,6 +406,8 @@ html:has(.screen-game), body:has(.screen-game) { overflow: hidden; }
 .trick .from-right { --ox: calc(var(--tw) * 0.15); --rot: 8deg; }
 .players-4 .seat-left .seat-name,
 .players-4 .seat-right .seat-name { font-size: 0.85rem; padding: 3px 10px; }
+.players-4 .seat-left .seat-name.has-avatar,
+.players-4 .seat-right .seat-name.has-avatar { padding-left: 3px; gap: 6px; }
 @supports not (container-type: size) {
   .trick { --tw: 66px; }
   .players-4 .trick { --tw: 52px; }

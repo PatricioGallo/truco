@@ -122,6 +122,11 @@ export default function OnlineRoom({ room, profile, people, onBack, onGone = onB
     return s.away ? `${name} (compu)` : name
   })
 
+  // Foto de cada asiento (la compu muestra su inicial)
+  const profiles = room.seats.map((s, i) =>
+    i === room.mySeat ? profile : s.type === 'user' ? people[s.userId] ?? { username: '?' } : s.type === 'cpu' ? { username: 'compu' } : null,
+  )
+
   // Globitos con lo que dicen los demás (a partir del registro de la mano)
   const log = room.match?.log ?? []
   const handNo = room.match?.handNo
@@ -344,6 +349,7 @@ export default function OnlineRoom({ room, profile, people, onBack, onGone = onB
         mesa={mesaFromId(room.id)}
         actions={actions}
         names={names}
+        profiles={profiles}
         bubbles={bubbles}
         chatBubbles={chat.bubbles}
         headerExtra={

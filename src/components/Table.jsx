@@ -3,17 +3,20 @@ import { teamOf, TRUCO_NAMES, myEnvidoPoints } from '../engine/game.js'
 import Card, { preloadCards, peekFlight, takeFlight } from './Card.jsx'
 import MyHand from './MyHand.jsx'
 import Icon from './Icon.jsx'
-import { useVoicesEnabled } from '../voices.js'
+import { useVoicesEnabled, hasFemaleVoice, playCardSound } from '../voices.js'
 import Fosforos from './Fosforos.jsx'
 import MesaDecor from './MesaDecor.jsx'
 import { MESAS_CLARAS, isMesa } from '../mesas.js'
 
 const TRUCO_LABEL = { 2: 'Truco', 3: 'Retruco', 4: 'Vale cuatro' }
 import TurnTimer from './TurnTimer.jsx'
+import Avatar from './Avatar.jsx'
 import { BUTTON_TEXT, CALL_TEXT, REASON_TEXT } from '../texts.js'
 
-/** Cómo se nombra a cada lado: mano a mano es "Vos" y "Él"; de a cuatro, "Nosotros" y "Ellos". */
-const teamName = (players, us) => (players === 2 ? (us ? 'Vos' : 'Él') : us ? 'Nosotros' : 'Ellos')
+/** Cómo se nombra a cada lado: mano a mano es "Vos" y "Él" (o "Ella"); de a cuatro, "Nosotros" y "Ellos". */
+const teamName = (players, us, rival = 'Él') => (players === 2 ? (us ? 'Vos' : rival) : us ? 'Nosotros' : 'Ellos')
+/** "Ella" si el rival (mano a mano) usa voz de mujer; si no, "Él". */
+const rivalWord = (profiles, me) => (hasFemaleVoice(profiles?.[1 - me]) ? 'Ella' : 'Él')
 
 /** Posición en la mesa de cada asiento, vista desde `me`. */
 function position(seat, me, n) {
@@ -36,7 +39,25 @@ function pendingText(h, names) {
 
 const END_PAUSE_MS = 1500
 
-export default function Table({ view, me, actions, names, bubbles, chatBubbles = {}, headerExtra, onAct, onNextHand, onRestart, onQuit, onBack, timer, matchExtra, mesa: mesaProp, ask }) {
+export default function Table({
+  view,
+  me,
+  actions,
+  names,
+  profiles,
+  bubbles,
+  chatBubbles = {},
+  headerExtra,
+  onAct,
+  onNextHand,
+  onRestart,
+  onQuit,
+  onBack,
+  timer,
+  matchExtra,
+  mesa: mesaProp,
+  ask,
+}) {
   const mesa = isMesa(mesaProp) ? mesaProp : 'clasica'
   const m = view
   const h = m.hand
@@ -52,8 +73,12 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
   const otherCalls = calls.filter((a) => !['envido', 'real', 'falta'].includes(a.call))
   const responses = actions.filter((a) => ['accept', 'reject', 'achico', 'declare', 'buenas'].includes(a.type))
   const responseText = (a) =>
-    ({ accept: 'Quiero', reject: 'No quiero', achico: 'Me achico', buenas: 'Son buenas' })[a.type] ??
-    `Tengo ${myEnvidoPoints(m, me)}`
+    ({
+      accept: 'Quiero',
+      reject: 'No quiero',
+      achico: 'Me achico',
+      buenas: 'Son buenas',
+    })[a.type] ?? `Tengo ${myEnvidoPoints(m, me)}`
   const mazo = actions.find((a) => a.type === 'mazo')
 
   // De a cuatro: tocando las cartas de tu compañero, las ves por unos segundos
@@ -80,6 +105,17 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
     const t = setTimeout(() => setBigTanto((k) => (k === tantoKey ? null : k)), 4500)
     return () => clearTimeout(t)
   }, [tantoKey])
+  // Ruido de carta cayendo cada vez que alguien tira una (cuando termina de llegar a la mesa)
+  const playedKey = `${m.handNo}-${h.rounds.reduce((k, r) => k + r.plays.length, 0)}`
+  const lastPlayed = useRef(playedKey)
+  useEffect(() => {
+    const [prevHand, prevCount] = lastPlayed.current.split('-')
+    lastPlayed.current = playedKey
+    const [hand, count] = playedKey.split('-')
+    if (Number(count) <= (hand === prevHand ? Number(prevCount) : 0)) return
+    const t = setTimeout(playCardSound, 240)
+    return () => clearTimeout(t)
+  }, [playedKey])
   // Al terminar la mano se deja ver la última carta (y quién ganó la baza) antes del resultado
   const endKey = h.finished ? `${m.handNo}-${m.winner}` : null
   const [shownEnd, setShownEnd] = useState(endKey)
@@ -103,6 +139,7 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
   )
   // De a cuatro (celular y compu): cada uno deja sus cartas adelante suyo, en pilas
   const piles = n === 4
+  const rival = rivalWord(profiles, me)
   const sideName = (us) => (n === 2 ? (us ? 'Vos' : names[(me + 1) % 2]) : us ? 'Nosotros' : 'Ellos')
 
   return (
@@ -114,15 +151,26 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
             <Icon name="back" size={17} strokeWidth={2.4} />
           </button>
         )}
-        {[myTeam, 1 - myTeam].map((t) => (
-          <div key={t} className={`score-team ${t === myTeam ? 'is-us' : ''}`}>
-            <span className="score-name">
-              {teamName(n, t === myTeam)} <b>{m.score[t]}</b>
-              {t === myTeam && m.mano === me && <span className="mano-tag">mano</span>}
-            </span>
-            <Fosforos points={m.score[t]} target={m.config.target} />
-          </div>
-        ))}
+        {[myTeam, 1 - myTeam].map((t) => {
+          const face = t === myTeam ? profiles?.[me] : n === 2 ? profiles?.[1 - me] : null
+          const manoHere = t === myTeam && m.mano === me
+          return (
+            <div key={t} className={`score-team ${t === myTeam ? 'is-us' : ''}`}>
+              {/* Con foto, "mano" va como etiquetita sobre la foto: en la columna del nombre no entra */}
+              {face && (
+                <span className="score-avatar">
+                  <Avatar profile={face} size={32} />
+                  {manoHere && <span className="mano-tag">mano</span>}
+                </span>
+              )}
+              <span className="score-name">
+                {teamName(n, t === myTeam, rival)} <b>{m.score[t]}</b>
+                {manoHere && !face && <span className="mano-tag">mano</span>}
+              </span>
+              <Fosforos points={m.score[t]} target={m.config.target} />
+            </div>
+          )
+        })}
         <div className="score-meta">
           {headerExtra}
           <VoicesButton />
@@ -141,11 +189,15 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
                 <div className="seat-head">
                   <span className="seat-name-wrap">
                     {chatBubbles[seat] && (
-                      <span key={chatBubbles[seat].id} className={`chat-bubble chat-bubble-${pos} ${chatBubbles[seat].team ? 'is-team' : ''}`}>
+                      <span
+                        key={chatBubbles[seat].id}
+                        className={`chat-bubble chat-bubble-${pos} ${chatBubbles[seat].team ? 'is-team' : ''}`}
+                      >
                         <span>{chatBubbles[seat].text}</span>
                       </span>
                     )}
-                    <span className={`seat-name team-${teamOf(seat) === myTeam ? 'us' : 'them'}`}>
+                    <span className={`seat-name team-${teamOf(seat) === myTeam ? 'us' : 'them'} ${profiles?.[seat] ? 'has-avatar' : ''}`}>
+                      {profiles?.[seat] && <Avatar profile={profiles[seat]} size={n === 4 && pos !== 'top' ? 34 : 42} />}
                       {names[seat]}
                       {m.mano === seat && <span className="mano-tag">mano</span>}
                       {showTimer && seat === timerSeat && turnTimer(true)}
@@ -320,7 +372,7 @@ export default function Table({ view, me, actions, names, bubbles, chatBubbles =
 
       <MyHand cards={h.cards[me]} playable={plays} onPlay={(id) => onAct({ type: 'play', card: id })} />
 
-      {showEnd && m.winner === null && <HandSummary m={m} me={me} names={names} onNext={onNextHand} />}
+      {showEnd && m.winner === null && <HandSummary m={m} me={me} names={names} rival={rival} onNext={onNextHand} />}
       {showEnd && m.winner !== null && <MatchOver m={m} me={me} onRestart={onRestart} onQuit={onQuit} extra={matchExtra} />}
     </main>
   )
@@ -376,10 +428,7 @@ function FloatingControls({ show, openKey, children }) {
     if (s && !s.done) setCollapsed((c) => !c) // un toque: alterna
   }
   return (
-    <div
-      className={`table-controls ${show ? '' : 'is-leaving'} ${collapsed ? 'is-collapsed' : ''}`}
-      aria-hidden={!show || undefined}
-    >
+    <div className={`table-controls ${show ? '' : 'is-leaving'} ${collapsed ? 'is-collapsed' : ''}`} aria-hidden={!show || undefined}>
       <button
         type="button"
         className="controls-grip"
@@ -425,7 +474,7 @@ function VoicesButton() {
   )
 }
 
-function HandSummary({ m, me, names, onNext }) {
+function HandSummary({ m, me, names, rival, onNext }) {
   const myTeam = teamOf(me)
   const n = m.config.players
   const lines = []
@@ -433,14 +482,18 @@ function HandSummary({ m, me, names, onNext }) {
     if (e.t === 'envido' || e.t === 'flor') {
       lines.push({
         key: `${e.t}-d`,
-        text: `${e.t === 'envido' ? 'Envido' : 'Flor'}: ${teamName(n, true)} ${e.points[myTeam] ?? 'son buenas'}, ${teamName(n, false)} ${e.points[1 - myTeam] ?? 'son buenas'}`,
+        text: `${e.t === 'envido' ? 'Envido' : 'Flor'}: ${teamName(n, true)} ${e.points[myTeam] ?? 'son buenas'}, ${teamName(n, false, rival)} ${e.points[1 - myTeam] ?? 'son buenas'}`,
       })
     }
-    if (e.t === 'decided') lines.push({ key: 'decided', text: 'Ya no se podía dar vuelta: la mano estaba definida' })
+    if (e.t === 'decided')
+      lines.push({
+        key: 'decided',
+        text: 'Ya no se podía dar vuelta: la mano estaba definida',
+      })
     if (e.t === 'points')
       lines.push({
         key: `${e.reason}-${e.team}-${lines.length}`,
-        text: `+${e.points} ${teamName(n, e.team === myTeam)} por ${REASON_TEXT[e.reason] ?? e.reason}`,
+        text: `+${e.points} ${teamName(n, e.team === myTeam, rival)} por ${REASON_TEXT[e.reason] ?? e.reason}`,
         good: e.team === myTeam,
       })
   }
@@ -448,7 +501,7 @@ function HandSummary({ m, me, names, onNext }) {
   return (
     <div className="sheet-backdrop">
       <div className="sheet">
-        <h2>{`Mano para ${teamName(n, m.hand.result.team === myTeam).toLowerCase()}`}</h2>
+        <h2>{`Mano para ${teamName(n, m.hand.result.team === myTeam, rival).toLowerCase()}`}</h2>
         <ul className="summary">
           {lines.map((l) => (
             <li key={l.key} className={l.good === undefined ? 'muted' : l.good ? 'good' : 'bad'}>

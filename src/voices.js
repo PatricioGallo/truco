@@ -76,6 +76,8 @@ export const SEX_OPTIONS = [
   ['hombre', 'Hombre'],
   ['otro', 'Otro'],
 ]
+/** Si eligió (o le tocó al registrarse como mujer) una voz de mujer: para decirle "Ella" en la mesa. */
+export const hasFemaleVoice = (profile) => FEMALE.includes(profile?.truco_voice)
 export const voiceForSex = (sex) => pick(sex === 'mujer' ? FEMALE : sex === 'hombre' ? MALE : VOICE_IDS)
 
 // Entre que se crea la cuenta y se carga el perfil, la voz elegida espera acá
@@ -248,4 +250,57 @@ export function useVoicesEnabled() {
     return () => listeners.delete(setOn)
   }, [])
   return [on, setVoicesEnabled]
+}
+
+// ---------- Ruido de carta ----------
+// Una carta que cae sobre el paño: un roce corto de papel (ruido filtrado) y un golpecito
+// grave y muy suave. Se arma en el momento, sin archivos; varía apenas para que no suene a copia.
+let noiseBuffer = null
+export function playCardSound() {
+  if (!enabled) return
+  const c = getCtx()
+  if (!c || c.state !== 'running') return
+  try {
+    const t = c.currentTime + 0.005
+    const vary = 0.9 + Math.random() * 0.2
+    if (!noiseBuffer) {
+      const len = Math.floor(c.sampleRate * 0.12)
+      noiseBuffer = c.createBuffer(1, len, c.sampleRate)
+      const d = noiseBuffer.getChannelData(0)
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1
+    }
+    const out = c.createGain()
+    out.gain.value = 0.35
+    out.connect(c.destination)
+
+    // Roce del papel
+    const noise = c.createBufferSource()
+    noise.buffer = noiseBuffer
+    const band = c.createBiquadFilter()
+    band.type = 'bandpass'
+    band.frequency.value = 2400 * vary
+    band.Q.value = 0.8
+    const nGain = c.createGain()
+    nGain.gain.setValueAtTime(0.0001, t)
+    nGain.gain.exponentialRampToValueAtTime(0.5, t + 0.004)
+    nGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.09)
+    noise.connect(band).connect(nGain).connect(out)
+    noise.start(t)
+    noise.stop(t + 0.12)
+
+    // Golpecito sobre el paño
+    const thump = c.createOscillator()
+    thump.type = 'sine'
+    thump.frequency.setValueAtTime(170 * vary, t)
+    thump.frequency.exponentialRampToValueAtTime(80, t + 0.06)
+    const tGain = c.createGain()
+    tGain.gain.setValueAtTime(0.0001, t)
+    tGain.gain.exponentialRampToValueAtTime(0.35, t + 0.003)
+    tGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.07)
+    thump.connect(tGain).connect(out)
+    thump.start(t)
+    thump.stop(t + 0.08)
+  } catch {
+    /* sin audio */
+  }
 }
