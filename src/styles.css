@@ -1286,6 +1286,8 @@ html { background: var(--wood); }
 }
 .settings-tabs button span { font-size: 1.2rem; line-height: 1; }
 .settings-tabs button[aria-selected='true'] { background: var(--cream); color: var(--ink); }
+.settings-tabs:has(> :nth-child(6)) { grid-template-columns: repeat(6, 1fr); }
+@media (max-width: 479px) { .settings-tabs:has(> :nth-child(6)) { grid-template-columns: repeat(3, 1fr); } }
 .settings-panel { display: flex; flex-direction: column; gap: 14px; animation: dialog-in-plain 0.2s ease both; }
 
 /* Íconos propios (en lugar de emojis) */
@@ -1439,6 +1441,16 @@ html { background: var(--wood); }
 .task-sheet .field { color: var(--ink-soft); }
 .task-sheet .field input, .task-sheet .field select { background: #fff; color: var(--ink); border-color: rgb(122 100 80 / 0.4); }
 .task-delete { color: var(--red); }
+/* Reportes de errores */
+.report-who { display: flex; align-items: center; gap: 10px; text-align: left; }
+.report-who b { display: block; }
+.report-msg { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.report-device { color: var(--text-dim); font-size: 0.75rem; overflow-wrap: anywhere; }
+.report-card .task-main { cursor: default; }
+.report-actions { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid rgb(255 255 255 / 0.07); }
+.report-actions button { padding: 9px 4px; font-size: 0.8rem; font-weight: 800; color: var(--text-dim); }
+.report-actions button + button { border-left: 1px solid rgb(255 255 255 / 0.07); }
+.report-actions button.is-danger { color: #ffb4a8; }
 .task-delete-confirm { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: rgb(194 58 46 / 0.1); }
 /* Encabezado con el botón de administrar: un poco más compacto para que entre el título */
 .home-top { gap: 8px; }

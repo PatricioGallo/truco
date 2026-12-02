@@ -412,6 +412,22 @@ export async function deleteTask(id) {
   check(await sb.from('truco_tasks').delete().eq('id', id))
 }
 
+// ---------- Reportes de errores ----------
+/** Manda un reporte. Quién lo manda lo anota la base; solo lo leen los administradores. */
+export async function sendReport(message, context = {}) {
+  const user = (await sb.auth.getUser()).data.user
+  check(await sb.from('truco_reports').insert({ user_id: user?.id, message: message.trim(), context }))
+}
+export async function listReports() {
+  return check(await sb.from('truco_reports').select('*').order('created_at', { ascending: false }).limit(500))
+}
+export async function setReportStatus(id, status) {
+  return check(await sb.from('truco_reports').update({ status }).eq('id', id).select().single())
+}
+export async function deleteReport(id) {
+  check(await sb.from('truco_reports').delete().eq('id', id))
+}
+
 // ---------- Chat de la partida (solo lo ven los de la mesa: lo controla la base) ----------
 export async function chatMessages(roomId) {
   return check(

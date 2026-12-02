@@ -1109,3 +1109,54 @@ revoke execute on function public.truco_notify_signup() from public, anon, authe
 drop trigger if exists truco_notify_signup on public.profiles;
 create trigger truco_notify_signup after insert on public.profiles
   for each row execute function public.truco_notify_signup();
+
+-- ---------- Reportes de errores (los mandan los jugadores, los leen los administradores) ----------
+create table if not exists public.truco_reports (
+  id bigint generated always as identity primary key,
+  user_id uuid references public.profiles (id) on delete set null default auth.uid(),
+  message text not null check (length(btrim(message)) between 3 and 2000),
+  context jsonb not null default '{}'::jsonb, -- dispositivo, pantalla y versión: para reproducir el error
+  status text not null default 'nuevo' check (status in ('nuevo', 'resuelto')),
+  created_at timestamptz not null default now()
+);
+create index if not exists truco_reports_created on public.truco_reports (created_at desc);
+alter table public.truco_reports enable row level security;
+
+drop policy if exists "jugadores reportan errores" on public.truco_reports;
+create policy "jugadores reportan errores" on public.truco_reports for insert to authenticated with check (user_id = auth.uid());
+drop policy if exists "admins ven los reportes" on public.truco_reports;
+create policy "admins ven los reportes" on public.truco_reports for select to authenticated using (truco_is_admin());
+drop policy if exists "admins marcan los reportes" on public.truco_reports;
+create policy "admins marcan los reportes" on public.truco_reports for update to authenticated using (truco_is_admin()) with check (truco_is_admin());
+drop policy if exists "admins borran los reportes" on public.truco_reports;
+create policy "admins borran los reportes" on public.truco_reports for delete to authenticated using (truco_is_admin());
+
+-- Quién reporta lo anota la base, y cada uno puede mandar hasta 10 por hora (contra el spam)
+create or replace function public.truco_reports_guard()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+begin
+  if tg_op = 'INSERT' then
+    new.user_id := auth.uid();
+    new.status := 'nuevo';
+    new.created_at := now();
+    if (select count(*) from truco_reports where user_id = auth.uid() and created_at > now() - interval '1 hour') >= 10 then
+      raise exception 'Mandaste muchos reportes seguidos. Probá de nuevo en un rato.';
+    end if;
+  else
+    -- Los administradores solo cambian el estado
+    new.user_id := old.user_id;
+    new.message := old.message;
+    new.context := old.context;
+    new.created_at := old.created_at;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists truco_reports_guard on public.truco_reports;
+create trigger truco_reports_guard
+before insert or update on public.truco_reports
+for each row execute function public.truco_reports_guard();

@@ -742,11 +742,172 @@ function TasksTab() {
   )
 }
 
+// =============== Reportes de errores ===============
+/** Resumen corto del dispositivo: "Android · Chrome · app instalada · 412x915" */
+function deviceText(c = {}) {
+  const ua = c.userAgent ?? ''
+  const os = /iPhone|iPad|iPod/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : null
+  const browser = /Edg\//.test(ua) ? 'Edge' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /FxiOS|Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : null
+  return [os, browser, c.installed ? 'app instalada' : c.userAgent ? 'navegador' : null, c.screen].filter(Boolean).join(' · ')
+}
+
+const REPORT_FILTERS = [
+  ['nuevo', 'Nuevos'],
+  ['resuelto', 'Resueltos'],
+  ['todos', 'Todos'],
+]
+
+function ReportsTab({ onOpenPlayer }) {
+  const [reports, setReports] = useState(null)
+  const [people, setPeople] = useState({})
+  const [error, setError] = useState('')
+  const [msg, setMsg] = useState('')
+  const [filter, setFilter] = useState('nuevo')
+  const [deleting, setDeleting] = useState(null)
+
+  useEffect(() => {
+    api
+      .listReports()
+      .then(async (rs) => {
+        setReports(rs)
+        const ids = [...new Set(rs.map((r) => r.user_id).filter(Boolean))]
+        const ps = await api.profilesByIds(ids).catch(() => [])
+        setPeople(Object.fromEntries(ps.map((p) => [p.id, p])))
+      })
+      .catch((e) => setError(e.message))
+  }, [])
+
+  const counts = useMemo(() => {
+    const c = { nuevo: 0, resuelto: 0, todos: reports?.length ?? 0 }
+    for (const r of reports ?? []) c[r.status]++
+    return c
+  }, [reports])
+  const shown = (reports ?? []).filter((r) => filter === 'todos' || r.status === filter)
+  const replace = (r) => setReports((rs) => rs.map((x) => (x.id === r.id ? r : x)))
+
+  const toggle = async (r) => {
+    setError('')
+    try {
+      replace(await api.setReportStatus(r.id, r.status === 'nuevo' ? 'resuelto' : 'nuevo'))
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+  const toTask = async (r) => {
+    setError('')
+    setMsg('')
+    try {
+      const who = r.user_id && people[r.user_id] ? displayName(people[r.user_id]) : 'un jugador'
+      const first = r.message.split('\n')[0].trim()
+      const t = await api.saveTask({
+        title: first.length > 80 ? `${first.slice(0, 79)}…` : first,
+        description: [
+          r.message,
+          '',
+          `Reportado por ${who} el ${fmtDateTime(r.created_at)} (reporte #${r.id}).`,
+          `Dispositivo: ${deviceText(r.context)}`,
+        ].join('\n'),
+        kind: 'issue',
+      })
+      setMsg(`Se creó la tarea #${t.id} en Tareas.`)
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+  const remove = async (r) => {
+    setError('')
+    try {
+      await api.deleteReport(r.id)
+      setReports((rs) => rs.filter((x) => x.id !== r.id))
+      setDeleting(null)
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
+  if (!reports) return error ? <p className="form-error">{error}</p> : <p className="muted">Cargando reportes…</p>
+
+  return (
+    <>
+      <div className="task-filters" role="tablist" aria-label="Filtrar reportes">
+        {REPORT_FILTERS.map(([v, l]) => (
+          <button key={v} role="tab" aria-selected={filter === v} onClick={() => setFilter(v)}>
+            {l} <span>{counts[v]}</span>
+          </button>
+        ))}
+      </div>
+      {error && <p className="form-error">{error}</p>}
+      {msg && <p className="muted small">{msg}</p>}
+
+      {shown.length === 0 ? (
+        <p className="muted center">{reports.length ? 'No hay reportes con este filtro.' : 'Todavía nadie reportó errores.'}</p>
+      ) : (
+        <ul className="task-list">
+          {shown.map((r) => {
+            const p = r.user_id ? people[r.user_id] : null
+            return (
+              <li key={r.id} className={`task-card report-card ${r.status === 'resuelto' ? 'is-finalizado' : ''}`}>
+                <div className="task-main">
+                  {p ? (
+                    <button className="report-who" onClick={() => onOpenPlayer(p.id)} title="Ver perfil">
+                      <Avatar profile={p} size={36} />
+                      <span>
+                        <b>{displayName(p)}</b>
+                        <span className="muted small">
+                          @{p.username} · {fmtDateTime(r.created_at)} ({ago(r.created_at)})
+                        </span>
+                      </span>
+                    </button>
+                  ) : (
+                    <span className="report-who">
+                      <Avatar profile={{ username: '?' }} size={36} />
+                      <span>
+                        <b>{r.user_id ? 'Jugador' : 'Cuenta borrada'}</b>
+                        <span className="muted small">
+                          {fmtDateTime(r.created_at)} ({ago(r.created_at)})
+                        </span>
+                      </span>
+                    </span>
+                  )}
+                  <p className="report-msg">{r.message}</p>
+                  {deviceText(r.context) && (
+                    <span className="report-device" title={r.context?.userAgent}>
+                      {deviceText(r.context)} · #{r.id}
+                    </span>
+                  )}
+                </div>
+                {deleting === r.id ? (
+                  <div className="report-actions">
+                    <button onClick={() => setDeleting(null)}>No</button>
+                    <button className="is-danger" onClick={() => remove(r)}>
+                      Sí, borrar
+                    </button>
+                    <span />
+                  </div>
+                ) : (
+                  <div className="report-actions">
+                    <button onClick={() => toggle(r)}>{r.status === 'nuevo' ? 'Resuelto' : 'Reabrir'}</button>
+                    <button onClick={() => toTask(r)}>Pasar a tarea</button>
+                    <button className="is-danger" onClick={() => setDeleting(r.id)}>
+                      Borrar
+                    </button>
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </>
+  )
+}
+
 // =============== Pantalla ===============
 const TABS = [
   ['usuarios', 'users', 'Usuarios'],
   ['estadisticas', 'chart', 'Estadísticas'],
   ['tareas', 'tasks', 'Tareas'],
+  ['reportes', 'bug', 'Reportes'],
   ['avisos', 'bell', 'Avisos'],
 ]
 const TAB_KEY = 'truco.adminTab'
@@ -851,6 +1012,7 @@ export default function Admin({ profile, onBack, onOpenPlayer }) {
         {tab === 'usuarios' && <UsersTab profile={profile} onOpenPlayer={onOpenPlayer} />}
         {tab === 'estadisticas' && <StatsTab />}
         {tab === 'tareas' && <TasksTab />}
+        {tab === 'reportes' && <ReportsTab onOpenPlayer={onOpenPlayer} />}
         {tab === 'avisos' && <NewsTab />}
       </div>
     </main>

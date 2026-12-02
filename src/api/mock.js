@@ -591,6 +591,30 @@ export async function deleteTask(id) {
   save(d)
 }
 
+// ---------- Reportes de errores (modo de prueba) ----------
+export async function sendReport(message, context = {}) {
+  await net()
+  const d = db()
+  d.reports = d.reports ?? []
+  d.reports.unshift({ id: (d.reports[0]?.id ?? 0) + 1, user_id: session(), message: message.trim(), context, status: 'nuevo', created_at: new Date().toISOString() })
+  save(d)
+}
+export async function listReports() {
+  return db().reports ?? []
+}
+export async function setReportStatus(id, status) {
+  const d = db()
+  const r = (d.reports ?? []).find((x) => x.id === id)
+  if (r) r.status = status
+  save(d)
+  return r
+}
+export async function deleteReport(id) {
+  const d = db()
+  d.reports = (d.reports ?? []).filter((r) => r.id !== id)
+  save(d)
+}
+
 // ---------- Chat de la partida (modo de prueba) ----------
 const chatListeners = new Map()
 function pushChat(roomId, userId, text, team = null) {

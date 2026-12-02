@@ -505,6 +505,56 @@ function SoundSettings({ profile, onProfile }) {
   )
 }
 
+// ---------- Reportar un error ----------
+/** Datos del dispositivo que ayudan a reproducir el error (no incluye nada personal). */
+function reportContext() {
+  return {
+    userAgent: navigator.userAgent,
+    screen: `${window.innerWidth}x${window.innerHeight}`,
+    installed: window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true,
+    url: location.href,
+    lang: navigator.language,
+  }
+}
+
+function ReportBug() {
+  const [text, setText] = useState('')
+  const { busy, msg, run, setMsg } = useSaving()
+  const [sent, setSent] = useState(false)
+  const ready = text.trim().length >= 3
+  const send = (e) => {
+    e.preventDefault()
+    run(async () => {
+      await api.sendReport(text, reportContext())
+      setText('')
+      setSent(true)
+    }, '¡Gracias! Nos llegó tu reporte y lo vamos a revisar.')
+  }
+  return (
+    <form className="settings-block" onSubmit={send}>
+      <h3>Reportar un error</h3>
+      <p className="muted small">
+        ¿Algo no anduvo bien? Contanos qué pasó y qué estabas haciendo (por ejemplo: "en una partida online, al cantar envido se trabó la
+        pantalla"). Junto con tu mensaje nos llega el tipo de celular o navegador, para poder encontrarlo.
+      </p>
+      <label className="field">
+        <span>¿Qué pasó?</span>
+        <textarea
+          value={text}
+          onChange={(e) => (setText(e.target.value), sent && (setSent(false), setMsg('')))}
+          rows={5}
+          maxLength={2000}
+          placeholder="Contanos el error…"
+        />
+      </label>
+      {msg && <p className={sent ? 'muted small' : 'form-error'}>{msg}</p>}
+      <button className="btn btn-primary" disabled={!ready || busy}>
+        {busy ? 'Mandando…' : 'Mandar reporte'}
+      </button>
+    </form>
+  )
+}
+
 /** Configuración completa de la cuenta. */
 const TABS = [
   ['perfil', 'user', 'Perfil'],
@@ -512,6 +562,7 @@ const TABS = [
   ['privacidad', 'lock', 'Privacidad'],
   ['avisos', 'bell', 'Avisos'],
   ['app', 'install', 'App'],
+  ['ayuda', 'bug', 'Ayuda'],
 ]
 const TAB_KEY = 'truco.settingsTab'
 
@@ -587,6 +638,7 @@ export default function Settings({ profile, onProfile, onBack }) {
           )}
           {tab === 'privacidad' && <Privacy profile={profile} settings={settings} onSettings={onSettings} />}
           {tab === 'avisos' && <Notifications profile={profile} settings={settings} onSettings={onSettings} />}
+          {tab === 'ayuda' && <ReportBug />}
           {tab === 'app' && <SoundSettings profile={profile} onProfile={onProfile} />}
           {tab === 'app' && (
             <section className="settings-block">
