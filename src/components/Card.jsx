@@ -1,8 +1,16 @@
 // Naipe de la baraja española (dibujos de Basquetteur, CC BY-SA 3.0; ver public/naipes/LICENCIA.txt).
 import { parseCard } from '../engine/cards.js'
+import { deckPath } from '../collection.js'
 
 const FIGURES = { 10: 'Sota', 11: 'Caballo', 12: 'Rey' }
-const src = (name) => `${import.meta.env.BASE_URL}naipes/${name}.webp`
+// La baraja de la partida (colección): la mesa la elige antes de dibujar las cartas
+let deckDir = 'naipes'
+export function setDeck(id) {
+  const dir = deckPath(id)
+  if (dir !== deckDir) loaded.length = 0 // otra baraja: hay que precargarla de nuevo
+  deckDir = dir
+}
+const src = (name, dir = deckDir) => `${import.meta.env.BASE_URL}${dir}/${name}.webp`
 
 // Todas las cartas se cargan y decodifican de antemano: así una carta nueva en la mesa
 // se ve enseguida, sin un instante en blanco mientras se carga la imagen
@@ -33,11 +41,12 @@ export function takeFlight(id) {
 }
 
 /** Carta boca arriba (`id`) o boca abajo (`id` = null). */
-export default function Card({ id, size = 'md', onClick, disabled, highlight, className = '', style, innerRef }) {
+export default function Card({ id, size = 'md', onClick, disabled, highlight, className = '', style, innerRef, deck }) {
+  const dir = deck ? deckPath(deck) : deckDir // `deck`: para mostrar una baraja puntual (ej.: en la colección)
   if (!id) {
     return (
       <span ref={innerRef} className={`card card-${size} card-back ${className}`} style={style} aria-label="Carta boca abajo">
-        <img src={src('dorso')} alt="" draggable="false" />
+        <img src={src('dorso', dir)} alt="" draggable="false" />
       </span>
     )
   }
@@ -53,7 +62,7 @@ export default function Card({ id, size = 'md', onClick, disabled, highlight, cl
       disabled={onClick ? disabled : undefined}
       aria-label={label}
     >
-      <img src={src(id)} alt="" draggable="false" />
+      <img src={src(id, dir)} alt="" draggable="false" />
     </Tag>
   )
 }

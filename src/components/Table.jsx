@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { teamOf, TRUCO_NAMES, myEnvidoPoints } from '../engine/game.js'
-import Card, { preloadCards, peekFlight, takeFlight } from './Card.jsx'
+import Card, { preloadCards, peekFlight, takeFlight, setDeck } from './Card.jsx'
 import MyHand from './MyHand.jsx'
 import Icon from './Icon.jsx'
 import { useVoicesEnabled, hasFemaleVoice, playCardSound } from '../voices.js'
@@ -59,11 +59,13 @@ export default function Table({
   mesa: mesaProp,
   ask,
   coach = false,
+  deck = null,
 }) {
+  setDeck(deck) // la baraja de esta partida (antes de dibujar cualquier carta)
   const mesa = isMesa(mesaProp) ? mesaProp : 'clasica'
   const m = view
   const h = m.hand
-  useEffect(preloadCards, [])
+  useEffect(preloadCards, [deck])
   const n = m.config.players
   const myTeam = teamOf(me)
   const plays = actions.filter((a) => a.type === 'play').map((a) => a.card)

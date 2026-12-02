@@ -1160,3 +1160,29 @@ drop trigger if exists truco_reports_guard on public.truco_reports;
 create trigger truco_reports_guard
 before insert or update on public.truco_reports
 for each row execute function public.truco_reports_guard();
+
+-- ---------- Colección (voces, barajas, mesas, diálogos y stickers) ----------
+-- Lo que eligió cada jugador. Lo ven todos (así en una mesa online se usa la mesa y la baraja del anfitrión).
+-- { "voice": "random" | null, "deck": "<id>" | "random", "mesa": "<id>" | "random", "dialog": "<id>" | null, "stickers": "<id>" | null }
+alter table public.profiles add column if not exists truco_collection jsonb not null default '{}'::jsonb;
+alter table public.profiles drop constraint if exists profiles_truco_collection_check;
+alter table public.profiles add constraint profiles_truco_collection_check
+  check (jsonb_typeof(truco_collection) = 'object' and octet_length(truco_collection::text) <= 500);
+
+-- Ítems que se ganan o se regalan (los que tienen todos vienen con la app y no se guardan acá).
+-- Solo los carga el servidor o un administrador; cada jugador ve los suyos.
+create table if not exists public.truco_items (
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  kind text not null check (kind in ('voices', 'decks', 'mesas', 'dialogs', 'stickers')),
+  item_id text not null check (length(item_id) between 1 and 40),
+  source text check (length(source) <= 80), -- de dónde salió: "escalera", "regalo", "torneo"…
+  created_at timestamptz not null default now(),
+  primary key (user_id, kind, item_id)
+);
+alter table public.truco_items enable row level security;
+drop policy if exists "ver mis items" on public.truco_items;
+create policy "ver mis items" on public.truco_items for select to authenticated using (user_id = auth.uid() or truco_is_admin());
+drop policy if exists "admins regalan items" on public.truco_items;
+create policy "admins regalan items" on public.truco_items for insert to authenticated with check (truco_is_admin());
+drop policy if exists "admins sacan items" on public.truco_items;
+create policy "admins sacan items" on public.truco_items for delete to authenticated using (truco_is_admin());

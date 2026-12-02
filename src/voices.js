@@ -49,12 +49,17 @@ export function voiceFile(a) {
  * Voz de un jugador: la que eligió o le tocó al registrarse. Si no tiene (entró con Google),
  * una fija según su id, así todos lo escuchan igual.
  */
-export function voiceOf(profile, fallbackId = profile?.id) {
+export function voiceOf(profile, fallbackId = profile?.id, salt = null) {
   const v = profile?.truco_voice
+  // Eligió "aleatoria" en la colección: una por partida (`salt` = id de la sala), la misma para todos
+  if (salt && profile?.truco_collection?.voices === 'random') return hashVoice(`${fallbackId}:${salt}`)
   if (isVoice(v)) return v
   if (!fallbackId) return 'tomas'
+  return hashVoice(fallbackId)
+}
+function hashVoice(key) {
   let h = 0
-  for (const ch of String(fallbackId)) h = (h * 31 + ch.charCodeAt(0)) | 0
+  for (const ch of String(key)) h = (h * 31 + ch.charCodeAt(0)) | 0
   return VOICE_IDS[Math.abs(h) % VOICE_IDS.length]
 }
 

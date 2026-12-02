@@ -12,7 +12,7 @@ import { useRoomChat, ChatButton, ChatPanel } from './Chat.jsx'
 import Avatar from './Avatar.jsx'
 import { rememberKicked } from './OnlineHome.jsx'
 import { LevelBadge, RatingResult } from './Ranking.jsx'
-import { mesaFromId } from '../mesas.js'
+import { roomLooks } from '../collection.js'
 import Icon from './Icon.jsx'
 
 /** Sala online: espera de jugadores y mesa. `room` es mi vista (llega en tiempo real). */
@@ -27,8 +27,8 @@ export default function OnlineRoom({ room, profile, people, onBack, onGone = onB
   const [quitting, setQuitting] = useState(false) // cartel de "¿Abandonar la partida?"
   // Las jugadas que llegan juntas (la compu por alguien) se muestran de a una
   const staged = useStagedMatch(room.match)
-  const voiceKey = room.seats.map((s) => (s.userId ? voiceOf(people[s.userId], s.userId) : '')).join()
-  useEffect(() => preloadVoices([voiceOf(profile), ...voiceKey.split(',').filter(Boolean)]), [voiceKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const voiceKey = room.seats.map((s) => (s.userId ? voiceOf(people[s.userId], s.userId, room.id) : '')).join()
+  useEffect(() => preloadVoices([voiceOf(profile, profile.id, room.id), ...voiceKey.split(',').filter(Boolean)]), [voiceKey]) // eslint-disable-line react-hooks/exhaustive-deps
   // Chat de la partida: mensajes y globitos arriba del nombre de quien habla
   // De a cuatro con un compañero de verdad (no la compu), también se puede hablar solo con él
   const partnerSeat = room.players === 4 && room.mySeat >= 0 ? (room.mySeat + 2) % 4 : -1
@@ -122,6 +122,9 @@ export default function OnlineRoom({ room, profile, people, onBack, onGone = onB
     return s.away ? `${name} (compu)` : name
   })
 
+  // Mesa y baraja: las de quien creó la sala (si eligió "aleatoria", salen del id de la sala)
+  const looks = roomLooks(room.hostId === profile.id ? profile : people[room.hostId], room.id)
+
   // Foto de cada asiento (la compu muestra su inicial)
   const profiles = room.seats.map((s, i) =>
     i === room.mySeat ? profile : s.type === 'user' ? people[s.userId] ?? { username: '?' } : s.type === 'cpu' ? { username: 'compu' } : null,
@@ -140,7 +143,7 @@ export default function OnlineRoom({ room, profile, people, onBack, onGone = onB
       const mine = e.seat === room.mySeat
       const s = room.seats[e.seat]
       // Tu voz ya sonó al apretar el botón; el globito sí se muestra también para vos
-      if (!mine) speak(voiceOf(s?.userId ? people[s.userId] : null, s?.userId ?? `asiento-${e.seat}`), e)
+      if (!mine) speak(voiceOf(s?.userId ? people[s.userId] : null, s?.userId ?? `asiento-${e.seat}`, room.id), e)
       const text =
         e.t === 'call'
           ? actionText({ type: 'call', call: e.call })
@@ -313,7 +316,7 @@ export default function OnlineRoom({ room, profile, people, onBack, onGone = onB
   const match = optimistic?.version === room.version ? optimistic.match : staged.view
   const actions = busy || staged.staging ? [] : legalActions(match, room.mySeat)
   const send = (a) => {
-    speak(voiceOf(profile), a)
+    speak(voiceOf(profile, profile.id, room.id), a)
     // Mostrar la jugada al instante; el servidor confirma enseguida
     try {
       const next = apply(room.match, room.mySeat, a)
@@ -346,7 +349,8 @@ export default function OnlineRoom({ room, profile, people, onBack, onGone = onB
       <Table
         view={match}
         me={room.mySeat}
-        mesa={mesaFromId(room.id)}
+        mesa={looks.mesa}
+        deck={looks.deck}
         actions={actions}
         names={names}
         profiles={profiles}

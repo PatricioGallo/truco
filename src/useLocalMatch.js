@@ -6,8 +6,8 @@ import { chooseAction } from './engine/ai.js'
 import { actionText } from './texts.js'
 import { TURN_MS } from './server/rooms.js'
 import { speak, botVoice, shuffledVoices, preloadVoices } from './voices.js'
-import { randomMesa } from './mesas.js'
 import { rivalById, pickLine, markBeaten } from './rivals.js'
+import { pickMesa, pickDeck, pickMyVoice } from './collection.js'
 
 const KEY = 'truco.local'
 const ME = 0
@@ -52,9 +52,10 @@ export const savedLocalMatch = () => load()
 
 /** Voz de cada asiento contra la compu: vos con la tuya; un rival de la escalera, con la suya; si no, una distinta por asiento. */
 const seatVoice = (seat, mine, match) => {
-  if (seat === ME) return mine
+  const me = match?.config.myVoice ?? mine // "aleatoria": la que salió para esta partida
+  if (seat === ME) return me
   const rival = rivalById(match?.config.rival)
-  return rival ? rival.voice : botVoice(seat, mine, match?.config.voices)
+  return rival ? rival.voice : botVoice(seat, me, match?.config.voices)
 }
 const RIVAL_SEAT = 1
 const TALK_MS = 5000 // lo que dura el globito con lo que dice el rival
@@ -302,7 +303,10 @@ export function newLocalMatch({ players = 2, target = 30, flor = true, level = '
     if (r.handicap?.start) m.score[teamOf(RIVAL_SEAT)] = r.handicap.start
     if (r.handicap?.turnMs) m.config.turnMs = r.handicap.turnMs
   }
-  m.config.mesa = randomMesa() // estética de la mesa: una al azar por partida
+  m.config.mesa = pickMesa() // la mesa que elegiste en la colección (o una al azar)
+  m.config.deck = pickDeck() // la baraja que elegiste
+  const myVoice = pickMyVoice() // si elegiste voz "aleatoria", una para esta partida
+  if (myVoice) m.config.myVoice = myVoice
   m.config.voices = shuffledVoices() // con qué voces canta la compu en esta partida
   return deal(m)
 }

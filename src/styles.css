@@ -927,6 +927,40 @@ html:has(.screen-game), body:has(.screen-game) { overflow: hidden; }
 .ladder-rival.is-beaten .ladder-state { color: #9fe0b5; }
 .cpu-tabs { grid-template-columns: 1fr 1fr; }
 .cpu-tabs:has(> :nth-child(3)) { grid-template-columns: repeat(3, 1fr); }
+/* Colección */
+.collection .settings-tabs button { font-size: 0.74rem; }
+.col-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.col-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media (min-width: 560px) { .col-grid { grid-template-columns: repeat(3, 1fr); } }
+.col-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 10px;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.06);
+  box-shadow: inset 0 0 0 1.5px rgb(201 162 75 / 0.18);
+  text-align: center;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+.col-item:active { transform: scale(0.98); }
+.col-item[aria-checked='true'] { background: rgb(201 162 75 / 0.18); box-shadow: inset 0 0 0 2.5px var(--brass-2); }
+.col-item b { font-size: 0.95rem; }
+.col-item .muted { font-size: 0.75rem; line-height: 1.2; }
+.col-check { position: absolute; top: 6px; right: 6px; padding: 1px 7px; border-radius: 999px; font-size: 0.65rem; font-weight: 800; background: var(--brass-2); color: var(--ink); }
+.col-voice, .col-random { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: rgb(0 0 0 / 0.3); color: var(--brass-2); box-shadow: inset 0 0 0 2px var(--brass); }
+.col-random { font-family: 'Alfa Slab One', serif; font-size: 1.8rem; }
+.col-deck { display: flex; justify-content: center; height: 64px; align-items: center; }
+.col-deck .card { --w: 38px; margin: 0 -6px; }
+.col-deck .card:nth-child(1) { transform: rotate(-10deg); }
+.col-deck .card:nth-child(3) { transform: rotate(10deg); }
+.col-mesa { display: block; width: 100%; height: 72px; border-radius: 12px; overflow: hidden; }
+.col-mesa .felt-decor { transform: scale(0.55); transform-origin: center; inset: -40%; }
+.col-mesas .col-random, .col-decks .col-random { height: 64px; width: 64px; }
+.col-soon { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 12px; background: rgb(255 255 255 / 0.05); color: var(--text-dim); font-size: 0.88rem; }
+.category-collection .category-icon { color: var(--brass-2); }
 /* Modo aprendiz en la mesa */
 .coach-tip { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 14px; background: rgb(46 125 79 / 0.22); box-shadow: inset 0 0 0 1.5px rgb(159 224 181 / 0.45); text-align: left; }
 .coach-tip p { margin: 0; font-size: 0.88rem; line-height: 1.3; color: var(--text); }

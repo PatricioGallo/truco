@@ -1,0 +1,115 @@
+// Colección: voces, barajas, mesas, diálogos y stickers.
+// Los ítems "de regalo" (default) los tiene todo el mundo; los demás se ganan o se regalan
+// y quedan en la tabla truco_items. Lo que elige cada uno vive en profiles.truco_collection.
+import { VOICES } from './voices.js'
+import { MESAS, mesaFromId } from './mesas.js'
+
+export const RANDOM = 'random'
+
+/** Barajas: cada una es una carpeta en public/ con las 40 cartas y el dorso. */
+export const DECKS = [{ id: 'clasica', name: 'Española clásica', path: 'naipes', default: true, hint: 'La baraja de siempre.' }]
+
+const MESA_NAMES = { clasica: 'Clásica', bodegon: 'Bodegón', bar: 'Bar', poker: 'Póker', campo: 'Campo', cafe: 'Café', club: 'Club' }
+
+/** Categorías de la colección y sus ítems. */
+export const CATEGORIES = [
+  {
+    id: 'voices',
+    name: 'Voces',
+    icon: 'voice',
+    hint: 'La voz con la que cantás truco, envido y todo lo demás. La escuchan todos los de la mesa.',
+    random: true,
+    items: VOICES.map(([id, name]) => ({ id, name, default: true })),
+  },
+  {
+    id: 'decks',
+    name: 'Barajas',
+    icon: 'cards',
+    hint: 'Las cartas con las que se juega. En una mesa online se usa la baraja de quien la creó.',
+    random: true,
+    items: DECKS,
+  },
+  {
+    id: 'mesas',
+    name: 'Mesas',
+    icon: 'table',
+    hint: 'El paño y el ambiente de la partida. En una mesa online se usa la de quien la creó.',
+    random: true,
+    items: MESAS.map((id) => ({ id, name: MESA_NAMES[id] ?? id, default: true })),
+  },
+  {
+    id: 'dialogs',
+    name: 'Diálogos',
+    icon: 'chat',
+    hint: 'Frases especiales para lo que decís en la mesa.',
+    none: 'Sin tema especial',
+    items: [],
+  },
+  {
+    id: 'stickers',
+    name: 'Stickers',
+    icon: 'sticker',
+    hint: 'Colecciones de stickers para mandar en la partida.',
+    none: 'Sin stickers',
+    items: [],
+  },
+]
+
+export const categoryById = (id) => CATEGORIES.find((c) => c.id === id)
+
+/** Los ítems que tiene un jugador en una categoría: los de regalo + los que ganó (`extra`: filas de truco_items). */
+export function ownedItems(categoryId, extra = []) {
+  const cat = categoryById(categoryId)
+  const won = new Set(extra.filter((x) => x.kind === categoryId).map((x) => x.item_id))
+  return cat.items.filter((it) => it.default || won.has(it.id))
+}
+
+/** Lo que eligió en una categoría: un id, RANDOM o null (lo de siempre). */
+export const choiceOf = (profile, categoryId) => profile?.truco_collection?.[categoryId] ?? null
+
+// ---------- Lo que eligió el jugador de este dispositivo (para las partidas contra la máquina) ----------
+let mine = {}
+let myItems = [] // filas de truco_items (lo que ganó o le regalaron)
+export function setMyCollection(collection, items) {
+  mine = collection ?? {}
+  if (items) myItems = items
+}
+const pick = (list) => list[Math.floor(Math.random() * list.length)]
+
+/** Elige entre los ítems: el elegido si es válido, uno al azar si eligió "aleatoria", o el primero. */
+function resolve(categoryId, choice) {
+  const ids = ownedItems(categoryId, myItems).map((it) => it.id)
+  if (choice === RANDOM) return pick(ids)
+  return ids.includes(choice) ? choice : ids[0]
+}
+
+/** Mesa y baraja para una partida nueva contra la máquina. */
+export const pickMesa = () => resolve('mesas', mine.mesas ?? RANDOM) // si nunca eligió, una al azar (como siempre)
+export const pickDeck = () => resolve('decks', mine.decks)
+/** Voz para una partida nueva contra la máquina: null si no eligió "aleatoria" (usa la suya). */
+export const pickMyVoice = () => (mine.voices === RANDOM ? pick(ownedItems('voices', myItems)).id : null)
+
+/** Online: la mesa y la baraja son las de quien creó la sala (si eligió "aleatoria", salen del id de la sala). */
+export function roomLooks(host, roomId) {
+  const mesa = choiceOf(host, 'mesas')
+  const deck = choiceOf(host, 'decks')
+  return {
+    mesa: inCatalog('mesas', mesa) ? mesa : mesaFromId(roomId),
+    deck: inCatalog('decks', deck)
+      ? deck
+      : fromId(
+          DECKS.map((d) => d.id),
+          roomId,
+        ),
+  }
+}
+
+const inCatalog = (categoryId, id) => categoryById(categoryId).items.some((it) => it.id === id)
+
+function fromId(list, id) {
+  let h = 2166136261
+  for (const c of String(id ?? '')) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
+  return list[(h >>> 0) % list.length]
+}
+
+export const deckPath = (id) => (DECKS.find((d) => d.id === id) ?? DECKS[0]).path

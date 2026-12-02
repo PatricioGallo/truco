@@ -1,0 +1,181 @@
+// Colección: todo lo que tenés (lo que viene de regalo y lo que ganes) y qué usás en las partidas.
+import { useEffect, useState } from 'react'
+import * as api from '@api'
+import Icon from './Icon.jsx'
+import Card from './Card.jsx'
+import MesaDecor from './MesaDecor.jsx'
+import { MESAS_CLARAS } from '../mesas.js'
+import { speak, voiceOf } from '../voices.js'
+import { CATEGORIES, RANDOM, ownedItems, choiceOf, setMyCollection } from '../collection.js'
+
+const TAB_KEY = 'truco.collectionTab'
+
+/** Cómo se ve cada ítem en su tarjeta. */
+function Preview({ category, id }) {
+  if (category === 'decks')
+    return (
+      <span className="col-deck">
+        <Card id="1e" size="sm" deck={id} />
+        <Card id="7o" size="sm" deck={id} />
+        <Card id={null} size="sm" deck={id} />
+      </span>
+    )
+  if (category === 'mesas')
+    return (
+      <span className={`felt mesa-${id} col-mesa ${MESAS_CLARAS.includes(id) ? 'is-light' : ''}`}>
+        <MesaDecor mesa={id} />
+      </span>
+    )
+  if (category === 'voices')
+    return (
+      <span className="col-voice" aria-hidden="true">
+        <Icon name="voice" size={30} strokeWidth={1.7} />
+      </span>
+    )
+  return null
+}
+
+/** Tarjeta de "Aleatoria": una distinta en cada partida. */
+function RandomPreview() {
+  return (
+    <span className="col-random" aria-hidden="true">
+      ?
+    </span>
+  )
+}
+
+export default function Collection({ profile, onProfile, onBack }) {
+  const [tab, setTabState] = useState(() => {
+    try {
+      const t = localStorage.getItem(TAB_KEY)
+      return CATEGORIES.some((c) => c.id === t) ? t : 'voices'
+    } catch {
+      return 'voices'
+    }
+  })
+  const setTab = (t) => {
+    setTabState(t)
+    try {
+      localStorage.setItem(TAB_KEY, t)
+    } catch {
+      /* sin storage */
+    }
+  }
+  const [items, setItems] = useState([]) // lo que ganaste o te regalaron
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    api
+      .myItems()
+      .then((rows) => {
+        setItems(rows)
+        setMyCollection(profile.truco_collection, rows)
+      })
+      .catch(() => {})
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const cat = CATEGORIES.find((c) => c.id === tab)
+  const owned = ownedItems(cat.id, items)
+  const total = cat.items.length
+
+  // Qué está elegido: la voz sale de truco_voice (salvo "aleatoria"); lo demás, de truco_collection
+  const chosen = (() => {
+    const c = choiceOf(profile, cat.id)
+    if (cat.id === 'voices') return c === RANDOM ? RANDOM : voiceOf(profile)
+    if (cat.id === 'mesas') return c ?? RANDOM // nunca eligió: como siempre, una al azar
+    if (cat.random) return c ?? owned[0]?.id
+    return c ?? null
+  })()
+
+  const choose = async (value) => {
+    if (busy || value === chosen) return
+    setBusy(true)
+    setError('')
+    try {
+      const collection = { ...(profile.truco_collection ?? {}), [cat.id]: value }
+      let p = await api.setMyCollection(profile.id, collection)
+      if (cat.id === 'voices' && value !== RANDOM) {
+        p = await api.setMyVoice(profile.id, value)
+        speak(value, { type: 'call', call: 'truco' })
+      }
+      setMyCollection(p.truco_collection, items)
+      onProfile(p)
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <main className="settings collection">
+      <button className="back" onClick={onBack}>
+        ‹ Volver
+      </button>
+      <h2 className="page-title">Colección</h2>
+      <nav className="settings-tabs" role="tablist" aria-label="Categorías de la colección">
+        {CATEGORIES.map((c) => (
+          <button key={c.id} role="tab" aria-selected={tab === c.id} onClick={() => setTab(c.id)}>
+            <Icon name={c.icon} size={22} strokeWidth={1.9} />
+            {c.name}
+          </button>
+        ))}
+      </nav>
+
+      <div className="settings-panel" role="tabpanel" key={tab}>
+        <section className="settings-block">
+          <div className="col-head">
+            <h3>{cat.name}</h3>
+            {total > 0 && (
+              <span className="muted small">
+                Tenés {owned.length} de {total}
+              </span>
+            )}
+          </div>
+          <p className="muted small">{cat.hint}</p>
+          {error && <p className="form-error">{error}</p>}
+
+          <div className={`col-grid col-${cat.id}`} role="radiogroup" aria-label={cat.name}>
+            {cat.none && (
+              <button className="col-item" role="radio" aria-checked={chosen === null} disabled={busy} onClick={() => choose(null)}>
+                <span className="col-random" aria-hidden="true">
+                  —
+                </span>
+                <b>{cat.none}</b>
+              </button>
+            )}
+            {cat.random && owned.length > 1 && (
+              <button className="col-item" role="radio" aria-checked={chosen === RANDOM} disabled={busy} onClick={() => choose(RANDOM)}>
+                <RandomPreview />
+                <b>Aleatoria</b>
+                <span className="muted small">Una distinta en cada partida</span>
+              </button>
+            )}
+            {owned.map((it) => (
+              <button
+                key={it.id}
+                className="col-item"
+                role="radio"
+                aria-checked={chosen === it.id}
+                disabled={busy}
+                onClick={() => (cat.id === 'voices' && chosen === it.id ? speak(it.id, { type: 'call', call: 'truco' }) : choose(it.id))}
+              >
+                <Preview category={cat.id} id={it.id} />
+                <b>{it.name}</b>
+                {it.hint && <span className="muted small">{it.hint}</span>}
+                {chosen === it.id && <span className="col-check">En uso</span>}
+              </button>
+            ))}
+          </div>
+
+          {cat.id === 'voices' && <p className="muted small">Tocá una voz para elegirla y escucharla.</p>}
+          {!cat.items.length && (
+            <p className="col-soon">
+              <Icon name="flame" size={18} strokeWidth={2} /> Todavía no hay {cat.name.toLowerCase()} para ganar. ¡Muy pronto!
+            </p>
+          )}
+        </section>
+      </div>
+    </main>
+  )
+}

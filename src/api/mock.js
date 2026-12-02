@@ -154,6 +154,15 @@ export async function updateMyBio(id, { bio, links }) {
 export async function friendCount(id) {
   return db().friendships.filter((f) => f.status === 'accepted' && (f.requester === id || f.addressee === id)).length
 }
+export async function setMyCollection(id, collection) {
+  const d = db()
+  d.profiles[id] = { ...d.profiles[id], truco_collection: collection }
+  save(d)
+  return d.profiles[id]
+}
+export async function myItems() {
+  return db().items ?? []
+}
 export async function setMyVoice(id, voice) {
   const d = db()
   d.profiles[id] = { ...d.profiles[id], truco_voice: voice }

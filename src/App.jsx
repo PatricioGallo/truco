@@ -16,6 +16,8 @@ import { voiceOf, takePendingVoice } from './voices.js'
 import CpuSetup, { RivalResult } from './components/CpuSetup.jsx'
 import { rivalProfile } from './rivals.js'
 import { learnerOn } from './coach.js'
+import Collection from './components/Collection.jsx'
+import { setMyCollection } from './collection.js'
 import OnlineHome from './components/OnlineHome.jsx'
 import { RankingScreen, LevelPanel, HomeRanking } from './components/Ranking.jsx'
 import PlayerProfile, { PlayerHeader, StatsGrid, usePlayerStats, ProfileExtras } from './components/PlayerProfile.jsx'
@@ -155,6 +157,14 @@ function Main({ profile, setProfile }) {
   // Partida contra la compu (se guarda en el celular)
   const [initialLocal] = useState(() => savedLocalMatch()?.match ?? null)
   const local = useLocalMatch(initialLocal, voiceOf(profile))
+  // Colección: lo que elegiste (mesa, baraja, voz) se usa en las partidas contra la máquina
+  setMyCollection(profile.truco_collection)
+  useEffect(() => {
+    api
+      .myItems?.()
+      .then((rows) => setMyCollection(profile.truco_collection, rows))
+      .catch(() => {})
+  }, [profile.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const [quitting, setQuitting] = useState(false) // cartel de "¿Abandonar la partida?" contra la máquina
 
   // Amigos
@@ -293,6 +303,7 @@ function Main({ profile, setProfile }) {
           view={local.view}
           me={local.me}
           mesa={local.match.config.mesa}
+          deck={local.match.config.deck}
           ask={local.ask}
           actions={legalActions(local.match, local.me)}
           names={rival ? ['Vos', rival.name] : LOCAL_NAMES[n]}
@@ -434,6 +445,14 @@ function Main({ profile, setProfile }) {
     )
   }
 
+  if (screen.name === 'collection') {
+    return withToast(
+      <div className="screen">
+        <Collection profile={profile} onProfile={setProfile} onBack={() => go('home')} />
+      </div>
+    )
+  }
+
   if (screen.name === 'settings') {
     return withToast(
       <div className="screen">
@@ -458,6 +477,7 @@ function Main({ profile, setProfile }) {
         rooms={Object.values(rooms)}
         local={local}
         onCpu={() => go('cpu')}
+        onCollection={() => go('collection')}
         onOnline={() => go('online')}
         onRanking={() => go('ranking', { from: 'home' })}
         onOpenPlayer={openPlayer}
@@ -489,7 +509,7 @@ function MusicButton() {
   )
 }
 
-function Home({ profile, friends, rooms, local, onCpu, onOnline, onRanking, onOpenPlayer, onProfile, onSettings, onAdmin, onOpenRoom, onDismissInvite, people, notif, notifHandlers }) {
+function Home({ profile, friends, rooms, local, onCpu, onCollection, onOnline, onRanking, onOpenPlayer, onProfile, onSettings, onAdmin, onOpenRoom, onDismissInvite, people, notif, notifHandlers }) {
   const invites = rooms.filter((r) => r.status === 'waiting' && r.seats[r.mySeat]?.type === 'user' && !r.seats[r.mySeat].joined)
   const playing = rooms.filter((r) => r.status === 'playing' && !r.seats[r.mySeat]?.left).length
   const hostName = (r) => {
@@ -603,6 +623,16 @@ function Home({ profile, friends, rooms, local, onCpu, onOnline, onRanking, onOp
               {friends.incoming.length > 0 && <span className="badge">{friends.incoming.length}</span>}
             </span>
             <span className="mode-sub">{onlineSub}</span>
+          </span>
+          <span className="category-arrow" aria-hidden="true">›</span>
+        </button>
+        <button className="category category-collection" onClick={onCollection}>
+          <span className="category-icon" aria-hidden="true">
+            <Icon name="chest" size={32} strokeWidth={1.6} />
+          </span>
+          <span className="category-text">
+            <span className="mode-title">Colección</span>
+            <span className="mode-sub">Tus voces, barajas, mesas y más</span>
           </span>
           <span className="category-arrow" aria-hidden="true">›</span>
         </button>

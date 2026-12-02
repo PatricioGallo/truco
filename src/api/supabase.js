@@ -136,7 +136,7 @@ export async function getProfile(id) {
 }
 export async function profilesByIds(ids) {
   if (!ids.length) return []
-  return check(await sb.from('profiles').select('id, username, first_name, last_name, avatar_url, truco_voice').in('id', ids))
+  return check(await sb.from('profiles').select('id, username, first_name, last_name, avatar_url, truco_voice, truco_collection').in('id', ids))
 }
 /** Biografía y redes de tu perfil (las ve todo el mundo). */
 export async function updateMyBio(userId, { bio, links }) {
@@ -151,6 +151,14 @@ export async function friendCount(userId) {
 /** Tu voz en la mesa: una de VOICE_IDS (voices.js). */
 export async function setMyVoice(userId, voice) {
   return check(await sb.from('profiles').update({ truco_voice: voice }).eq('id', userId).select().single())
+}
+/** Lo que elegiste en la colección (voz aleatoria, baraja, mesa…). Lo ven todos. */
+export async function setMyCollection(userId, collection) {
+  return check(await sb.from('profiles').update({ truco_collection: collection }).eq('id', userId).select().single())
+}
+/** Los ítems que ganaste o te regalaron (los de todos vienen con la app). */
+export async function myItems() {
+  return check(await sb.from('truco_items').select('kind, item_id, source, created_at'))
 }
 export async function uploadAvatar(userId, file) {
   const blob = await resizeImage(file)

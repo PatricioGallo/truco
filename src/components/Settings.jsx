@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useMusicEnabled } from '../music.js'
 import { NETWORKS, BIO_MAX, cleanLink } from '../profileLinks.js'
-import { VOICES, voiceOf, speak, useVoicesEnabled } from '../voices.js'
+import { useVoicesEnabled } from '../voices.js'
 import * as api from '@api'
 import { COUNTRIES, flagOf } from '../countries.js'
 import { pushStatus, enablePush, disablePush, platform } from '../pwa.js'
@@ -477,30 +477,12 @@ function ProfileSettings({ profile, onProfile }) {
 function SoundSettings({ profile, onProfile }) {
   const [music, setMusic] = useMusicEnabled()
   const [voices, setVoices] = useVoicesEnabled()
-  const { busy, msg, run } = useSaving()
-  const mine = voiceOf(profile)
-  const choose = (v) =>
-    run(async () => {
-      onProfile(await api.setMyVoice(profile.id, v))
-      speak(v, { type: 'call', call: 'truco' })
-    })
   return (
     <section className="settings-block">
       <h3>Sonido</h3>
       <Switch label="Música de fondo" hint="Folclore en el inicio y en las salas de espera. En la partida no suena." checked={music} onChange={setMusic} />
       <Switch label="Voces en la mesa" hint="Se escucha cuando alguien canta truco, envido, quiero…" checked={voices} onChange={setVoices} />
-      <div className="field">
-        <span>Tu voz en la mesa</span>
-        <div className="segmented voice-picker" role="radiogroup" aria-label="Tu voz en la mesa">
-          {VOICES.map(([id, name]) => (
-            <button key={id} role="radio" aria-checked={mine === id} aria-selected={mine === id} disabled={busy} onClick={() => choose(id)}>
-              {name}
-            </button>
-          ))}
-        </div>
-        <span className="muted small">La escuchan todos los de la mesa cuando cantás. Tocala para escucharla.</span>
-      </div>
-      {msg && <p className="muted small">{msg}</p>}
+      <p className="muted small">Tu voz en la mesa (y la baraja y la mesa con las que jugás) se eligen en la Colección, desde el inicio.</p>
     </section>
   )
 }
