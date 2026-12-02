@@ -14,7 +14,9 @@ const hintSeen = () => {
   }
 }
 
-export default function MyHand({ cards, playable, onPlay }) {
+const HINT_TEXT = { gana: 'Gana', parda: 'Parda', pierde: 'No alcanza' }
+
+export default function MyHand({ cards, playable, hints = {}, onPlay }) {
   const [order, setOrder] = useState(cards)
   const [drag, setDrag] = useState(null) // { id, x0, y0, dx, dy, moved, over }
   const [showHint, setShowHint] = useState(() => !hintSeen())
@@ -112,6 +114,7 @@ export default function MyHand({ cards, playable, onPlay }) {
             }}
           >
             <Card id={id} size="lg" />
+            {hints[id] && !d?.moved && <span className={`card-hint hint-${hints[id]}`}>{HINT_TEXT[hints[id]]}</span>}
           </div>
         )
       })}

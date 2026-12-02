@@ -926,6 +926,37 @@ html:has(.screen-game), body:has(.screen-game) { overflow: hidden; }
 .ladder-state { flex: none; display: grid; place-items: center; color: var(--text-dim); }
 .ladder-rival.is-beaten .ladder-state { color: #9fe0b5; }
 .cpu-tabs { grid-template-columns: 1fr 1fr; }
+.cpu-tabs:has(> :nth-child(3)) { grid-template-columns: repeat(3, 1fr); }
+/* Modo aprendiz en la mesa */
+.coach-tip { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 14px; background: rgb(46 125 79 / 0.22); box-shadow: inset 0 0 0 1.5px rgb(159 224 181 / 0.45); text-align: left; }
+.coach-tip p { margin: 0; font-size: 0.88rem; line-height: 1.3; color: var(--text); }
+.coach-points { flex: none; display: flex; flex-direction: column; align-items: center; padding: 3px 8px; border-radius: 10px; font-size: 0.62rem; font-weight: 800; text-transform: uppercase; color: #9fe0b5; background: rgb(0 0 0 / 0.25); }
+.coach-points b { font-family: 'Alfa Slab One', serif; font-weight: 400; font-size: 1.2rem; line-height: 1.1; color: var(--cream); }
+.hand-slot { position: relative; }
+.card-hint { position: absolute; left: 50%; top: -10px; transform: translateX(-50%); z-index: 2; padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 800; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 6px rgb(0 0 0 / 0.4); }
+.hint-gana { background: #2e7d4f; color: #fff; }
+.hint-parda { background: var(--brass); color: var(--ink); }
+.learner-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
+/* Reglamento */
+.rules { gap: 12px; }
+.rules details { border-top: 1px solid rgb(255 255 255 / 0.08); padding-top: 10px; }
+.rules summary { cursor: pointer; font-weight: 800; font-size: 1rem; color: var(--brass-2); list-style-position: inside; }
+.rules details[open] summary { margin-bottom: 8px; }
+.rules ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 0.9rem; line-height: 1.35; }
+.rules p { margin: 0 0 8px; }
+.rules-ranking { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; counter-reset: rk; }
+.rules-ranking li { display: flex; align-items: center; justify-content: space-between; gap: 10px; counter-increment: rk; font-size: 0.88rem; font-weight: 700; }
+.rules-ranking li > span:first-child::before { content: counter(rk) '. '; color: var(--brass-2); }
+.rules-cards { display: flex; gap: 3px; flex: none; }
+.rules-cards .card { --w: 30px; }
+.rules-table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 0.88rem; }
+.rules-table td { padding: 6px 4px; border-bottom: 1px solid rgb(255 255 255 / 0.07); vertical-align: top; }
+.rules-table td:first-child { font-weight: 800; white-space: nowrap; padding-right: 12px; }
+.rules-examples { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.rules-example { display: flex; align-items: center; gap: 12px; }
+.rules-example > span:last-child { display: flex; flex-direction: column; }
+.rules-example .rules-cards .card { --w: 38px; }
+.hint-pierde { background: rgb(60 40 30 / 0.95); color: #ffb4a8; }
 .ladder { gap: 14px; }
 .ladder-tier { display: flex; flex-direction: column; gap: 8px; }
 .ladder-tier-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 2px; }

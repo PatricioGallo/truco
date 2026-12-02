@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import Avatar from './Avatar.jsx'
 import Icon from './Icon.jsx'
+import Rules from './Rules.jsx'
+import { learnerOn, setLearner } from '../coach.js'
 import {
   RIVALS,
   TIERS,
@@ -22,7 +24,33 @@ const MODE_KEY = 'truco.cpuMode'
 const MODES = [
   ['escalera', 'trophy', 'Escalera'],
   ['libre', 'robot', 'Partida libre'],
+  ['aprender', 'book', 'Aprender'],
 ]
+
+/** Prender o apagar el modo aprendiz (vale para todas las partidas contra la máquina). */
+function Learner() {
+  const [on, setOn] = useState(learnerOn)
+  const toggle = (v) => {
+    setOn(v)
+    setLearner(v)
+  }
+  return (
+    <section className="panel">
+      <h3>Modo aprendiz</h3>
+      <p className="muted small">Mientras jugás contra la máquina, la app te ayuda:</p>
+      <ul className="learner-list">
+        <li>Te muestra cuántos puntos de envido (o de flor) tenés.</li>
+        <li>Marca qué cartas tuyas ganan la baza y cuáles no alcanzan.</li>
+        <li>Te aconseja qué hacer cuando te cantan algo, y cuándo te conviene cantar.</li>
+        <li>Al final de cada mano te explica cómo fue cada baza y por qué se ganó.</li>
+      </ul>
+      <label className="toggle">
+        <input type="checkbox" checked={on} onChange={(e) => toggle(e.target.checked)} />
+        <span>{on ? 'Modo aprendiz prendido' : 'Prender el modo aprendiz'}</span>
+      </label>
+    </section>
+  )
+}
 const DEFAULTS = { players: 2, target: 30, flor: true, level: 'normal' }
 
 function loadPrefs() {
@@ -168,7 +196,8 @@ export default function CpuSetup({ saved, onResume, onStart, onBack }) {
   // Pestaña: se acuerda de la última que usaste (la primera vez, la escalera)
   const [mode, setModeState] = useState(() => {
     try {
-      return localStorage.getItem(MODE_KEY) === 'libre' ? 'libre' : 'escalera'
+      const saved = localStorage.getItem(MODE_KEY)
+      return MODES.some(([id]) => id === saved) ? saved : 'escalera'
     } catch {
       return 'escalera'
     }
@@ -215,6 +244,13 @@ export default function CpuSetup({ saved, onResume, onStart, onBack }) {
       </nav>
 
       {mode === 'escalera' && <Ladder onStart={onStart} />}
+
+      {mode === 'aprender' && (
+        <>
+          <Learner />
+          <Rules />
+        </>
+      )}
 
       {mode === 'libre' && (
         <>

@@ -7,7 +7,7 @@ import Table from './components/Table.jsx'
 import Login from './components/Login.jsx'
 import Friends from './components/Friends.jsx'
 import NewOnline from './components/NewOnline.jsx'
-import OnlineRoom from './components/OnlineRoom.jsx'
+import OnlineRoom, { AbandonSheet } from './components/OnlineRoom.jsx'
 import Avatar from './components/Avatar.jsx'
 import Icon from './components/Icon.jsx'
 import EmailReminder from './components/EmailReminder.jsx'
@@ -15,6 +15,7 @@ import { setMusicWanted, TRACKS, useMusicEnabled } from './music.js'
 import { voiceOf, takePendingVoice } from './voices.js'
 import CpuSetup, { RivalResult } from './components/CpuSetup.jsx'
 import { rivalProfile } from './rivals.js'
+import { learnerOn } from './coach.js'
 import OnlineHome from './components/OnlineHome.jsx'
 import { RankingScreen, LevelPanel, HomeRanking } from './components/Ranking.jsx'
 import PlayerProfile, { PlayerHeader, StatsGrid, usePlayerStats, ProfileExtras } from './components/PlayerProfile.jsx'
@@ -154,6 +155,7 @@ function Main({ profile, setProfile }) {
   // Partida contra la compu (se guarda en el celular)
   const [initialLocal] = useState(() => savedLocalMatch()?.match ?? null)
   const local = useLocalMatch(initialLocal, voiceOf(profile))
+  const [quitting, setQuitting] = useState(false) // cartel de "¿Abandonar la partida?" contra la máquina
 
   // Amigos
   const [friends, setFriends] = useState({ friends: [], incoming: [], outgoing: [] })
@@ -304,7 +306,22 @@ function Main({ profile, setProfile }) {
           onQuit={() => (local.quit(), go('home'))}
           onBack={() => go('home')}
           timer={local.timer}
+          coach={learnerOn()}
+          headerExtra={
+            local.match.winner === null && (
+              <button className="chip chip-back chip-icon" onClick={() => setQuitting(true)} aria-label="Abandonar la partida" title="Abandonar">
+                <Icon name="flag" size={16} strokeWidth={2} />
+              </button>
+            )
+          }
         />
+        {quitting && local.match.winner === null && (
+          <AbandonSheet
+            text="La partida se da por perdida y gana la máquina."
+            onCancel={() => setQuitting(false)}
+            onConfirm={() => (local.forfeit(), setQuitting(false))}
+          />
+        )}
       </div>
     )
   }

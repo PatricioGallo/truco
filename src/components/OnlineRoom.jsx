@@ -388,16 +388,17 @@ export default function OnlineRoom({ room, profile, people, onBack, onGone = onB
   )
 }
 
-/** Cartel para confirmar que se abandona la partida. */
-function AbandonSheet({ isPublic, busy, error, onCancel, onConfirm }) {
+/** Cartel para confirmar que se abandona la partida. `text` reemplaza la explicación (contra la máquina). */
+export function AbandonSheet({ isPublic, busy, error, text, onCancel, onConfirm }) {
   return createPortal(
     <div className="sheet-backdrop" onClick={busy ? undefined : onCancel}>
       <div className="sheet" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <h2>¿Abandonar la partida?</h2>
         <p className="muted">
-          {isPublic
-            ? 'La partida sigue y la compu juega por vos. Si tu equipo pierde, perdés puntos; si gana, no sumás.'
-            : 'La partida se termina para todos.'}
+          {text ??
+            (isPublic
+              ? 'La partida sigue y la compu juega por vos. Si tu equipo pierde, perdés puntos; si gana, no sumás.'
+              : 'La partida se termina para todos.')}
         </p>
         {error && <p className="form-error">{error}</p>}
         <div className="sheet-actions">

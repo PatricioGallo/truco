@@ -256,6 +256,21 @@ export function useLocalMatch(initial, myVoice = 'tomas') {
     setTimeout(() => talk('hello'), 900) // el rival saluda al sentarse
   }
   const quit = () => setMatch(null)
+  /** Abandonar: la partida se da por perdida (gana la compu) y se muestra el final. */
+  const forfeit = () =>
+    setMatch((cur) => {
+      if (!cur || cur.winner !== null) return cur
+      const m = JSON.parse(JSON.stringify(cur))
+      const rivalTeam = 1 - teamOf(ME)
+      m.winner = rivalTeam
+      if (m.hand) {
+        m.hand.finished = true
+        m.hand.pending = null
+        m.hand.result ??= { team: rivalTeam, points: 0, reason: 'abandono' }
+      }
+      m.log.push({ t: 'match', winner: rivalTeam, reason: 'abandono' })
+      return m
+    })
 
   const partnerAsk = ask && { key: ask.key, seat: ask.seat, text: ask.text, options: ask.options.map((o) => ({ label: o.label, onPick: () => answerAsk(o) })) }
   return {
@@ -269,6 +284,7 @@ export function useLocalMatch(initial, myVoice = 'tomas') {
     nextHand,
     restart,
     quit,
+    forfeit,
     timer: turnTimer,
     ask: partnerAsk,
   }

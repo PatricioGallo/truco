@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { teamOf, TRUCO_NAMES, myEnvidoPoints } from '../engine/game.js'
 import Card, { preloadCards, peekFlight, takeFlight } from './Card.jsx'
 import MyHand from './MyHand.jsx'
@@ -11,6 +11,7 @@ import { MESAS_CLARAS, isMesa } from '../mesas.js'
 const TRUCO_LABEL = { 2: 'Truco', 3: 'Retruco', 4: 'Vale cuatro' }
 import TurnTimer from './TurnTimer.jsx'
 import Avatar from './Avatar.jsx'
+import { coachTip, cardHints, handStory } from '../coach.js'
 import { BUTTON_TEXT, CALL_TEXT, REASON_TEXT } from '../texts.js'
 
 /** Cómo se nombra a cada lado: mano a mano es "Vos" y "Él" (o "Ella"); de a cuatro, "Nosotros" y "Ellos". */
@@ -57,6 +58,7 @@ export default function Table({
   matchExtra,
   mesa: mesaProp,
   ask,
+  coach = false,
 }) {
   const mesa = isMesa(mesaProp) ? mesaProp : 'clasica'
   const m = view
@@ -80,6 +82,11 @@ export default function Table({
       buenas: 'Son buenas',
     })[a.type] ?? `Tengo ${myEnvidoPoints(m, me)}`
   const mazo = actions.find((a) => a.type === 'mazo')
+
+  // Modo aprendiz: un consejo para este momento y qué pasa con cada carta (se recalcula solo si cambió algo)
+  const coachKey = coach ? `${m.handNo}-${m.log.length}-${actions.map((a) => `${a.type}${a.call ?? ''}`).join()}` : null
+  const tip = useMemo(() => (coachKey ? coachTip(m, me, actions) : null), [coachKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const hints = coach ? cardHints(m, me, plays) : {}
 
   // De a cuatro: tocando las cartas de tu compañero, las ves por unos segundos
   const partner = n === 4 ? (me + 2) % 4 : -1
@@ -315,9 +322,17 @@ export default function Table({
       {/* Botones y cantos: suben desde abajo de la pantalla y quedan flotando sobre tus cartas,
           así la mesa ocupa todo el alto y no hace falta scrollear */}
       <FloatingControls
-        show={Boolean(pending || responses.length || calls.length || mazo || ask)}
-        openKey={ask ? ask.key : responses.length ? `${m.handNo}-${m.log.length}` : null}
+        show={Boolean(pending || responses.length || calls.length || mazo || ask || tip)}
+        openKey={ask ? ask.key : responses.length ? `${m.handNo}-${m.log.length}` : tip ? `coach-${coachKey}` : null}
       >
+        {tip && (
+          <div className="coach-tip" role="status">
+            <span className="coach-points">
+              {tip.pts.kind === 'flor' ? 'Flor' : 'Envido'} <b>{tip.pts.points}</b>
+            </span>
+            <p>{tip.text}</p>
+          </div>
+        )}
         {ask && (
           <>
             <div className="prompt prompt-ask" role="alert">
@@ -370,9 +385,9 @@ export default function Table({
         </nav>
       </FloatingControls>
 
-      <MyHand cards={h.cards[me]} playable={plays} onPlay={(id) => onAct({ type: 'play', card: id })} />
+      <MyHand cards={h.cards[me]} playable={plays} hints={hints} onPlay={(id) => onAct({ type: 'play', card: id })} />
 
-      {showEnd && m.winner === null && <HandSummary m={m} me={me} names={names} rival={rival} onNext={onNextHand} />}
+      {showEnd && m.winner === null && <HandSummary m={m} me={me} names={names} rival={rival} coach={coach} onNext={onNextHand} />}
       {showEnd && m.winner !== null && <MatchOver m={m} me={me} onRestart={onRestart} onQuit={onQuit} extra={matchExtra} />}
     </main>
   )
@@ -474,7 +489,7 @@ function VoicesButton() {
   )
 }
 
-function HandSummary({ m, me, names, rival, onNext }) {
+function HandSummary({ m, me, names, rival, coach, onNext }) {
   const myTeam = teamOf(me)
   const n = m.config.players
   const lines = []
@@ -497,6 +512,8 @@ function HandSummary({ m, me, names, rival, onNext }) {
         good: e.team === myTeam,
       })
   }
+  // Modo aprendiz: cómo fue cada baza y por qué se ganó la mano
+  if (coach) for (const [i, l] of handStory(m, me, names).entries()) lines.push({ key: `story-${i}`, ...l })
   // Solo se ven las cartas del envido (o la flor) de quien lo ganó; las demás no se muestran nunca
   const h = m.hand
   const revealed = (h.showdown ? (h.showSeats ?? []) : [])
@@ -545,6 +562,7 @@ function MatchOver({ m, me, onRestart, onQuit, extra }) {
         <p className="final-score">
           {m.score[teamOf(me)]} a {m.score[1 - teamOf(me)]}
         </p>
+        {m.log.at(-1)?.reason === 'abandono' && <p className="muted">Abandonaste la partida.</p>}
         {extra}
         <div className={onRestart ? 'sheet-actions' : 'sheet-actions single'}>
           {onRestart && (
