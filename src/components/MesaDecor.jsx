@@ -281,6 +281,82 @@ function Whisky() {
 }
 
 /** Adornos de cada mesa. */
+// ---------- Medianoche (tienda) ----------
+function Luna() {
+  return (
+    <svg viewBox="0 0 100 100" className="decor decor-tr decor-flat" aria-hidden="true">
+      <circle cx="50" cy="50" r="30" fill="#f6e7a8" />
+      <circle cx="62" cy="42" r="27" fill="#141b3d" />
+      <g fill="#f6e7a8">
+        <path d="M20 22 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z" />
+        <path d="M78 78 l1.5 3.5 3.5 1.5 -3.5 1.5 -1.5 3.5 -1.5 -3.5 -3.5 -1.5 3.5 -1.5z" />
+        <circle cx="84" cy="24" r="2" />
+      </g>
+    </svg>
+  )
+}
+function Vela() {
+  return (
+    <svg viewBox="0 0 100 100" className="decor decor-bl" aria-hidden="true">
+      <circle cx="50" cy="50" r="40" fill="#c9a24b" />
+      <circle cx="50" cy="50" r="33" fill="#8a6a26" />
+      <circle cx="50" cy="50" r="22" fill="#f3ecd8" />
+      <circle cx="50" cy="50" r="9" fill="rgb(255 200 90 / 0.55)" />
+      <circle cx="50" cy="50" r="4" fill="#fff6c8" />
+    </svg>
+  )
+}
+
+// ---------- Tango (tienda) ----------
+function Rosa() {
+  return (
+    <svg viewBox="0 0 100 100" className="decor decor-tr" aria-hidden="true">
+      <path d="M50 52 C 60 70, 72 82, 88 96" stroke="#2f5d2a" strokeWidth="4" fill="none" strokeLinecap="round" />
+      <path d="M70 76 c 8 -10 18 -8 20 -4 c -6 6 -14 8 -20 4z" fill="#3f7a35" />
+      <circle cx="46" cy="46" r="22" fill="#9e0f22" />
+      <circle cx="46" cy="46" r="16" fill="#c2162e" />
+      <path d="M46 32 c 10 2 14 10 10 16 c -4 6 -14 4 -14 -2 c 0 -5 6 -6 8 -3" fill="none" stroke="#7a0a19" strokeWidth="3" />
+      <path d="M32 44 c -2 10 6 18 16 16" fill="none" stroke="#7a0a19" strokeWidth="3" />
+    </svg>
+  )
+}
+function Sombrero() {
+  return (
+    <svg viewBox="0 0 100 100" className="decor decor-bl" aria-hidden="true">
+      <ellipse cx="50" cy="52" rx="42" ry="36" fill="#1b1b1f" />
+      <ellipse cx="50" cy="52" rx="42" ry="36" fill="none" stroke="#33333a" strokeWidth="2" />
+      <ellipse cx="50" cy="50" rx="24" ry="20" fill="#26262c" />
+      <ellipse cx="50" cy="50" rx="25" ry="21" fill="none" stroke="#b01e2e" strokeWidth="5" />
+      <path d="M38 48 c 6 -6 18 -6 24 0" stroke="#111" strokeWidth="3" fill="none" />
+    </svg>
+  )
+}
+
+// ---------- Playa (tienda) ----------
+function Sombrilla() {
+  return (
+    <svg viewBox="0 0 100 100" className="decor decor-tr" aria-hidden="true">
+      <g transform="translate(50 50)">
+        {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+          <path key={i} d="M0 0 L40 0 A40 40 0 0 1 28.3 28.3 Z" transform={`rotate(${i * 45})`} fill={i % 2 ? '#fff4e0' : '#e8452c'} />
+        ))}
+        <circle r="40" fill="none" stroke="rgb(0 0 0 / 0.15)" strokeWidth="1.5" />
+        <circle r="4" fill="#7a4a1f" />
+      </g>
+    </svg>
+  )
+}
+function Estrella() {
+  return (
+    <svg viewBox="0 0 100 100" className="decor decor-bl decor-flat" aria-hidden="true">
+      <path d="M50 12 L60 40 L90 40 L66 58 L75 88 L50 70 L25 88 L34 58 L10 40 L40 40 Z" fill="#f08a4b" stroke="#c9642a" strokeWidth="3" strokeLinejoin="round" />
+      <g fill="#ffd2a8">
+        <circle cx="50" cy="32" r="2.5" /><circle cx="50" cy="48" r="3" /><circle cx="64" cy="50" r="2.5" /><circle cx="36" cy="50" r="2.5" /><circle cx="56" cy="64" r="2.5" /><circle cx="44" cy="64" r="2.5" />
+      </g>
+    </svg>
+  )
+}
+
 export default function MesaDecor({ mesa }) {
   switch (mesa) {
     case 'bodegon':
@@ -327,6 +403,28 @@ export default function MesaDecor({ mesa }) {
           <div className="club-haze" />
           <Whisky />
           <Cenicero habano />
+        </div>
+      )
+    case 'medianoche':
+      return (
+        <div className="felt-decor">
+          <Luna />
+          <Vela />
+        </div>
+      )
+    case 'tango':
+      return (
+        <div className="felt-decor">
+          <Rosa />
+          <Sombrero />
+        </div>
+      )
+    case 'playa':
+      return (
+        <div className="felt-decor">
+          <div className="playa-toalla" />
+          <Sombrilla />
+          <Estrella />
         </div>
       )
     default:

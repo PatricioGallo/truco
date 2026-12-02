@@ -3,9 +3,11 @@
 // así todos los de la mesa ven la misma.
 
 export const MESAS = ['clasica', 'bodegon', 'bar', 'poker', 'campo', 'cafe', 'club']
+/** Mesas que se compran en la tienda (no salen al azar para quien no las tiene). */
+export const MESAS_TIENDA = ['medianoche', 'tango', 'playa']
 
 /** Mesas de superficie clara: los textos sobre el paño van más oscuros. */
-export const MESAS_CLARAS = ['bodegon', 'cafe']
+export const MESAS_CLARAS = ['bodegon', 'cafe', 'playa']
 
 export const randomMesa = (random = Math.random) => MESAS[Math.floor(random() * MESAS.length)]
 
@@ -17,4 +19,4 @@ export function mesaFromId(id) {
   return MESAS[(h >>> 0) % MESAS.length]
 }
 
-export const isMesa = (m) => MESAS.includes(m)
+export const isMesa = (m) => MESAS.includes(m) || MESAS_TIENDA.includes(m)

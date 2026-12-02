@@ -8,6 +8,8 @@ import { TURN_MS } from './server/rooms.js'
 import { speak, botVoice, shuffledVoices, preloadVoices } from './voices.js'
 import { rivalById, pickLine, markBeaten } from './rivals.js'
 import { pickMesa, pickDeck, pickMyVoice } from './collection.js'
+import * as api from '@api'
+import { setBalance } from './components/Coins.jsx'
 
 const KEY = 'truco.local'
 const ME = 0
@@ -126,6 +128,23 @@ export function useLocalMatch(initial, myVoice = 'tomas') {
   useEffect(() => {
     if (rivalId && won) markBeaten(rivalId)
   }, [rivalId, won])
+
+  // Trucoins: al ganar, la base decide cuánto suma (una sola vez por partida, aunque recargues)
+  const [award, setAward] = useState(null)
+  useEffect(() => {
+    if (!won || !match || match.awarded) return
+    setMatch((m) => (m ? { ...m, awarded: true } : m))
+    setAward({ pending: true })
+    const c = match.config
+    const claim = c.rival ? { mode: 'escalera', rival: c.rival } : { mode: 'libre', level: c.level ?? 'normal', target: c.target }
+    api
+      .awardCoins(claim)
+      .then((r) => {
+        setAward(r)
+        setBalance(r.balance)
+      })
+      .catch(() => setAward({ error: true }))
+  }, [won]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Turno de la compu: actúa si el jugador no tiene nada para hacer
   useEffect(() => {
@@ -254,6 +273,7 @@ export function useLocalMatch(initial, myVoice = 'tomas') {
     matchRef.current = m
     setMatch(m)
     setTalkBubbles({})
+    setAward(null)
     setTimeout(() => talk('hello'), 900) // el rival saluda al sentarse
   }
   const quit = () => setMatch(null)
@@ -281,6 +301,7 @@ export function useLocalMatch(initial, myVoice = 'tomas') {
     act,
     bubbles,
     talkBubbles,
+    award,
     rival: rivalById(match?.config.rival),
     nextHand,
     restart,

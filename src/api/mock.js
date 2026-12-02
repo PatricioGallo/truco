@@ -154,6 +154,45 @@ export async function updateMyBio(id, { bio, links }) {
 export async function friendCount(id) {
   return db().friendships.filter((f) => f.status === 'accepted' && (f.requester === id || f.addressee === id)).length
 }
+// ---------- Trucoins (modo de prueba: sin tope ni controles) ----------
+const SHOP = [
+  { kind: 'mesas', item_id: 'medianoche', price: 300 },
+  { kind: 'mesas', item_id: 'tango', price: 300 },
+  { kind: 'mesas', item_id: 'playa', price: 300 },
+  { kind: 'decks', item_id: 'neon', price: 500 },
+  { kind: 'decks', item_id: 'deco', price: 500 },
+]
+export async function wallet() {
+  return db().coins ?? 0
+}
+export async function awardCoins({ mode, level, target }) {
+  const d = db()
+  const amount = mode === 'libre' ? { facil: 1, normal: 3, dificil: 5 }[level] * (target >= 30 ? 2 : 1) : 10
+  d.coins = (d.coins ?? 0) + amount
+  save(d)
+  return { amount, reason: mode, balance: d.coins, left_today: 50 }
+}
+export async function shopItems() {
+  return SHOP
+}
+export async function dailyOffer() {
+  const s = SHOP[new Date().getDate() % SHOP.length]
+  const end = new Date()
+  end.setHours(24, 0, 0, 0)
+  const owned = (db().items ?? []).some((i) => i.kind === s.kind && i.item_id === s.item_id)
+  return { ...s, offer_price: Math.round(s.price * 0.7), ends_at: end.toISOString(), owned }
+}
+export async function buyItem(kind, itemId) {
+  const d = db()
+  const item = SHOP.find((x) => x.kind === kind && x.item_id === itemId)
+  const offer = await dailyOffer()
+  const cost = offer.kind === kind && offer.item_id === itemId ? offer.offer_price : item.price
+  if ((d.coins ?? 0) < cost) throw new Error('No te alcanzan las trucoins')
+  d.coins -= cost
+  d.items = [...(d.items ?? []), { kind, item_id: itemId, source: 'tienda' }]
+  save(d)
+  return { balance: d.coins }
+}
 export async function setMyCollection(id, collection) {
   const d = db()
   d.profiles[id] = { ...d.profiles[id], truco_collection: collection }

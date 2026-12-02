@@ -17,7 +17,9 @@ import CpuSetup, { RivalResult } from './components/CpuSetup.jsx'
 import { rivalProfile } from './rivals.js'
 import { learnerOn } from './coach.js'
 import Collection from './components/Collection.jsx'
+import Shop from './components/Shop.jsx'
 import { setMyCollection } from './collection.js'
+import { CoinResult, CoinBalance } from './components/Coins.jsx'
 import OnlineHome from './components/OnlineHome.jsx'
 import { RankingScreen, LevelPanel, HomeRanking } from './components/Ranking.jsx'
 import PlayerProfile, { PlayerHeader, StatsGrid, usePlayerStats, ProfileExtras } from './components/PlayerProfile.jsx'
@@ -313,7 +315,12 @@ function Main({ profile, setProfile }) {
           onAct={(a) => local.act(local.me, a)}
           onNextHand={local.nextHand}
           onRestart={() => local.restart(local.match.config)}
-          matchExtra={rival && <RivalResult rival={rival} won={local.match.winner === 0} onPlay={(opts) => local.restart(opts)} />}
+          matchExtra={
+            <>
+              <CoinResult award={local.award} won={local.match.winner === 0} />
+              {rival && <RivalResult rival={rival} won={local.match.winner === 0} onPlay={(opts) => local.restart(opts)} />}
+            </>
+          }
           onQuit={() => (local.quit(), go('home'))}
           onBack={() => go('home')}
           timer={local.timer}
@@ -448,7 +455,15 @@ function Main({ profile, setProfile }) {
   if (screen.name === 'collection') {
     return withToast(
       <div className="screen">
-        <Collection profile={profile} onProfile={setProfile} onBack={() => go('home')} />
+        <Collection profile={profile} onProfile={setProfile} onBack={() => go(screen.from ?? 'home')} onShop={() => go('shop', { from: 'collection' })} />
+      </div>
+    )
+  }
+
+  if (screen.name === 'shop') {
+    return withToast(
+      <div className="screen">
+        <Shop profile={profile} onBack={() => go(screen.from ?? 'home')} onCollection={() => go('collection', { from: 'shop' })} />
       </div>
     )
   }
@@ -478,6 +493,7 @@ function Main({ profile, setProfile }) {
         local={local}
         onCpu={() => go('cpu')}
         onCollection={() => go('collection')}
+        onShop={() => go('shop')}
         onOnline={() => go('online')}
         onRanking={() => go('ranking', { from: 'home' })}
         onOpenPlayer={openPlayer}
@@ -509,7 +525,7 @@ function MusicButton() {
   )
 }
 
-function Home({ profile, friends, rooms, local, onCpu, onCollection, onOnline, onRanking, onOpenPlayer, onProfile, onSettings, onAdmin, onOpenRoom, onDismissInvite, people, notif, notifHandlers }) {
+function Home({ profile, friends, rooms, local, onCpu, onCollection, onShop, onOnline, onRanking, onOpenPlayer, onProfile, onSettings, onAdmin, onOpenRoom, onDismissInvite, people, notif, notifHandlers }) {
   const invites = rooms.filter((r) => r.status === 'waiting' && r.seats[r.mySeat]?.type === 'user' && !r.seats[r.mySeat].joined)
   const playing = rooms.filter((r) => r.status === 'playing' && !r.seats[r.mySeat]?.left).length
   const hostName = (r) => {
@@ -552,6 +568,7 @@ function Home({ profile, friends, rooms, local, onCpu, onCollection, onOnline, o
       </header>
       <div className="greeting-row">
         <p className="greeting">Hola, {profile.first_name || profile.username}. ¿Una mano?</p>
+        <CoinBalance />
         <MusicButton />
       </div>
 
@@ -633,6 +650,18 @@ function Home({ profile, friends, rooms, local, onCpu, onCollection, onOnline, o
           <span className="category-text">
             <span className="mode-title">Colección</span>
             <span className="mode-sub">Tus voces, barajas, mesas y más</span>
+          </span>
+          <span className="category-arrow" aria-hidden="true">›</span>
+        </button>
+        <button className="category category-shop" onClick={onShop}>
+          <span className="category-icon" aria-hidden="true">
+            <Icon name="shop" size={32} strokeWidth={1.6} />
+          </span>
+          <span className="category-text">
+            <span className="mode-title">
+              Tienda <span className="tag tag-offer">Oferta del día</span>
+            </span>
+            <span className="mode-sub">Mesas y barajas nuevas con tus trucoins</span>
           </span>
           <span className="category-arrow" aria-hidden="true">›</span>
         </button>

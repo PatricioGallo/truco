@@ -1186,3 +1186,250 @@ drop policy if exists "admins regalan items" on public.truco_items;
 create policy "admins regalan items" on public.truco_items for insert to authenticated with check (truco_is_admin());
 drop policy if exists "admins sacan items" on public.truco_items;
 create policy "admins sacan items" on public.truco_items for delete to authenticated using (truco_is_admin());
+
+-- ---------- Trucoins (monedas del juego) ----------
+-- Se ganan contra la máquina y sirven para comprar ítems de la colección.
+-- Todo lo calcula la base (truco_award / truco_buy): la app solo avisa que ganó o qué quiere comprar.
+create table if not exists public.truco_wallets (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  balance integer not null default 0 check (balance >= 0),
+  updated_at timestamptz not null default now()
+);
+alter table public.truco_wallets enable row level security;
+drop policy if exists "ver mi billetera" on public.truco_wallets;
+create policy "ver mi billetera" on public.truco_wallets for select to authenticated using (user_id = auth.uid());
+
+-- Cada movimiento: lo ganado (amount > 0) y lo gastado (amount < 0)
+create table if not exists public.truco_coin_log (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  amount integer not null,
+  reason text not null, -- libre | escalera | escalera-primera | compra
+  ref text,             -- el rival, o el item comprado (kind:item)
+  capped boolean not null default false, -- si cuenta para el tope diario
+  created_at timestamptz not null default now()
+);
+create index if not exists truco_coin_log_user on public.truco_coin_log (user_id, created_at desc);
+create unique index if not exists truco_coin_log_first_win on public.truco_coin_log (user_id, ref) where reason = 'escalera-primera';
+alter table public.truco_coin_log enable row level security;
+drop policy if exists "ver mis movimientos" on public.truco_coin_log;
+create policy "ver mis movimientos" on public.truco_coin_log for select to authenticated using (user_id = auth.uid());
+
+-- Tienda: lo que se puede comprar y cuánto cuesta (la lee todo el mundo)
+create table if not exists public.truco_shop (
+  kind text not null check (kind in ('voices', 'decks', 'mesas', 'dialogs', 'stickers')),
+  item_id text not null,
+  price integer not null check (price > 0),
+  active boolean not null default true,
+  primary key (kind, item_id)
+);
+alter table public.truco_shop enable row level security;
+drop policy if exists "ver la tienda" on public.truco_shop;
+create policy "ver la tienda" on public.truco_shop for select using (true);
+insert into public.truco_shop (kind, item_id, price) values
+  ('mesas', 'medianoche', 300), ('mesas', 'tango', 300), ('mesas', 'playa', 300),
+  ('decks', 'neon', 500), ('decks', 'deco', 500)
+on conflict (kind, item_id) do update set price = excluded.price, active = true;
+
+-- Escalera: orden de los rivales, premio de la primera victoria y de la revancha
+create or replace function public.truco_ladder_prize(p_rival text, out pos integer, out first_prize integer, out replay integer)
+language sql immutable as $$
+  select x.pos, x.first_prize, x.replay from (values
+    ('pibe', 1, 10, 2), ('rosa', 2, 15, 2), ('cacho', 3, 20, 2), ('tia', 4, 25, 2),
+    ('abuelo', 5, 40, 5), ('mudo', 6, 45, 5), ('gallego', 7, 50, 5), ('colorada', 8, 60, 5),
+    ('profe', 9, 100, 10), ('viuda', 10, 120, 10), ('turco', 11, 150, 10), ('campeon', 12, 250, 10)
+  ) as x(rival, pos, first_prize, replay) where x.rival = p_rival;
+$$;
+create or replace function public.truco_ladder_rival_at(p_pos integer)
+returns text language sql immutable as $$
+  select x.rival from (values
+    ('pibe', 1), ('rosa', 2), ('cacho', 3), ('tia', 4), ('abuelo', 5), ('mudo', 6),
+    ('gallego', 7), ('colorada', 8), ('profe', 9), ('viuda', 10), ('turco', 11), ('campeon', 12)
+  ) as x(rival, pos) where x.pos = p_pos;
+$$;
+
+-- Ganaste una partida contra la máquina: suma las trucoins que corresponden.
+-- p_mode libre (con p_level y p_target) o escalera (con p_rival).
+-- Tope diario: 50 entre partidas libres y revanchas (la primera victoria contra cada rival no cuenta).
+create or replace function public.truco_award(p_mode text, p_level text default null, p_target integer default null, p_rival text default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+declare
+  uid uuid := auth.uid();
+  today date := (now() at time zone 'America/Argentina/Buenos_Aires')::date;
+  daily_cap constant integer := 50;
+  used integer := 0;
+  amount integer := 0;
+  why text;
+  is_capped boolean := true;
+  prize record;
+  prev text;
+  bal integer;
+begin
+  if uid is null then raise exception 'Tenés que iniciar sesión'; end if;
+  -- Una partida dura minutos: dos premios en menos de 60 segundos no son de verdad
+  if exists (select 1 from truco_coin_log l where l.user_id = uid and l.amount > 0 and l.created_at > now() - interval '60 seconds') then
+    return jsonb_build_object('amount', 0, 'reason', 'muy-rapido', 'balance', coalesce((select w.balance from truco_wallets w where w.user_id = uid), 0));
+  end if;
+
+  if p_mode = 'libre' then
+    why := 'libre';
+    amount := case p_level
+      when 'facil' then case when p_target >= 30 then 2 else 1 end
+      when 'normal' then case when p_target >= 30 then 5 else 3 end
+      when 'dificil' then case when p_target >= 30 then 10 else 5 end
+      else 0 end;
+  elsif p_mode = 'escalera' then
+    select * into prize from truco_ladder_prize(p_rival);
+    if prize.pos is null then raise exception 'Rival desconocido'; end if;
+    if not exists (select 1 from truco_coin_log l where l.user_id = uid and l.reason = 'escalera-primera' and l.ref = p_rival) then
+      -- La primera victoria se cobra en orden: hay que haberle ganado antes al anterior
+      prev := truco_ladder_rival_at(prize.pos - 1);
+      if prev is null or exists (select 1 from truco_coin_log l where l.user_id = uid and l.reason = 'escalera-primera' and l.ref = prev) then
+        why := 'escalera-primera';
+        amount := prize.first_prize;
+        is_capped := false;
+      end if;
+    end if;
+    if why is null then
+      why := 'escalera';
+      amount := prize.replay;
+    end if;
+  else
+    raise exception 'Modo desconocido';
+  end if;
+
+  if is_capped then
+    select coalesce(sum(l.amount), 0) into used from truco_coin_log l
+    where l.user_id = uid and l.capped and l.amount > 0
+      and (l.created_at at time zone 'America/Argentina/Buenos_Aires')::date = today;
+    amount := greatest(0, least(amount, daily_cap - used));
+  end if;
+
+  if amount > 0 then
+    insert into truco_coin_log (user_id, amount, reason, ref, capped) values (uid, amount, why, p_rival, is_capped);
+    insert into truco_wallets (user_id, balance) values (uid, amount)
+    on conflict (user_id) do update set balance = truco_wallets.balance + excluded.balance, updated_at = now();
+  end if;
+  select w.balance into bal from truco_wallets w where w.user_id = uid;
+  return jsonb_build_object(
+    'amount', amount,
+    'reason', case when amount = 0 and is_capped then 'tope' else why end,
+    'balance', coalesce(bal, 0),
+    'left_today', case when is_capped then greatest(0, daily_cap - used - amount) end
+  );
+end;
+$$;
+revoke all on function public.truco_award(text, text, integer, text) from public, anon;
+grant execute on function public.truco_award(text, text, integer, text) to authenticated;
+
+-- Comprar un ítem de la tienda: descuenta las trucoins y lo suma a tu colección
+create or replace function public.truco_buy(p_kind text, p_item text)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+declare
+  uid uuid := auth.uid();
+  cost integer;
+  bal integer;
+begin
+  if uid is null then raise exception 'Tenés que iniciar sesión'; end if;
+  select s.price into cost from truco_shop s where s.kind = p_kind and s.item_id = p_item and s.active;
+  if cost is null then raise exception 'Ese ítem no está a la venta'; end if;
+  if exists (select 1 from truco_items i where i.user_id = uid and i.kind = p_kind and i.item_id = p_item) then
+    raise exception 'Ya lo tenés en tu colección';
+  end if;
+  update truco_wallets w set balance = w.balance - cost, updated_at = now()
+  where w.user_id = uid and w.balance >= cost
+  returning w.balance into bal;
+  if bal is null then raise exception 'No te alcanzan las trucoins'; end if;
+  insert into truco_items (user_id, kind, item_id, source) values (uid, p_kind, p_item, 'tienda');
+  insert into truco_coin_log (user_id, amount, reason, ref, capped) values (uid, -cost, 'compra', p_kind || ':' || p_item, false);
+  return jsonb_build_object('balance', bal);
+end;
+$$;
+revoke all on function public.truco_buy(text, text) from public, anon;
+grant execute on function public.truco_buy(text, text) to authenticated;
+
+-- ---------- Ofertas de la tienda ----------
+-- sale_price: oferta puesta a mano por un administrador (null = sin oferta)
+alter table public.truco_shop add column if not exists sale_price integer check (sale_price is null or sale_price > 0);
+
+-- Oferta del día: un ítem que no tenías, con 30% de descuento (una por día: si la comprás, no sale otra). Cambia a la medianoche (hora de Argentina)
+-- y es distinta para cada jugador.
+create or replace function public.truco_daily_offer()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path to 'public'
+as $$
+declare
+  uid uuid := auth.uid();
+  today date := (now() at time zone 'America/Argentina/Buenos_Aires')::date;
+  pick record;
+begin
+  if uid is null then return null; end if;
+  select s.kind, s.item_id, s.price into pick
+  from truco_shop s
+  where s.active
+    -- lo que ya tenías antes de hoy no entra; lo que compraste hoy sí (así la oferta queda fija todo el día)
+    and not exists (
+      select 1 from truco_items i where i.user_id = uid and i.kind = s.kind and i.item_id = s.item_id
+        and i.created_at < (today::timestamp at time zone 'America/Argentina/Buenos_Aires')
+    )
+  order by md5(uid::text || today::text || s.kind || s.item_id)
+  limit 1;
+  if pick.item_id is null then return null; end if;
+  return jsonb_build_object(
+    'kind', pick.kind,
+    'item_id', pick.item_id,
+    'price', pick.price,
+    'offer_price', greatest(1, round(pick.price * 0.7)::integer),
+    'ends_at', ((today + 1)::timestamp at time zone 'America/Argentina/Buenos_Aires'),
+    'owned', exists (select 1 from truco_items i where i.user_id = uid and i.kind = pick.kind and i.item_id = pick.item_id)
+  );
+end;
+$$;
+revoke all on function public.truco_daily_offer() from public, anon;
+grant execute on function public.truco_daily_offer() to authenticated;
+
+-- Comprar: el precio es el de la oferta del día (si es esa), el de la oferta puesta a mano, o el normal
+create or replace function public.truco_buy(p_kind text, p_item text)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+declare
+  uid uuid := auth.uid();
+  cost integer;
+  offer jsonb;
+  bal integer;
+begin
+  if uid is null then raise exception 'Tenés que iniciar sesión'; end if;
+  select coalesce(s.sale_price, s.price) into cost from truco_shop s where s.kind = p_kind and s.item_id = p_item and s.active;
+  if cost is null then raise exception 'Ese ítem no está a la venta'; end if;
+  if exists (select 1 from truco_items i where i.user_id = uid and i.kind = p_kind and i.item_id = p_item) then
+    raise exception 'Ya lo tenés en tu colección';
+  end if;
+  offer := truco_daily_offer();
+  if offer is not null and offer ->> 'kind' = p_kind and offer ->> 'item_id' = p_item then
+    cost := least(cost, (offer ->> 'offer_price')::integer);
+  end if;
+  update truco_wallets w set balance = w.balance - cost, updated_at = now()
+  where w.user_id = uid and w.balance >= cost
+  returning w.balance into bal;
+  if bal is null then raise exception 'No te alcanzan las trucoins'; end if;
+  insert into truco_items (user_id, kind, item_id, source) values (uid, p_kind, p_item, 'tienda');
+  insert into truco_coin_log (user_id, amount, reason, ref, capped) values (uid, -cost, 'compra', p_kind || ':' || p_item, false);
+  return jsonb_build_object('balance', bal, 'paid', cost);
+end;
+$$;
+revoke all on function public.truco_buy(text, text) from public, anon;
+grant execute on function public.truco_buy(text, text) to authenticated;

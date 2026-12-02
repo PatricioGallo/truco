@@ -7,11 +7,12 @@ import MesaDecor from './MesaDecor.jsx'
 import { MESAS_CLARAS } from '../mesas.js'
 import { speak, voiceOf } from '../voices.js'
 import { CATEGORIES, RANDOM, ownedItems, choiceOf, setMyCollection } from '../collection.js'
+import { CoinBalance } from './Coins.jsx'
 
 const TAB_KEY = 'truco.collectionTab'
 
 /** Cómo se ve cada ítem en su tarjeta. */
-function Preview({ category, id }) {
+export function Preview({ category, id }) {
   if (category === 'decks')
     return (
       <span className="col-deck">
@@ -44,7 +45,7 @@ function RandomPreview() {
   )
 }
 
-export default function Collection({ profile, onProfile, onBack }) {
+export default function Collection({ profile, onProfile, onBack, onShop }) {
   const [tab, setTabState] = useState(() => {
     try {
       const t = localStorage.getItem(TAB_KEY)
@@ -76,8 +77,6 @@ export default function Collection({ profile, onProfile, onBack }) {
 
   const cat = CATEGORIES.find((c) => c.id === tab)
   const owned = ownedItems(cat.id, items)
-  const total = cat.items.length
-
   // Qué está elegido: la voz sale de truco_voice (salvo "aleatoria"); lo demás, de truco_collection
   const chosen = (() => {
     const c = choiceOf(profile, cat.id)
@@ -107,15 +106,22 @@ export default function Collection({ profile, onProfile, onBack }) {
     }
   }
 
+  const changeTab = (t) => {
+    setTab(t)
+    setError('')
+  }
   return (
     <main className="settings collection">
       <button className="back" onClick={onBack}>
         ‹ Volver
       </button>
-      <h2 className="page-title">Colección</h2>
+      <div className="col-title-row">
+        <h2 className="page-title">Colección</h2>
+        <CoinBalance />
+      </div>
       <nav className="settings-tabs" role="tablist" aria-label="Categorías de la colección">
         {CATEGORIES.map((c) => (
-          <button key={c.id} role="tab" aria-selected={tab === c.id} onClick={() => setTab(c.id)}>
+          <button key={c.id} role="tab" aria-selected={tab === c.id} onClick={() => changeTab(c.id)}>
             <Icon name={c.icon} size={22} strokeWidth={1.9} />
             {c.name}
           </button>
@@ -169,12 +175,18 @@ export default function Collection({ profile, onProfile, onBack }) {
           </div>
 
           {cat.id === 'voices' && <p className="muted small">Tocá una voz para elegirla y escucharla.</p>}
-          {!cat.items.length && (
-            <p className="col-soon">
-              <Icon name="flame" size={18} strokeWidth={2} /> Todavía no hay {cat.name.toLowerCase()} para ganar. ¡Muy pronto!
-            </p>
-          )}
         </section>
+        {onShop && (
+          <button className="btn btn-ghost col-to-shop" onClick={onShop}>
+            <Icon name="shop" size={20} strokeWidth={1.9} /> ¿Querés más? Andá a la tienda
+          </button>
+        )}
+
+        {!cat.items.length && (
+          <p className="col-soon">
+            <Icon name="flame" size={18} strokeWidth={2} /> Todavía no hay {cat.name.toLowerCase()} para ganar. ¡Muy pronto!
+          </p>
+        )}
       </div>
     </main>
   )

@@ -2,14 +2,35 @@
 // Los ítems "de regalo" (default) los tiene todo el mundo; los demás se ganan o se regalan
 // y quedan en la tabla truco_items. Lo que elige cada uno vive en profiles.truco_collection.
 import { VOICES } from './voices.js'
-import { MESAS, mesaFromId } from './mesas.js'
+import { MESAS, MESAS_TIENDA, mesaFromId } from './mesas.js'
 
 export const RANDOM = 'random'
 
 /** Barajas: cada una es una carpeta en public/ con las 40 cartas y el dorso. */
-export const DECKS = [{ id: 'clasica', name: 'Española clásica', path: 'naipes', default: true, hint: 'La baraja de siempre.' }]
+export const DECKS = [
+  { id: 'clasica', name: 'Española clásica', path: 'naipes', default: true, hint: 'La baraja de siempre.' },
+  // De la tienda: las mismas cartas con otro dorso
+  { id: 'neon', name: 'Neón', path: 'naipes', back: 'dorso-neon.svg', hint: 'Un atardecer retro, fucsia y cian.' },
+  { id: 'deco', name: 'Art déco', path: 'naipes', back: 'dorso-deco.svg', hint: 'Negro y oro, como en los salones de los años 20.' },
+]
 
-const MESA_NAMES = { clasica: 'Clásica', bodegon: 'Bodegón', bar: 'Bar', poker: 'Póker', campo: 'Campo', cafe: 'Café', club: 'Club' }
+const MESA_NAMES = {
+  clasica: 'Clásica',
+  bodegon: 'Bodegón',
+  bar: 'Bar',
+  poker: 'Póker',
+  campo: 'Campo',
+  cafe: 'Café',
+  club: 'Club',
+  medianoche: 'Medianoche',
+  tango: 'Tango',
+  playa: 'Playa',
+}
+const MESA_HINTS = {
+  medianoche: 'Terciopelo azul, luna y velas.',
+  tango: 'Rojo y negro, con rosa y sombrero.',
+  playa: 'Arena, sombrilla y toalla a rayas.',
+}
 
 /** Categorías de la colección y sus ítems. */
 export const CATEGORIES = [
@@ -35,7 +56,10 @@ export const CATEGORIES = [
     icon: 'table',
     hint: 'El paño y el ambiente de la partida. En una mesa online se usa la de quien la creó.',
     random: true,
-    items: MESAS.map((id) => ({ id, name: MESA_NAMES[id] ?? id, default: true })),
+    items: [
+      ...MESAS.map((id) => ({ id, name: MESA_NAMES[id] ?? id, default: true })),
+      ...MESAS_TIENDA.map((id) => ({ id, name: MESA_NAMES[id], hint: MESA_HINTS[id] })),
+    ],
   },
   {
     id: 'dialogs',
@@ -112,4 +136,7 @@ function fromId(list, id) {
   return list[(h >>> 0) % list.length]
 }
 
-export const deckPath = (id) => (DECKS.find((d) => d.id === id) ?? DECKS[0]).path
+const deckOf = (id) => DECKS.find((d) => d.id === id) ?? DECKS[0]
+export const deckPath = (id) => deckOf(id).path
+/** El archivo del dorso de una baraja (dentro de su carpeta). */
+export const deckBack = (id) => deckOf(id).back ?? 'dorso.webp'

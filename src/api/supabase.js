@@ -160,6 +160,31 @@ export async function setMyCollection(userId, collection) {
 export async function myItems() {
   return check(await sb.from('truco_items').select('kind, item_id, source, created_at'))
 }
+// ---------- Trucoins ----------
+/** Tu saldo de trucoins. */
+export async function wallet() {
+  const rows = check(await sb.from('truco_wallets').select('balance'))
+  return rows[0]?.balance ?? 0
+}
+/**
+ * Ganaste contra la máquina: la base decide cuánto suma (y aplica el tope diario).
+ * { mode: 'libre', level, target } o { mode: 'escalera', rival } → { amount, reason, balance, left_today }
+ */
+export async function awardCoins({ mode, level = null, target = null, rival = null }) {
+  return check(await sb.rpc('truco_award', { p_mode: mode, p_level: level, p_target: target, p_rival: rival }))
+}
+/** Lo que hay en la tienda: [{ kind, item_id, price, sale_price }]. */
+export async function shopItems() {
+  return check(await sb.from('truco_shop').select('kind, item_id, price, sale_price').eq('active', true))
+}
+/** Tu oferta del día (o null si ya tenés todo): { kind, item_id, price, offer_price, ends_at, owned }. */
+export async function dailyOffer() {
+  return check(await sb.rpc('truco_daily_offer'))
+}
+/** Compra un ítem: descuenta las trucoins y lo suma a tu colección. → { balance } */
+export async function buyItem(kind, itemId) {
+  return check(await sb.rpc('truco_buy', { p_kind: kind, p_item: itemId }))
+}
 export async function uploadAvatar(userId, file) {
   const blob = await resizeImage(file)
   const path = `${userId}/avatar.jpg`

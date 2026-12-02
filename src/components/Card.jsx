@@ -1,16 +1,20 @@
 // Naipe de la baraja española (dibujos de Basquetteur, CC BY-SA 3.0; ver public/naipes/LICENCIA.txt).
 import { parseCard } from '../engine/cards.js'
-import { deckPath } from '../collection.js'
+import { deckPath, deckBack } from '../collection.js'
 
 const FIGURES = { 10: 'Sota', 11: 'Caballo', 12: 'Rey' }
 // La baraja de la partida (colección): la mesa la elige antes de dibujar las cartas
 let deckDir = 'naipes'
+let backFile = 'dorso.webp'
 export function setDeck(id) {
   const dir = deckPath(id)
-  if (dir !== deckDir) loaded.length = 0 // otra baraja: hay que precargarla de nuevo
+  const back = deckBack(id)
+  if (dir !== deckDir || back !== backFile) loaded.length = 0 // otra baraja: hay que precargarla de nuevo
   deckDir = dir
+  backFile = back
 }
 const src = (name, dir = deckDir) => `${import.meta.env.BASE_URL}${dir}/${name}.webp`
+const backSrc = (dir = deckDir, file = backFile) => `${import.meta.env.BASE_URL}${dir}/${file}`
 
 // Todas las cartas se cargan y decodifican de antemano: así una carta nueva en la mesa
 // se ve enseguida, sin un instante en blanco mientras se carga la imagen
@@ -18,9 +22,9 @@ const ALL = ['espada', 'basto', 'oro', 'copa'].flatMap((s) => [1, 2, 3, 4, 5, 6,
 const loaded = []
 export function preloadCards() {
   if (loaded.length) return
-  for (const name of [...ALL, 'dorso']) {
+  for (const url of [...ALL.map((name) => src(name)), backSrc()]) {
     const img = new Image()
-    img.src = src(name)
+    img.src = url
     img.decode?.().catch(() => {})
     loaded.push(img)
   }
@@ -43,10 +47,11 @@ export function takeFlight(id) {
 /** Carta boca arriba (`id`) o boca abajo (`id` = null). */
 export default function Card({ id, size = 'md', onClick, disabled, highlight, className = '', style, innerRef, deck }) {
   const dir = deck ? deckPath(deck) : deckDir // `deck`: para mostrar una baraja puntual (ej.: en la colección)
+  const back = deck ? deckBack(deck) : backFile
   if (!id) {
     return (
       <span ref={innerRef} className={`card card-${size} card-back ${className}`} style={style} aria-label="Carta boca abajo">
-        <img src={src('dorso', dir)} alt="" draggable="false" />
+        <img src={backSrc(dir, back)} alt="" draggable="false" />
       </span>
     )
   }
