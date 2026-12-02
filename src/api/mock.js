@@ -161,9 +161,9 @@ const SHOP = [
   { kind: 'mesas', item_id: 'playa', price: 600 },
   { kind: 'decks', item_id: 'neon', price: 1000 },
   { kind: 'decks', item_id: 'deco', price: 1000 },
-  { kind: 'consumables', item_id: 'envion', price: 150 },
-  { kind: 'consumables', item_id: 'doble', price: 300 },
-  { kind: 'consumables', item_id: 'racha', price: 400 },
+  { kind: 'consumables', item_id: 'envion', price: 75 },
+  { kind: 'consumables', item_id: 'doble', price: 150 },
+  { kind: 'consumables', item_id: 'racha', price: 200 },
 ]
 const BOOSTS = { envion: [1.5, 5], doble: [2, 5], racha: [3, 3] }
 export async function myConsumables() {

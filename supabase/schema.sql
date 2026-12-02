@@ -1439,7 +1439,7 @@ grant execute on function public.truco_buy(text, text) to authenticated;
 alter table public.truco_shop drop constraint if exists truco_shop_kind_check;
 alter table public.truco_shop add constraint truco_shop_kind_check check (kind in ('voices', 'decks', 'mesas', 'dialogs', 'stickers', 'consumables'));
 insert into public.truco_shop (kind, item_id, price) values
-  ('consumables', 'envion', 150), ('consumables', 'doble', 300), ('consumables', 'racha', 400)
+  ('consumables', 'envion', 75), ('consumables', 'doble', 150), ('consumables', 'racha', 200)
 on conflict (kind, item_id) do update set price = excluded.price, active = true;
 
 -- Qué multiplica cada consumible y cuántas partidas ganadas dura

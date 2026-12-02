@@ -132,7 +132,7 @@ export default function Shop({ profile, onBack, onCollection }) {
         <CoinBalance />
       </div>
       <p className="muted small shop-intro">
-        Las trucoins se ganan jugando contra la máquina: más difícil, más monedas. Lo que compres queda en tu{' '}
+        Las trucoins se ganan jugando: contra la máquina (más difícil, más monedas) y online (las públicas pagan más). Lo que compres queda en tu{' '}
         <button className="link-btn" onClick={onCollection}>
           colección
         </button>

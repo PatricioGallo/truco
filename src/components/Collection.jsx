@@ -157,6 +157,7 @@ export default function Collection({ profile, onProfile, onBack, onShop }) {
 
   const cat = CATEGORIES.find((c) => c.id === tab)
   const owned = ownedItems(cat.id, items)
+  const total = cat.items.length
   // Qué está elegido: la voz sale de truco_voice (salvo "aleatoria"); lo demás, de truco_collection
   const chosen = (() => {
     const c = choiceOf(profile, cat.id)
