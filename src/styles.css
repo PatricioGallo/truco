@@ -897,6 +897,51 @@ html:has(.screen-game), body:has(.screen-game) { overflow: hidden; }
 .cpu-setup, .online-home { display: flex; flex-direction: column; gap: 14px; padding-bottom: 16px; }
 .cpu-setup .panel { gap: 14px; }
 .cpu-setup .segmented button { font-size: 0.95rem; }
+/* Escalera de rivales */
+.ladder-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.ladder-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ladder-rival button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.06);
+  text-align: left;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+.ladder-rival button:not(:disabled):active { background: rgb(255 255 255 / 0.1); transform: scale(0.985); }
+.ladder-rival .avatar { border-radius: 50%; }
+.ladder-rival.is-next button { background: rgb(201 162 75 / 0.16); box-shadow: inset 0 0 0 1.5px var(--brass); }
+.ladder-rival.is-locked button { opacity: 0.5; cursor: default; }
+.ladder-rival.is-locked .avatar { filter: grayscale(1); }
+.ladder-step { flex: none; width: 18px; font-family: 'Alfa Slab One', serif; color: var(--brass-2); text-align: center; }
+.ladder-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ladder-info b { font-size: 1rem; }
+.ladder-level { margin-left: 4px; padding: 1px 7px; border-radius: 999px; font-size: 0.68rem; font-weight: 800; vertical-align: 2px; }
+.level-facil { background: rgb(46 125 79 / 0.3); color: #9fe0b5; }
+.level-normal { background: rgb(201 162 75 / 0.2); color: var(--brass-2); }
+.level-dificil { background: rgb(194 58 46 / 0.3); color: #ffb4a8; }
+.ladder-state { flex: none; display: grid; place-items: center; color: var(--text-dim); }
+.ladder-rival.is-beaten .ladder-state { color: #9fe0b5; }
+.cpu-tabs { grid-template-columns: 1fr 1fr; }
+.ladder { gap: 14px; }
+.ladder-tier { display: flex; flex-direction: column; gap: 8px; }
+.ladder-tier-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 2px; }
+.ladder-tier-head b { font-family: 'Alfa Slab One', serif; font-weight: 400; font-size: 0.95rem; color: var(--brass-2); letter-spacing: 0.02em; }
+.ladder-tier.is-locked .ladder-tier-head b { color: var(--text-dim); }
+.ladder-handicaps { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.ladder-handicaps span { padding: 1px 7px; border-radius: 999px; font-size: 0.68rem; font-weight: 800; background: rgb(194 58 46 / 0.25); color: #ffb4a8; }
+.tier-up { margin: 0; padding: 10px 14px; border-radius: 14px; background: rgb(201 162 75 / 0.25); color: var(--ink); font-weight: 800; }
+.tier-up span { display: block; font-weight: 600; color: var(--ink-soft); font-size: 0.9rem; }
+/* Final de una partida de la escalera */
+.rival-result { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+.rival-quote { display: flex; align-items: center; gap: 10px; margin: 0; text-align: left; color: var(--ink-soft); }
+.rival-quote .avatar { border-radius: 50%; }
+.rival-quote b { color: var(--ink); }
+.rival-result .btn { width: 100%; }
+.rival-champion { margin: 0; font-weight: 800; color: var(--green); }
 
 /* Amigos */
 .friends, .new-online, .lobby, .profile { display: flex; flex-direction: column; gap: 14px; padding-bottom: 16px; }

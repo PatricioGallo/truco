@@ -13,7 +13,8 @@ import Icon from './components/Icon.jsx'
 import EmailReminder from './components/EmailReminder.jsx'
 import { setMusicWanted, TRACKS, useMusicEnabled } from './music.js'
 import { voiceOf, takePendingVoice } from './voices.js'
-import CpuSetup from './components/CpuSetup.jsx'
+import CpuSetup, { RivalResult } from './components/CpuSetup.jsx'
+import { rivalProfile } from './rivals.js'
 import OnlineHome from './components/OnlineHome.jsx'
 import { RankingScreen, LevelPanel, HomeRanking } from './components/Ranking.jsx'
 import PlayerProfile, { PlayerHeader, StatsGrid, usePlayerStats, ProfileExtras } from './components/PlayerProfile.jsx'
@@ -283,6 +284,7 @@ function Main({ profile, setProfile }) {
   // ----- Pantallas -----
   if (screen.name === 'local' && local.match) {
     const n = local.match.config.players
+    const rival = local.rival
     return withToast(
       <div className="screen screen-game">
         <Table
@@ -291,11 +293,14 @@ function Main({ profile, setProfile }) {
           mesa={local.match.config.mesa}
           ask={local.ask}
           actions={legalActions(local.match, local.me)}
-          names={LOCAL_NAMES[n]}
+          names={rival ? ['Vos', rival.name] : LOCAL_NAMES[n]}
+          profiles={rival ? [profile, rivalProfile(rival)] : undefined}
           bubbles={local.bubbles}
+          chatBubbles={local.talkBubbles}
           onAct={(a) => local.act(local.me, a)}
           onNextHand={local.nextHand}
           onRestart={() => local.restart(local.match.config)}
+          matchExtra={rival && <RivalResult rival={rival} won={local.match.winner === 0} onPlay={(opts) => local.restart(opts)} />}
           onQuit={() => (local.quit(), go('home'))}
           onBack={() => go('home')}
           timer={local.timer}

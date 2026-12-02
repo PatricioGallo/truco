@@ -140,6 +140,10 @@ function chooseCard(m, seat, acts) {
  * @param m vista del partido para ese asiento (viewFor)
  * @param random función aleatoria (para que a veces mienta)
  * @param level 'facil' | 'normal' | 'dificil' (si no se pasa, el de la partida o 'normal')
+ * El estilo del rival (m.config.style, opcional) cambia cómo juega:
+ *   bluff: cuánto miente (1 = normal, 0 = nunca, 3 = el triple)
+ *   envido: puntos de más (o de menos) con los que se anima a cantar y querer el envido
+ *   truco: cuánto más (o menos) se anima con el truco (0.1 = canta y quiere con 10% menos de chance)
  */
 export function chooseAction(m, seat, random = Math.random, level = m.config?.level ?? 'normal') {
   const acts = legalActions(m, seat)
@@ -149,6 +153,10 @@ export function chooseAction(m, seat, random = Math.random, level = m.config?.le
     if (oops) return oops
   }
   const hard = level === 'dificil'
+  const style = m.config?.style ?? {}
+  const bluff = style.bluff ?? 1
+  const envBold = style.envido ?? 0
+  const trucoBold = style.truco ?? 0
   const chanceOf = () => (hard ? simulatedChance(m, seat, random) : trucoChance(m, seat))
   const h = m.hand
   const mine = h.initial[seat].map(parseCard)
@@ -179,18 +187,18 @@ export function chooseAction(m, seat, random = Math.random, level = m.config?.le
 
     if (p.kind === 'envido') {
       const chain = h.envido.chain
-      const need = chain.includes('falta') ? 31 : chain.includes('real') ? 28 : chain.length > 1 ? 28 : 26
+      const need = (chain.includes('falta') ? 31 : chain.includes('real') ? 28 : chain.length > 1 ? 28 : 26) - envBold
       if (envido + manoBonus >= 32 && callOf(acts, 'falta') && m.score[teamOf(seat)] < m.config.target / 2)
         return callOf(acts, 'falta')
-      if (envido + manoBonus >= 30 && callOf(acts, 'real')) return callOf(acts, 'real')
+      if (envido + manoBonus + envBold >= 30 && callOf(acts, 'real')) return callOf(acts, 'real')
       if (envido + manoBonus >= need) return pick(acts, (a) => a.type === 'accept')
       return pick(acts, (a) => a.type === 'reject')
     }
 
     if (p.kind === 'truco') {
       // El envido está primero
-      if (envido >= 29 && callOf(acts, 'envido')) return callOf(acts, 'envido')
-      const chance = chanceOf()
+      if (envido + envBold >= 29 && callOf(acts, 'envido')) return callOf(acts, 'envido')
+      const chance = chanceOf() + trucoBold
       const raise = acts.find((a) => a.type === 'call' && ['retruco', 'vale4'].includes(a.call))
       if (hard) {
         // Aceptar conviene si la chance de ganar compensa lo que se arriesga
@@ -202,8 +210,8 @@ export function chooseAction(m, seat, random = Math.random, level = m.config?.le
         if (c * stake - (1 - c) * stake > -lose) return pick(acts, (a) => a.type === 'accept')
         return pick(acts, (a) => a.type === 'reject')
       }
-      if (raise && (chance > 0.8 || (chance > 0.55 && random() < 0.12))) return raise
-      if (chance > 0.42 || random() < 0.08) return pick(acts, (a) => a.type === 'accept')
+      if (raise && (chance > 0.8 || (chance > 0.55 && random() < 0.12 * bluff))) return raise
+      if (chance > 0.42 || random() < 0.08 * bluff) return pick(acts, (a) => a.type === 'accept')
       return pick(acts, (a) => a.type === 'reject')
     }
   }
@@ -212,18 +220,18 @@ export function chooseAction(m, seat, random = Math.random, level = m.config?.le
   if (callOf(acts, 'flor')) return callOf(acts, 'flor')
 
   if (callOf(acts, 'envido')) {
-    if (envido >= 33 && random() < 0.3 && m.score[teamOf(seat)] < m.config.target / 2) return callOf(acts, 'falta')
-    if (envido >= 30 && random() < 0.5) return callOf(acts, 'real')
-    if (envido >= 27) return callOf(acts, 'envido')
-    if (envido <= 21 && random() < 0.07) return callOf(acts, 'envido') // a veces miente
+    if (envido + envBold >= 33 && random() < 0.3 && m.score[teamOf(seat)] < m.config.target / 2) return callOf(acts, 'falta')
+    if (envido + envBold >= 30 && random() < 0.5) return callOf(acts, 'real')
+    if (envido + envBold >= 27) return callOf(acts, 'envido')
+    if (envido <= 21 && random() < 0.07 * bluff) return callOf(acts, 'envido') // a veces miente
   }
 
   const trucoCall = acts.find((a) => a.type === 'call' && ['truco', 'retruco', 'vale4'].includes(a.call))
   if (trucoCall) {
-    const chance = chanceOf()
+    const chance = chanceOf() + trucoBold
     if (hard) {
-      if (chance > 0.66 || (chance < 0.2 && random() < 0.1)) return trucoCall
-    } else if (chance > 0.72 || (chance < 0.25 && random() < 0.06)) return trucoCall
+      if (chance > 0.66 || (chance < 0.2 && random() < 0.1 * bluff)) return trucoCall
+    } else if (chance > 0.72 || (chance < 0.25 && random() < 0.06 * bluff)) return trucoCall
   }
 
   return chooseCard(m, seat, acts)

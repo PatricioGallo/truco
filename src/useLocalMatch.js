@@ -7,6 +7,7 @@ import { actionText } from './texts.js'
 import { TURN_MS } from './server/rooms.js'
 import { speak, botVoice, shuffledVoices, preloadVoices } from './voices.js'
 import { randomMesa } from './mesas.js'
+import { rivalById, pickLine, markBeaten } from './rivals.js'
 
 const KEY = 'truco.local'
 const ME = 0
@@ -49,8 +50,22 @@ function save(state) {
 
 export const savedLocalMatch = () => load()
 
-/** Voz de cada asiento contra la compu: vos con la tuya; cada jugador de la compu, con una distinta. */
-const seatVoice = (seat, mine, match) => (seat === ME ? mine : botVoice(seat, mine, match?.config.voices))
+/** Voz de cada asiento contra la compu: vos con la tuya; un rival de la escalera, con la suya; si no, una distinta por asiento. */
+const seatVoice = (seat, mine, match) => {
+  if (seat === ME) return mine
+  const rival = rivalById(match?.config.rival)
+  return rival ? rival.voice : botVoice(seat, mine, match?.config.voices)
+}
+const RIVAL_SEAT = 1
+const TALK_MS = 5000 // lo que dura el globito con lo que dice el rival
+// Qué tan seguido comenta cada cosa (para que no hable todo el tiempo)
+const TALK_CHANCE = { truco: 0.6, envido: 0.55, accept: 0.4, reject: 0.5 }
+const talkKind = (a) => {
+  if (a.type === 'call') return ['truco', 'retruco', 'vale4'].includes(a.call) ? 'truco' : ['envido', 'real', 'falta'].includes(a.call) ? 'envido' : null
+  if (a.type === 'accept') return 'accept'
+  if (a.type === 'reject') return 'reject'
+  return null
+}
 
 export function useLocalMatch(initial, myVoice = 'tomas') {
   const [match, setMatch] = useState(() => initial)
@@ -65,6 +80,7 @@ export function useLocalMatch(initial, myVoice = 'tomas') {
     [myVoice, players, order]
   )
   const [bubbles, setBubbles] = useState({}) // asiento -> { text, id }
+  const [talkBubbles, setTalkBubbles] = useState({}) // lo que dice el rival de la escalera
   const [ask, setAsk] = useState(null) // tu compañero te pregunta qué hacer (de a cuatro)
   const timer = useRef(null)
 
@@ -75,6 +91,17 @@ export function useLocalMatch(initial, myVoice = 'tomas') {
     const id = Math.random()
     setBubbles((b) => ({ ...b, [seat]: { text, id } }))
     setTimeout(() => setBubbles((b) => (b[seat]?.id === id ? { ...b, [seat]: undefined } : b)), 2200)
+  }
+
+  /** El rival de la escalera dice algo (un globito como el del chat). */
+  const talk = (kind, chance = 1) => {
+    const rival = rivalById(matchRef.current?.config.rival)
+    if (!rival || Math.random() > chance) return
+    const text = pickLine(rival, kind)
+    if (!text) return
+    const id = Math.random()
+    setTalkBubbles((b) => ({ ...b, [RIVAL_SEAT]: { text, id } }))
+    setTimeout(() => setTalkBubbles((b) => (b[RIVAL_SEAT]?.id === id ? { ...b, [RIVAL_SEAT]: undefined } : b)), TALK_MS)
   }
 
   const act = useCallback((seat, action) => {
@@ -88,7 +115,16 @@ export function useLocalMatch(initial, myVoice = 'tomas') {
     })
     if (action.type !== 'declare') say(seat, actionText(action))
     speak(seatVoice(seat, voiceRef.current, matchRef.current), action)
-  }, [])
+    const kind = seat === RIVAL_SEAT && talkKind(action)
+    if (kind) setTimeout(() => talk(kind, TALK_CHANCE[kind]), 700)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Escalera: si le ganaste al rival, queda anotado (y se desbloquea el siguiente)
+  const rivalId = match?.config.rival
+  const won = match ? match.winner !== null && match.winner === teamOf(ME) : false
+  useEffect(() => {
+    if (rivalId && won) markBeaten(rivalId)
+  }, [rivalId, won])
 
   // Turno de la compu: actúa si el jugador no tiene nada para hacer
   useEffect(() => {
@@ -201,27 +237,55 @@ export function useLocalMatch(initial, myVoice = 'tomas') {
   // Tiempo para jugar: si se acaba, la compu juega por vos
   const myTurnKey = match && legalActions(match, ME).length ? `${match.handNo}-${match.log.length}` : null
   const [deadline, setDeadline] = useState(null)
-  useEffect(() => setDeadline(myTurnKey ? Date.now() + TURN_MS : null), [myTurnKey])
+  const turnMs = match?.config.turnMs ?? TURN_MS // algunos rivales del Torneo te dan menos tiempo
+  useEffect(() => setDeadline(myTurnKey ? Date.now() + turnMs : null), [myTurnKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const expire = () => {
     if (!match || !legalActions(match, ME).length) return
     const a = chooseAction(viewFor(match, ME), ME, Math.random, 'normal') // por vos juega bien, aunque la compu sea fácil
     if (a) act(ME, a)
   }
-  const turnTimer = { deadline, total: TURN_MS, onExpire: expire }
+  const turnTimer = { deadline, total: turnMs, onExpire: expire }
 
   const nextHand = () => setMatch((m) => deal(m))
   /** Partida nueva: { players, target, flor, level } */
-  const restart = (opts) => setMatch(newLocalMatch(opts))
+  const restart = (opts) => {
+    const m = newLocalMatch(opts)
+    matchRef.current = m
+    setMatch(m)
+    setTalkBubbles({})
+    setTimeout(() => talk('hello'), 900) // el rival saluda al sentarse
+  }
   const quit = () => setMatch(null)
 
   const partnerAsk = ask && { key: ask.key, seat: ask.seat, text: ask.text, options: ask.options.map((o) => ({ label: o.label, onPick: () => answerAsk(o) })) }
-  return { match, view: match ? viewFor(match, ME) : null, me: ME, act, bubbles, nextHand, restart, quit, timer: turnTimer, ask: partnerAsk }
+  return {
+    match,
+    view: match ? viewFor(match, ME) : null,
+    me: ME,
+    act,
+    bubbles,
+    talkBubbles,
+    rival: rivalById(match?.config.rival),
+    nextHand,
+    restart,
+    quit,
+    timer: turnTimer,
+    ask: partnerAsk,
+  }
 }
 
-/** Partida nueva contra la compu. `level`: 'facil' | 'normal' | 'dificil'. */
-export function newLocalMatch({ players = 2, target = 30, flor = true, level = 'normal' } = {}) {
+/** Partida nueva contra la compu. `level`: 'facil' | 'normal' | 'dificil'; `rival`: id de un rival de la escalera. */
+export function newLocalMatch({ players = 2, target = 30, flor = true, level = 'normal', rival = null } = {}) {
   const m = createMatch({ players, target, flor })
   m.config.level = level // la compu lo lee de la partida
+  const r = rivalById(rival)
+  if (r) {
+    m.config.rival = r.id
+    m.config.style = r.style // cómo juega (lo lee la compu)
+    // Ventajas del Torneo: arranca con puntos y/o te da menos tiempo
+    if (r.handicap?.start) m.score[teamOf(RIVAL_SEAT)] = r.handicap.start
+    if (r.handicap?.turnMs) m.config.turnMs = r.handicap.turnMs
+  }
   m.config.mesa = randomMesa() // estética de la mesa: una al azar por partida
   m.config.voices = shuffledVoices() // con qué voces canta la compu en esta partida
   return deal(m)
