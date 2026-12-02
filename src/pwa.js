@@ -79,15 +79,49 @@ export async function pushStatus() {
   return sub && Notification.permission === 'granted' ? 'on' : 'off'
 }
 
+/** ¿La suscripción se hizo con la clave actual del servidor? */
+function sameKey(sub) {
+  const key = sub?.options?.applicationServerKey
+  if (!key) return true // el navegador no la informa: se asume que sí
+  const a = new Uint8Array(key)
+  const b = keyBytes(VAPID_PUBLIC_KEY)
+  return a.length === b.length && a.every((x, i) => x === b[i])
+}
+
+/** Suscripción de este celular con la clave actual (si había una con otra clave, se rehace). */
+async function subscribe(reg) {
+  let sub = await reg.pushManager.getSubscription()
+  if (sub && !sameKey(sub)) {
+    await api.pushUnsubscribe(sub.endpoint).catch(() => {})
+    await sub.unsubscribe().catch(() => {})
+    sub = null
+  }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) })
+  await api.pushSubscribe(sub.toJSON())
+}
+
 /** Activa las notificaciones en este celular. */
 export async function enablePush() {
   const reg = await registration()
   if (!reg) throw new Error('Las notificaciones funcionan en la app publicada, no en la versión de prueba.')
   const permission = await Notification.requestPermission()
   if (permission !== 'granted') throw new Error('No diste permiso para las notificaciones.')
-  let sub = await reg.pushManager.getSubscription()
-  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) })
-  await api.pushSubscribe(sub.toJSON())
+  await subscribe(reg)
+}
+
+/**
+ * Al abrir la app: si los avisos ya estaban activados, renueva la suscripción en el servidor
+ * (y la rehace si cambió la clave). Así nadie tiene que volver a activarlos a mano.
+ */
+export async function refreshPush() {
+  try {
+    if (!pushSupported() || Notification.permission !== 'granted') return
+    const reg = await registration()
+    if (!reg || !(await reg.pushManager.getSubscription())) return
+    await subscribe(reg)
+  } catch {
+    /* sin conexión o sin permiso: queda como estaba */
+  }
 }
 
 /** Las desactiva en este celular. */

@@ -21,6 +21,7 @@ import Settings from './components/Settings.jsx'
 import Admin from './components/Admin.jsx'
 import { startVisits, setPlaying } from './visits.js'
 import InstallBanner, { PushBanner } from './components/InstallBanner.jsx'
+import { refreshPush } from './pwa.js'
 import { useNotifications, Toast, Bell } from './components/Notifications.jsx'
 
 const LOCAL_NAMES = { 2: ['Vos', 'La compu'], 4: ['Vos', 'Compu 1', 'Compañero', 'Compu 2'] }
@@ -130,6 +131,11 @@ function Main({ profile, setProfile }) {
   }, [profile.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const go = (name, extra = {}) => setScreen({ name, ...extra })
   const openPlayer = (userId) => setScreen((s) => ({ name: 'player', userId, back: s }))
+
+  // Avisos: renueva la suscripción de este celular (por si cambió la clave del servidor)
+  useEffect(() => {
+    refreshPush()
+  }, [profile.id])
 
   // ¿Es administrador? (la base es la que decide qué puede ver)
   const [admin, setAdmin] = useState(false)

@@ -2,7 +2,7 @@
 // La clave privada vive en el secreto VAPID_PRIVATE_KEY de las Edge Functions.
 // Si falta, los avisos simplemente no se mandan: el juego sigue andando igual.
 
-export const VAPID_PUBLIC_KEY = 'BBGouHY2ycmG0xjmt-pOipVlrmWO6CltkfsPdJettHk5feu6x0dFo1pP9PJtXJ8PzB5KEGbRVzmpYFWIggb5j0U'
+export const VAPID_PUBLIC_KEY = 'BDsOfwcwJX3Y0kgRjCPu_poH5VYb6BcPFL3SyQcJ-EZO2LQMJT9xKhJl88nS0jikoAHYGFSrY3pEMlzjBgJZxeQ'
 
 type Kind = 'invites' | 'friends' | 'turn' | 'news' | 'signups' | 'test'
 
