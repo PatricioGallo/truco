@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Logo from './Logo.jsx'
 import { SEX_OPTIONS, voiceForSex, setPendingVoice, takePendingVoice } from '../voices.js'
 import * as api from '@api'
 import Card from './Card.jsx'
@@ -130,7 +131,7 @@ export default function Login() {
           <Card id="1b" size="lg" className="fan fan-2" />
           <Card id="7e" size="lg" className="fan fan-3" />
         </div>
-        <h1 className="title">Trucazo</h1>
+        <Logo />
       </div>
 
       <form className="login-form" onSubmit={submit}>

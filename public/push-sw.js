@@ -30,6 +30,8 @@ self.addEventListener('notificationclick', (event) => {
       // La app ya estaba abierta: que vaya a la partida del aviso (si tiene una)
       const roomId = new URL(url).searchParams.get('sala')
       if (roomId) open.postMessage({ type: 'open-room', roomId })
+      const screen = new URL(url).searchParams.get('ir')
+      if (screen) open.postMessage({ type: 'open-screen', screen })
       return open.focus()
     })
   )

@@ -1040,6 +1040,11 @@ html:has(.screen-game), body:has(.screen-game) { overflow: hidden; }
 .buy-summary .buy-after { padding-top: 6px; border-top: 1px dashed rgb(0 0 0 / 0.15); }
 .buy-summary .buy-after b { font-family: 'Alfa Slab One', serif; font-weight: 400; color: #8a5d12; }
 .buy-dialog .sheet-actions { width: 100%; }
+/* Navidad: gorro sobre la T del logo */
+.title-t { position: relative; display: inline-block; }
+.santa-hat { position: absolute; left: -0.13em; top: -0.47em; width: 0.98em; height: auto; transform: rotate(-12deg); transform-origin: 30% 80%; filter: drop-shadow(1px 3px 0 rgb(0 0 0 / 0.35)); pointer-events: none; z-index: 1; }
+.title.is-xmas { padding-top: 0.24em; }
+.col-gift { padding: 1px 8px; border-radius: 999px; font-size: 0.65rem; font-weight: 800; background: #1f7a45; color: #fff; }
 /* Lo nuevo en la colección */
 .col-new { position: absolute; top: 6px; left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 0.65rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em; background: var(--red); color: var(--cream); box-shadow: 0 0 0 2px var(--cream); animation: new-pop 0.5s ease both; }
 .col-item:has(.col-new) { box-shadow: inset 0 0 0 2.5px var(--red); }

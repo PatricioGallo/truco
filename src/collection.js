@@ -7,11 +7,27 @@ import { MESAS, MESAS_TIENDA, mesaFromId } from './mesas.js'
 export const RANDOM = 'random'
 
 /** Barajas: cada una es una carpeta en public/ con las 40 cartas y el dorso. */
+/** Fin de la temporada de Navidad: 9 de enero a las 00:00 en Argentina. */
+export const CHRISTMAS_UNTIL = '2027-01-09T03:00:00Z'
+/** ¿Estamos en la temporada de Navidad? (del 1 de diciembre al 8 de enero) */
+export const christmasOn = (now = Date.now()) => now >= Date.parse('2026-12-01T03:00:00Z') && now < Date.parse(CHRISTMAS_UNTIL)
+/** Un regalo de temporada todavía vigente. */
+export const giftActive = (it, now = Date.now()) => Boolean(it?.gift) && now < Date.parse(it.gift.until)
+
 export const DECKS = [
   { id: 'clasica', name: 'Española clásica', path: 'naipes', default: true, hint: 'La baraja de siempre.' },
   // De la tienda: las mismas cartas con otro dorso
   { id: 'neon', name: 'Neón', path: 'naipes', back: 'dorso-neon.svg', hint: 'Un atardecer retro, fucsia y cian.' },
   { id: 'deco', name: 'Art déco', path: 'naipes', back: 'dorso-deco.svg', hint: 'Negro y oro, como en los salones de los años 20.' },
+  // Regalo de temporada: la tienen todos hasta que vence (fin del 8 de enero, hora de Argentina)
+  {
+    id: 'navidad',
+    name: 'Navidad',
+    path: 'naipes',
+    back: 'dorso-navidad.svg',
+    gift: { until: CHRISTMAS_UNTIL, label: 'Regalo de Navidad' },
+    hint: 'Regalo de Navidad: la tenés hasta el 8 de enero.',
+  },
 ]
 
 const MESA_NAMES = {
@@ -103,7 +119,7 @@ export const categoryById = (id) => CATEGORIES.find((c) => c.id === id)
 export function ownedItems(categoryId, extra = []) {
   const cat = categoryById(categoryId)
   const won = new Set(extra.filter((x) => x.kind === categoryId).map((x) => x.item_id))
-  return cat.items.filter((it) => it.default || won.has(it.id))
+  return cat.items.filter((it) => it.default || giftActive(it) || won.has(it.id))
 }
 
 /** Lo que eligió en una categoría: un id, RANDOM o null (lo de siempre). */
@@ -142,7 +158,8 @@ export function roomLooks(host, roomId) {
   }
 }
 
-const inCatalog = (categoryId, id) => categoryById(categoryId).items.some((it) => it.id === id)
+// Un regalo de temporada vencido ya no vale (vuelve a lo de siempre)
+const inCatalog = (categoryId, id) => categoryById(categoryId).items.some((it) => it.id === id && (!it.gift || giftActive(it)))
 const DEFAULT_DECKS = DECKS.filter((d) => d.default).map((d) => d.id)
 
 function fromId(list, id) {

@@ -915,7 +915,7 @@ const TAB_KEY = 'truco.adminTab'
 // =============== Avisos generales ===============
 /** Manda una notificación push a todos los que tienen los avisos activados (y no apagaron las novedades). */
 function NewsTab() {
-  const [form, setForm] = useState({ title: '', body: '' })
+  const [form, setForm] = useState({ title: '', body: '', go: '' })
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [msg, setMsg] = useState('')
@@ -927,12 +927,12 @@ function NewsTab() {
     setError('')
     setMsg('')
     try {
-      const r = await api.pushBroadcast(form.title.trim(), form.body.trim(), onlyMe)
+      const r = await api.pushBroadcast(form.title.trim(), form.body.trim(), onlyMe, form.go || null)
       if (r?.configured === false) throw new Error('El servidor todavía no tiene configurado el envío de avisos.')
       if (onlyMe) setMsg(r.sent ? 'Te mandamos la prueba: fijate en tu celular.' : 'No tenés los avisos activados en ningún celular.')
       else {
         setMsg(`Aviso enviado a ${num(r.sent)} ${r.sent === 1 ? 'celular' : 'celulares'}.`)
-        setForm({ title: '', body: '' })
+        setForm({ title: '', body: '', go: '' })
       }
       setConfirming(false)
     } catch (e) {
@@ -955,6 +955,14 @@ function NewsTab() {
       <label className="field">
         <span>Mensaje</span>
         <textarea value={form.body} onChange={set('body')} rows={3} maxLength={200} placeholder="Anotate desde la app…" />
+      </label>
+      <label className="field">
+        <span>Al tocarla, abre</span>
+        <select value={form.go} onChange={set('go')}>
+          <option value="">El inicio</option>
+          <option value="coleccion">La colección</option>
+          <option value="tienda">La tienda</option>
+        </select>
       </label>
       {error && <p className="form-error">{error}</p>}
       {msg && <p className="muted small">{msg}</p>}

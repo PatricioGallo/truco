@@ -696,7 +696,9 @@ Deno.serve(async (req) => {
         const title = String(body.title ?? '').trim().slice(0, 60)
         const text = String(body.body ?? '').trim().slice(0, 200)
         if (!title || !text) throw new UserError('Faltan el título o el mensaje del aviso.')
-        const payload = { title, body: text, tag: `news-${Date.now()}` }
+        // A dónde lleva al tocarla: solo pantallas conocidas (nada de links de afuera)
+        const go = ['coleccion', 'tienda'].includes(body.go) ? body.go : null
+        const payload = { title, body: text, tag: `news-${Date.now()}`, ...(go ? { url: `./?ir=${go}` } : {}) }
         if (body.onlyMe) {
           const sent = await sendPush(admin, [userId], 'test', payload)
           return json({ ok: true, configured: Boolean(Deno.env.get('VAPID_PRIVATE_KEY')), sent })

@@ -339,7 +339,8 @@ export const pushSubscribe = (subscription) => server('push_subscribe', { subscr
 export const pushUnsubscribe = (endpoint) => server('push_unsubscribe', { endpoint })
 export const pushTest = () => server('push_test')
 /** Avisos generales a todos (solo administradores). Con onlyMe, una prueba a uno mismo. */
-export const pushBroadcast = (title, body, onlyMe = false) => server('push_broadcast', { title, body, onlyMe })
+/** Aviso a todos. `go`: pantalla que abre al tocarlo ('coleccion' | 'tienda'), o nada para el inicio. */
+export const pushBroadcast = (title, body, onlyMe = false, go = null) => server('push_broadcast', { title, body, onlyMe, go })
 /** La app quedó cerrada o en segundo plano (true) o volvió (false): para el aviso de "te toca". */
 export async function setAway(userId, away) {
   if (away) await sb.from('truco_away').upsert({ user_id: userId, since: new Date().toISOString(), notified: false })

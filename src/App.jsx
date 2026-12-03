@@ -17,10 +17,11 @@ import CpuSetup, { RivalResult } from './components/CpuSetup.jsx'
 import { rivalProfile } from './rivals.js'
 import { learnerOn } from './coach.js'
 import Collection from './components/Collection.jsx'
+import Logo from './components/Logo.jsx'
 import Shop from './components/Shop.jsx'
-import { setMyCollection } from './collection.js'
+import { setMyCollection, DECKS, giftActive } from './collection.js'
 import { CoinResult, CoinBalance } from './components/Coins.jsx'
-import { useNewItems } from './newItems.js'
+import { useNewItems, addNew } from './newItems.js'
 import OnlineHome from './components/OnlineHome.jsx'
 import { RankingScreen, LevelPanel, HomeRanking } from './components/Ranking.jsx'
 import PlayerProfile, { PlayerHeader, StatsGrid, usePlayerStats, ProfileExtras } from './components/PlayerProfile.jsx'
@@ -107,9 +108,18 @@ export default function App() {
 function Splash() {
   return (
     <div className="screen splash">
-      <h1 className="title">Trucazo</h1>
+      <Logo />
     </div>
   )
+}
+
+/** Pantalla que pidió abrir un aviso (?ir=coleccion | tienda). La saca de la dirección. */
+const SCREENS_FROM_LINK = { coleccion: 'collection', tienda: 'shop' }
+function takeScreenLink() {
+  const params = new URLSearchParams(window.location.search)
+  const name = SCREENS_FROM_LINK[params.get('ir')]
+  if (params.has('ir')) window.history.replaceState(null, '', window.location.pathname)
+  return name ?? null
 }
 
 /** Partida que pidió abrir un aviso (?sala=...). La saca de la dirección. */
@@ -122,12 +132,16 @@ function takeRoomLink() {
 function Main({ profile, setProfile }) {
   const [screen, setScreen] = useState(() => {
     const roomId = takeRoomLink()
-    return roomId ? { name: 'room', roomId } : { name: 'home' }
+    const screen = takeScreenLink()
+    return roomId ? { name: 'room', roomId } : { name: screen ?? 'home' }
   })
   // Tocaron un aviso con la app ya abierta: va a esa partida
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return
-    const onMessage = (e) => e.data?.type === 'open-room' && e.data.roomId && setScreen({ name: 'room', roomId: e.data.roomId })
+    const onMessage = (e) => {
+      if (e.data?.type === 'open-room' && e.data.roomId) setScreen({ name: 'room', roomId: e.data.roomId })
+      if (e.data?.type === 'open-screen' && SCREENS_FROM_LINK[e.data.screen]) setScreen({ name: SCREENS_FROM_LINK[e.data.screen] })
+    }
     navigator.serviceWorker.addEventListener('message', onMessage)
     return () => navigator.serviceWorker.removeEventListener('message', onMessage)
   }, [])
@@ -168,6 +182,19 @@ function Main({ profile, setProfile }) {
       .then((rows) => setMyCollection(profile.truco_collection, rows))
       .catch(() => {})
   }, [profile.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Regalos de temporada (ej.: la baraja de Navidad): la primera vez aparecen como "Nuevo" en la colección
+  useEffect(() => {
+    for (const d of DECKS.filter((x) => giftActive(x))) {
+      const key = `truco.gift.${d.id}.${profile.id}`
+      try {
+        if (localStorage.getItem(key)) continue
+        localStorage.setItem(key, '1')
+      } catch {
+        continue
+      }
+      addNew(profile.id, 'decks', d.id)
+    }
+  }, [profile.id])
   const [quitting, setQuitting] = useState(false) // cartel de "¿Abandonar la partida?" contra la máquina
 
   // Amigos
@@ -544,7 +571,7 @@ function Home({ profile, friends, rooms, local, onCpu, onCollection, onShop, onO
   return (
     <main className="home">
       <header className="home-top">
-        <h1 className="title title-small">Trucazo</h1>
+        <Logo small />
         <span className="top-actions">
           <Bell notif={notif} {...notifHandlers} />
           {onAdmin && (

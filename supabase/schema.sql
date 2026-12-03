@@ -1832,3 +1832,61 @@ begin
 end;
 $$;
 revoke all on function public.truco_bots_shuffle_looks() from public, anon, authenticated;
+
+-- ---------- Navidad: la baraja de regalo se puede elegir (y la usan los bots) hasta el fin del 8 de enero ----------
+create or replace function public.truco_profile_choices_guard()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+declare
+  uid uuid := auth.uid();
+begin
+  if uid is null or uid <> new.id then return new; end if;
+  if new.truco_voice is distinct from old.truco_voice and new.truco_voice is not null
+     and new.truco_voice not in ('tomas', 'julieta')
+     and not exists (select 1 from truco_items i where i.user_id = uid and i.kind = 'voices' and i.item_id = new.truco_voice) then
+    raise exception 'Esa voz no es tuya: se compra en la tienda';
+  end if;
+  if (new.truco_collection ->> 'mesas') is distinct from (old.truco_collection ->> 'mesas')
+     and coalesce(new.truco_collection ->> 'mesas', 'random') not in ('random', 'clasica', 'bar')
+     and not exists (select 1 from truco_items i where i.user_id = uid and i.kind = 'mesas' and i.item_id = new.truco_collection ->> 'mesas') then
+    raise exception 'Esa mesa no es tuya: se compra en la tienda';
+  end if;
+  if (new.truco_collection ->> 'decks') is distinct from (old.truco_collection ->> 'decks')
+     and coalesce(new.truco_collection ->> 'decks', 'random') not in ('random', 'clasica')
+     -- regalo de Navidad: la tienen todos hasta el fin del 8 de enero (hora de Argentina)
+     and not (new.truco_collection ->> 'decks' = 'navidad' and now() < '2027-01-09T03:00:00Z'::timestamptz)
+     and not exists (select 1 from truco_items i where i.user_id = uid and i.kind = 'decks' and i.item_id = new.truco_collection ->> 'decks') then
+    raise exception 'Esa baraja no es tuya: se compra en la tienda';
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function public.truco_bots_shuffle_looks()
+returns integer
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+declare
+  mesas text[] := array['clasica', 'bar']
+    || coalesce((select array_agg(item_id) from truco_shop where kind = 'mesas' and active), '{}');
+  decks text[] := array['clasica']
+    || case when now() < '2027-01-09T03:00:00Z'::timestamptz then array['navidad'] else '{}'::text[] end -- regalo de Navidad
+    || coalesce((select array_agg(item_id) from truco_shop where kind = 'decks' and active), '{}');
+  n integer;
+begin
+  update profiles p
+  set truco_collection = coalesce(p.truco_collection, '{}'::jsonb) || jsonb_build_object(
+    'mesas', mesas[1 + floor(random() * array_length(mesas, 1))::int],
+    'decks', decks[1 + floor(random() * array_length(decks, 1))::int]
+  )
+  where p.id in (select user_id from truco_bots);
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+revoke all on function public.truco_bots_shuffle_looks() from public, anon, authenticated;

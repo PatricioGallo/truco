@@ -173,8 +173,9 @@ export default function Collection({ profile, onProfile, onBack, onShop }) {
   const chosen = (() => {
     const c = choiceOf(profile, cat.id)
     if (cat.id === 'voices') return c === RANDOM ? RANDOM : voiceOf(profile)
-    if (cat.id === 'mesas') return c ?? RANDOM // nunca eligió: como siempre, una al azar
-    if (cat.random) return c ?? owned[0]?.id
+    const has = (id) => owned.some((o) => o.id === id) // lo elegido puede haber vencido (regalo de temporada)
+    if (cat.id === 'mesas') return c && c !== RANDOM && !has(c) ? RANDOM : (c ?? RANDOM) // nunca eligió: como siempre, una al azar
+    if (cat.random) return c === RANDOM || has(c) ? c : owned[0]?.id
     return c ?? null
   })()
 
@@ -266,6 +267,7 @@ export default function Collection({ profile, onProfile, onBack, onShop }) {
                   <b>{it.name}</b>
                   {it.hint && <span className="muted small">{it.hint}</span>}
                   {chosen === it.id && <span className="col-check">En uso</span>}
+                  {it.gift && <span className="col-gift">{it.gift.label} · hasta el 8/1</span>}
                   {freshHere.includes(it.id) && <span className="col-new">Nuevo</span>}
                 </button>
               ))}
