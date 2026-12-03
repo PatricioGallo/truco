@@ -67,6 +67,7 @@ function describe({ reason, ref }) {
   if (reason === 'escalera-primera') return `Primera victoria contra ${rival}`
   if (reason === 'online') return 'Ganaste una partida online'
   if (reason === 'online-perdida') return 'Jugaste una partida online'
+  if (reason === 'regalo') return 'Regalo del Trucazo'
   if (reason === 'compra') {
     const [kind, id] = String(ref ?? '').split(':')
     const cat = categoryById(kind)

@@ -278,6 +278,9 @@ export async function saveSettings(userId, patch) {
 }
 export async function pushSubscribe() {}
 export async function pushUnsubscribe() {}
+export async function pushUser() {
+  return { ok: true, configured: false, sent: 0 }
+}
 export async function pushBroadcast() {
   return { ok: true, configured: false, sent: 0 }
 }
@@ -789,4 +792,54 @@ export async function nudgeRoom() {
 }
 export async function adminBotIds() {
   return []
+}
+
+// ---------- Regalos (modo de prueba: el saldo y los ítems son uno solo, como en la tienda) ----------
+export async function adminGift({ userId = null, coins = 0, kind = null, itemId = null, qty = 1, message = '' }) {
+  await net()
+  if (!coins && !kind) throw new Error('Elegí qué regalar: trucoins o un ítem.')
+  const d = db()
+  const targets = userId ? [userId] : Object.keys(d.profiles)
+  const batch = `b${Date.now()}`
+  const isCons = kind === 'consumables'
+  const had = kind && !isCons && (d.items ?? []).some((i) => i.kind === kind && i.item_id === itemId)
+  if (coins) {
+    d.coins = (d.coins ?? 0) + coins
+    logCoins(d, { amount: coins, reason: 'regalo' })
+  }
+  if (isCons) d.consumables = { ...d.consumables, [itemId]: (d.consumables?.[itemId] ?? 0) + qty }
+  else if (kind && !had) d.items = [...(d.items ?? []), { kind, item_id: itemId, source: 'regalo' }]
+  const gives = kind && (isCons || !had)
+  if (!coins && !gives) return { sent: 0 }
+  d.gifts = d.gifts ?? []
+  for (const u of targets) {
+    d.gifts.push({
+      id: d.gifts.length + 1, batch, user_id: u, coins, kind: gives ? kind : null, item_id: gives ? itemId : null,
+      qty: isCons ? qty : 1, message: message.trim() || null, to_all: !userId, created_at: new Date().toISOString(), seen_at: null,
+    })
+  }
+  save(d)
+  return { sent: targets.length }
+}
+export async function adminGiftHistory() {
+  const d = db()
+  const byBatch = new Map()
+  for (const g of d.gifts ?? []) {
+    const b = byBatch.get(g.batch) ?? { ...g, recipients: 0, seen: 0 }
+    b.recipients++
+    if (g.seen_at) b.seen++
+    byBatch.set(g.batch, b)
+  }
+  return [...byBatch.values()].reverse().map((b) => {
+    const p = b.recipients === 1 ? d.profiles[b.user_id] : null
+    return { ...b, to_user: p?.id ?? null, to_username: p?.username ?? null, to_first_name: p?.first_name ?? null, to_last_name: p?.last_name ?? null }
+  })
+}
+export async function myNewGifts() {
+  return (db().gifts ?? []).filter((g) => g.user_id === session() && !g.seen_at)
+}
+export async function markGiftsSeen(ids) {
+  const d = db()
+  for (const g of d.gifts ?? []) if (ids.includes(g.id)) g.seen_at = new Date().toISOString()
+  save(d)
 }

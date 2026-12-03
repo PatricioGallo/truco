@@ -706,6 +706,20 @@ Deno.serve(async (req) => {
         return json({ ok: true, ...(await broadcastPush(admin, payload)) })
       }
 
+      case 'push_user': {
+        // Aviso a un solo jugador (ej.: le llegó un regalo): solo administradores
+        const { data: isAdmin } = await admin.from('truco_admins').select('user_id').eq('user_id', userId).maybeSingle()
+        if (!isAdmin) return json({ error: 'Solo para administradores' }, 403)
+        const to = String(body.to ?? '')
+        const title = String(body.title ?? '').trim().slice(0, 60)
+        const text = String(body.body ?? '').trim().slice(0, 200)
+        if (!to || !title || !text) throw new UserError('Faltan el jugador, el título o el mensaje del aviso.')
+        const go = ['coleccion', 'tienda'].includes(body.go) ? body.go : null
+        const payload = { title, body: text, tag: `gift-${Date.now()}`, ...(go ? { url: `./?ir=${go}` } : {}) }
+        const sent = await sendPush(admin, [to], 'news', payload)
+        return json({ ok: true, configured: Boolean(Deno.env.get('VAPID_PRIVATE_KEY')), sent })
+      }
+
       case 'dismiss':
         await admin.from('truco_views').delete().eq('room_id', body.roomId).eq('user_id', userId)
         return json({ ok: true })

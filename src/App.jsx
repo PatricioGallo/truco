@@ -27,6 +27,7 @@ import { RankingScreen, LevelPanel, HomeRanking } from './components/Ranking.jsx
 import PlayerProfile, { PlayerHeader, StatsGrid, usePlayerStats, ProfileExtras } from './components/PlayerProfile.jsx'
 import Settings from './components/Settings.jsx'
 import Admin from './components/Admin.jsx'
+import Gifts from './components/Gifts.jsx'
 import { startVisits, setPlaying } from './visits.js'
 import InstallBanner, { PushBanner } from './components/InstallBanner.jsx'
 import { refreshPush } from './pwa.js'
@@ -534,6 +535,7 @@ function Main({ profile, setProfile }) {
         notif={notif}
         notifHandlers={notifHandlers}
       />
+      <Gifts profile={profile} />
     </div>
   )
 }

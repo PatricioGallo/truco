@@ -1735,7 +1735,8 @@ html { background: var(--wood); }
 .email-mini.is-ok { color: #9fe0b5; }
 .users-table .muted { color: var(--text-dim); }
 .users-table .block { display: block; font-size: 0.74rem; }
-.col-actions { width: 44px; text-align: right; }
+.col-actions { width: 84px; text-align: right; white-space: nowrap; }
+.col-actions .icon-btn + .icon-btn { margin-left: 6px; }
 .icon-btn { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; color: var(--text-dim); background: rgb(255 255 255 / 0.06); }
 .icon-btn.danger { color: #ffb4a8; }
 .icon-btn.danger:hover { background: rgb(194 58 46 / 0.35); color: var(--cream); }
@@ -2121,3 +2122,30 @@ html.is-installed { touch-action: pan-x pan-y; }
 @media (prefers-reduced-motion: reduce) {
   .sheet-backdrop, .sheet, .sheet-backdrop.is-closing, .sheet-backdrop.is-closing .sheet { animation: none; }
 }
+
+/* ---------- Regalos (administración) ---------- */
+.gift-to { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gift-to button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-radius: 12px; font-weight: 700; color: var(--text-dim); background: rgb(255 255 255 / 0.06); border: 1px solid rgb(201 162 75 / 0.22); }
+.gift-to button[aria-checked='true'] { color: var(--ink); background: var(--brass); border-color: var(--brass); }
+.gift-user { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 12px; background: rgb(255 255 255 / 0.06); }
+.gift-user .user-cell { max-width: none; }
+.gift-search { display: flex; flex-direction: column; gap: 8px; }
+.gift-matches { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.gift-matches .user-cell { width: 100%; max-width: none; padding: 6px 8px; border-radius: 10px; background: rgb(255 255 255 / 0.05); }
+.gift-matches .user-cell:hover { background: rgb(255 255 255 / 0.1); }
+.gift-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -4px; }
+.gift-presets button { padding: 6px 12px; border-radius: 999px; font-weight: 700; font-size: 0.85rem; color: var(--brass-2); background: rgb(255 255 255 / 0.06); border: 1px solid rgb(201 162 75 / 0.3); }
+.gift-presets button.is-on { color: var(--ink); background: var(--brass); }
+.gift-summary { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 12px; background: rgb(201 162 75 / 0.14); color: var(--cream); }
+.gift-summary .icon { flex: none; color: var(--brass-2); }
+.settings-block > .btn-primary.btn-small { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+
+/* ---------- ¡Te llegó un regalo! ---------- */
+.gift-sheet { align-items: center; text-align: center; }
+.gift-sheet-icon { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: var(--brass); color: var(--ink); box-shadow: 0 6px 0 #8f6f27; animation: gift-pop 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes gift-pop { from { transform: scale(0.3) rotate(-20deg); opacity: 0; } }
+.gift-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.gift-list li { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--cream-2); }
+.gift-list b { font-size: 1.15rem; }
+.gift-list .gift-msg { font-style: italic; }
+.gift-sheet .btn { width: 100%; }

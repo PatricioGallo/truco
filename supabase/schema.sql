@@ -1932,3 +1932,143 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.truco_recent_games(uuid, integer) from public, anon;
 grant execute on function public.truco_recent_games(uuid, integer) to authenticated;
+
+-- ---------- Regalos de la administración ----------
+-- Un administrador regala trucoins, un ítem de la colección o consumibles, a un jugador o a todos.
+-- Se acreditan en el momento; el jugador ve el cartel de "¡Te llegó un regalo!" la próxima vez que abre la app.
+create table if not exists public.truco_gifts (
+  id bigint generated always as identity primary key,
+  batch uuid not null,                 -- un mismo envío (a uno o a todos)
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  coins integer not null default 0 check (coins >= 0),
+  kind text,                           -- ítem regalado (null si fueron solo trucoins)
+  item_id text,
+  qty integer not null default 1 check (qty > 0),
+  message text check (length(message) <= 200),
+  to_all boolean not null default false, -- se mandó a todos
+  created_by uuid references public.profiles (id) on delete set null,
+  created_at timestamptz not null default now(),
+  seen_at timestamptz
+);
+create index if not exists truco_gifts_user on public.truco_gifts (user_id) where seen_at is null;
+create index if not exists truco_gifts_batch on public.truco_gifts (batch, created_at desc);
+alter table public.truco_gifts enable row level security;
+drop policy if exists "ver mis regalos" on public.truco_gifts;
+create policy "ver mis regalos" on public.truco_gifts for select to authenticated using (user_id = auth.uid());
+
+-- Regalar: p_user null = a todos (menos los jugadores de la casa).
+-- A quien ya tenía el ítem no se le manda de nuevo (salvo que el regalo también traiga trucoins).
+create or replace function public.truco_admin_gift(
+  p_user uuid, p_coins integer, p_kind text, p_item text, p_qty integer default 1, p_message text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+declare
+  v_coins integer := coalesce(p_coins, 0);
+  v_qty integer := coalesce(p_qty, 1);
+  msg text := nullif(btrim(coalesce(p_message, '')), '');
+  is_cons boolean := p_kind = 'consumables';
+  is_item boolean := p_kind is not null and p_kind <> 'consumables';
+  b uuid := gen_random_uuid();
+  n integer;
+begin
+  if not truco_is_admin() then raise exception 'Solo para administradores'; end if;
+  if v_coins < 0 or v_coins > 100000 then raise exception 'Las trucoins van de 0 a 100.000.'; end if;
+  if p_kind is not null and not exists (select 1 from truco_shop s where s.kind = p_kind and s.item_id = p_item) then
+    raise exception 'Ese ítem no existe.';
+  end if;
+  if v_coins = 0 and p_kind is null then raise exception 'Elegí qué regalar: trucoins o un ítem.'; end if;
+  if is_cons and (v_qty < 1 or v_qty > 20) then raise exception 'Los consumibles van de 1 a 20.'; end if;
+  if not is_cons then v_qty := 1; end if;
+  if length(msg) > 200 then raise exception 'El mensaje es muy largo (hasta 200 letras).'; end if;
+  if p_user is not null and not exists (select 1 from profiles p where p.id = p_user) then
+    raise exception 'Ese jugador no existe.';
+  end if;
+
+  with t as (
+    select p.id from profiles p
+    where (p_user is null or p.id = p_user)
+      and (p_user is not null or not exists (select 1 from truco_bots x where x.user_id = p.id))
+  ),
+  ni as (
+    insert into truco_items (user_id, kind, item_id, source)
+    select t.id, p_kind, p_item, 'regalo' from t where is_item
+    on conflict do nothing
+    returning user_id
+  ),
+  r as (
+    select t.id, (is_cons or t.id in (select ni.user_id from ni)) as gets_item from t
+  ),
+  g as (
+    insert into truco_gifts (batch, user_id, coins, kind, item_id, qty, message, to_all, created_by)
+    select b, r.id, v_coins, case when r.gets_item then p_kind end, case when r.gets_item then p_item end, v_qty, msg, p_user is null, auth.uid()
+    from r where v_coins > 0 or r.gets_item
+    returning id, user_id
+  ),
+  w as (
+    insert into truco_wallets (user_id, balance)
+    select g.user_id, v_coins from g where v_coins > 0
+    on conflict (user_id) do update set balance = truco_wallets.balance + excluded.balance, updated_at = now()
+  ),
+  l as (
+    insert into truco_coin_log (user_id, amount, base, reason, ref, capped)
+    select g.user_id, v_coins, v_coins, 'regalo', g.id::text, false from g where v_coins > 0
+  ),
+  c as (
+    insert into truco_consumables (user_id, item_id, qty)
+    select g.user_id, p_item, v_qty from g where is_cons
+    on conflict (user_id, item_id) do update set qty = truco_consumables.qty + excluded.qty
+  )
+  select count(*) into n from g;
+
+  return jsonb_build_object('sent', n, 'batch', b);
+end;
+$$;
+revoke all on function public.truco_admin_gift(uuid, integer, text, text, integer, text) from public, anon;
+grant execute on function public.truco_admin_gift(uuid, integer, text, text, integer, text) to authenticated;
+
+-- Ya vi mis regalos
+create or replace function public.truco_gifts_seen(p_ids bigint[])
+returns void
+language sql
+security definer
+set search_path to 'public'
+as $$
+  update truco_gifts set seen_at = now() where user_id = auth.uid() and id = any (p_ids) and seen_at is null;
+$$;
+revoke all on function public.truco_gifts_seen(bigint[]) from public, anon;
+grant execute on function public.truco_gifts_seen(bigint[]) to authenticated;
+
+-- Últimos envíos (para la administración)
+create or replace function public.truco_admin_gift_history(p_limit integer default 30)
+returns table (
+  batch uuid, created_at timestamptz, coins integer, kind text, item_id text, qty integer, message text,
+  recipients integer, seen integer, to_all boolean, to_user uuid, to_username text, to_first_name text, to_last_name text, by_username text
+)
+language plpgsql
+stable
+security definer
+set search_path to 'public'
+as $$
+begin
+  if not truco_is_admin() then raise exception 'Solo para administradores'; end if;
+  return query
+  select g.batch, min(g.created_at), max(g.coins), max(g.kind), max(g.item_id), max(g.qty), max(g.message),
+    count(*)::int, count(g.seen_at)::int, bool_or(g.to_all),
+    case when count(*) = 1 then (array_agg(g.user_id))[1] end,
+    case when count(*) = 1 then (array_agg(p.username))[1] end,
+    case when count(*) = 1 then (array_agg(p.first_name))[1] end,
+    case when count(*) = 1 then (array_agg(p.last_name))[1] end,
+    (array_agg(a.username))[1]
+  from truco_gifts g
+  left join profiles p on p.id = g.user_id
+  left join profiles a on a.id = g.created_by
+  group by g.batch
+  order by min(g.created_at) desc
+  limit least(greatest(coalesce(p_limit, 30), 1), 100);
+end;
+$$;
+grant execute on function public.truco_admin_gift_history(integer) to authenticated;

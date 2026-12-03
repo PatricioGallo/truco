@@ -351,6 +351,8 @@ export const pushTest = () => server('push_test')
 /** Avisos generales a todos (solo administradores). Con onlyMe, una prueba a uno mismo. */
 /** Aviso a todos. `go`: pantalla que abre al tocarlo ('coleccion' | 'tienda'), o nada para el inicio. */
 export const pushBroadcast = (title, body, onlyMe = false, go = null) => server('push_broadcast', { title, body, onlyMe, go })
+/** Aviso a un solo jugador (solo administradores). */
+export const pushUser = (to, title, body, go = null) => server('push_user', { to, title, body, go })
 /** La app quedó cerrada o en segundo plano (true) o volvió (false): para el aviso de "te toca". */
 export async function setAway(userId, away) {
   if (away) await sb.from('truco_away').upsert({ user_id: userId, since: new Date().toISOString(), notified: false })
@@ -532,6 +534,39 @@ export function subscribeChat(roomId, cb) {
     )
     .subscribe()
   return () => sb.removeChannel(channel)
+}
+
+// ---------- Regalos ----------
+/**
+ * Administración: regala a un jugador (userId) o a todos (userId null).
+ * { coins, kind, itemId, qty, message } → { sent } (a cuántos les llegó)
+ */
+export async function adminGift({ userId = null, coins = 0, kind = null, itemId = null, qty = 1, message = '' }) {
+  return check(
+    await sb.rpc('truco_admin_gift', {
+      p_user: userId,
+      p_coins: coins,
+      p_kind: kind,
+      p_item: itemId,
+      p_qty: qty,
+      p_message: message,
+    })
+  )
+}
+/** Administración: los últimos envíos de regalos. */
+export const adminGiftHistory = async (limit = 30) => check(await sb.rpc('truco_admin_gift_history', { p_limit: limit })) ?? []
+/** Mis regalos sin ver: [{ id, coins, kind, item_id, qty, message, created_at }]. */
+export async function myNewGifts() {
+  return check(
+    await sb
+      .from('truco_gifts')
+      .select('id, coins, kind, item_id, qty, message, created_at')
+      .is('seen_at', null)
+      .order('created_at')
+  )
+}
+export async function markGiftsSeen(ids) {
+  if (ids.length) check(await sb.rpc('truco_gifts_seen', { p_ids: ids }))
 }
 
 /** Administración: cuáles cuentas son jugadores de la casa. */

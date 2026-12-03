@@ -216,6 +216,13 @@ const PATHS = {
       <path d="M8 8.5h8M8 12h5" />
     </>
   ),
+  gift: (
+    <>
+      <rect x="3.5" y="8" width="17" height="4" rx="1" />
+      <path d="M5 12v7.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V12M12 8v13" />
+      <path d="M12 8C10.5 4 6.5 3.5 6.5 6c0 1.6 2.6 2 5.5 2 2.9 0 5.5-.4 5.5-2 0-2.5-4-2-5.5 2" />
+    </>
+  ),
 }
 
 /** Ícono de línea. `name`: robot, globe, trophy, camera, gear, search, lock, user, bell, install, flame, check, shield, users, chart, tasks, trash, plus. */

@@ -6,6 +6,7 @@ import { levelOf } from '../server/ranking.js'
 import Avatar from './Avatar.jsx'
 import Icon from './Icon.jsx'
 import { GoogleLogo } from './GoogleButton.jsx'
+import { GIFTABLE, giftText } from '../gifts.js'
 
 // ---------- Formatos ----------
 const fmtDate = (iso) =>
@@ -70,7 +71,7 @@ const COLUMNS = [
   { key: 'games', label: 'Partidas', dir: -1, get: (u) => u.games ?? 0 },
 ]
 
-function UsersTab({ profile, onOpenPlayer }) {
+function UsersTab({ profile, onOpenPlayer, onGift }) {
   const [users, setUsers] = useState(null)
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
@@ -237,6 +238,16 @@ function UsersTab({ profile, onOpenPlayer }) {
                   </td>
                   <td>{u.games ? `${u.games} (${u.wins} G)` : '0'}</td>
                   <td className="col-actions">
+                    {!bots.has(u.id) && (
+                      <button
+                        className="icon-btn"
+                        onClick={() => onGift(u)}
+                        aria-label={`Hacerle un regalo a ${displayName(u)}`}
+                        title="Regalar"
+                      >
+                        <Icon name="gift" size={18} strokeWidth={2} />
+                      </button>
+                    )}
                     {u.id !== profile.id && !u.is_admin && (
                       <button
                         className="icon-btn danger"
@@ -902,6 +913,287 @@ function ReportsTab({ onOpenPlayer }) {
   )
 }
 
+// =============== Regalos ===============
+const COIN_PRESETS = [50, 100, 250, 500, 1000]
+const EMPTY_GIFT = { coins: '', item: '', qty: 1, message: '', notify: true }
+
+/** Regalar trucoins, un ítem o consumibles a un jugador o a todos. */
+function GiftsTab({ initialUser, onOpenPlayer }) {
+  const [users, setUsers] = useState(null)
+  const [bots, setBots] = useState(() => new Set())
+  const [toAll, setToAll] = useState(false) // por las dudas, arranca en "a un jugador"
+  const [user, setUser] = useState(initialUser ?? null)
+  const [q, setQ] = useState('')
+  const [form, setForm] = useState(EMPTY_GIFT)
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const [error, setError] = useState('')
+  const [history, setHistory] = useState(null)
+
+  const loadHistory = useCallback(() => {
+    api
+      .adminGiftHistory(30)
+      .then(setHistory)
+      .catch(() => setHistory([]))
+  }, [])
+  useEffect(() => {
+    api
+      .adminUsers()
+      .then(setUsers)
+      .catch((e) => setError(e.message))
+    api
+      .adminBotIds()
+      .then((ids) => setBots(new Set(ids)))
+      .catch(() => {})
+    loadHistory()
+  }, [loadHistory])
+
+  const people = useMemo(() => (users ?? []).filter((u) => !bots.has(u.id)), [users, bots])
+  const matches = useMemo(() => {
+    const t = q.trim().toLowerCase()
+    if (t.length < 2) return []
+    return people
+      .filter((u) => [u.username, u.first_name, u.last_name, u.email].some((x) => (x ?? '').toLowerCase().includes(t)))
+      .slice(0, 8)
+  }, [people, q])
+
+  const change = (patch) => (setForm((f) => ({ ...f, ...patch })), setConfirming(false), setMsg(''), setError(''))
+  const [kind, itemId] = form.item ? form.item.split(':') : [null, null]
+  const isCons = kind === 'consumables'
+  const coins = Math.max(0, Math.floor(Number(form.coins) || 0))
+  const qty = Math.min(20, Math.max(1, Math.floor(Number(form.qty) || 1)))
+  const gift = { coins, kind, item_id: itemId, qty: isCons ? qty : 1 }
+  const what = giftText(gift)
+  const ready = (coins > 0 || kind) && (toAll || user) && coins <= 100000
+
+  const send = async () => {
+    setBusy(true)
+    setError('')
+    setMsg('')
+    try {
+      const r = await api.adminGift({
+        userId: toAll ? null : user.id,
+        coins,
+        kind,
+        itemId,
+        qty: gift.qty,
+        message: form.message,
+      })
+      const who = toAll ? 'jugadores' : displayName(user)
+      if (!r.sent) setMsg(toAll ? 'Nadie lo recibió: todos ya tenían ese ítem.' : `${who} ya tenía ese ítem: no se mandó nada.`)
+      else setMsg(toAll ? `¡Listo! Le llegó a ${num(r.sent)} ${r.sent === 1 ? 'jugador' : 'jugadores'}.` : `¡Listo! Le llegó a ${who}.`)
+      if (r.sent && form.notify) {
+        const body = form.message.trim() ? `${what}. ${form.message.trim()}` : `Te regalamos ${what}. ¡Entrá a verlo!`
+        const title = '🎁 ¡Te llegó un regalo!'
+        ;(toAll ? api.pushBroadcast(title, body.slice(0, 200)) : api.pushUser(user.id, title, body.slice(0, 200))).catch(() => {})
+      }
+      setForm(EMPTY_GIFT)
+      setConfirming(false)
+      loadHistory()
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <section className="settings-block">
+        <h3>Hacer un regalo</h3>
+        <p className="muted small">
+          Se acredita en el momento. El jugador ve un cartel de regalo la próxima vez que abre la app.
+        </p>
+
+        <div className="gift-to" role="radiogroup" aria-label="A quién">
+          <button role="radio" aria-checked={!toAll} onClick={() => (setToAll(false), setConfirming(false))}>
+            <Icon name="user" size={18} strokeWidth={2} /> A un jugador
+          </button>
+          <button role="radio" aria-checked={toAll} onClick={() => (setToAll(true), setConfirming(false))}>
+            <Icon name="users" size={18} strokeWidth={2} /> A todos
+          </button>
+        </div>
+
+        {toAll ? (
+          <p className="muted small">
+            Les llega a las {users ? num(people.length) : '…'} personas registradas (no a los jugadores de la casa). Si
+            regalás un ítem, a quien ya lo tenía no le llega.
+          </p>
+        ) : user ? (
+          <div className="gift-user">
+            <button className="user-cell" onClick={() => onOpenPlayer(user.id)} title="Ver perfil">
+              <Avatar profile={user} size={36} />
+              <span>
+                <b>{displayName(user)}</b>
+                <span className="muted small">@{user.username}</span>
+              </span>
+            </button>
+            <button className="link-btn" onClick={() => (setUser(null), setQ(''), setConfirming(false))}>
+              Cambiar
+            </button>
+          </div>
+        ) : (
+          <div className="gift-search">
+            <label className="search">
+              <span className="search-icon" aria-hidden="true">
+                <Icon name="search" size={20} strokeWidth={2} />
+              </span>
+              <input
+                type="search"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder={users ? 'Buscar por nombre, usuario o mail' : 'Cargando jugadores…'}
+                aria-label="Buscar jugador"
+                autoFocus
+              />
+            </label>
+            {matches.length > 0 && (
+              <ul className="gift-matches">
+                {matches.map((u) => (
+                  <li key={u.id}>
+                    <button className="user-cell" onClick={() => (setUser(u), setConfirming(false))}>
+                      <Avatar profile={u} size={30} />
+                      <span>
+                        <b>{displayName(u)}</b>
+                        <span className="muted small">@{u.username}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {q.trim().length >= 2 && users && matches.length === 0 && (
+              <p className="muted small">No hay jugadores que coincidan.</p>
+            )}
+          </div>
+        )}
+
+        <label className="field">
+          <span>Trucoins</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={100000}
+            value={form.coins}
+            onChange={(e) => change({ coins: e.target.value })}
+            placeholder="0"
+          />
+        </label>
+        <div className="gift-presets">
+          {COIN_PRESETS.map((n) => (
+            <button key={n} className={coins === n ? 'is-on' : ''} onClick={() => change({ coins: String(n) })}>
+              {num(n)}
+            </button>
+          ))}
+        </div>
+
+        <div className={isCons ? 'field-row' : ''}>
+          <label className="field">
+            <span>Ítem (opcional)</span>
+            <select value={form.item} onChange={(e) => change({ item: e.target.value })}>
+              <option value="">Sin ítem</option>
+              {GIFTABLE.map((c) => (
+                <optgroup key={c.id} label={c.name}>
+                  {c.items.map((it) => (
+                    <option key={it.id} value={`${c.id}:${it.id}`}>
+                      {it.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+          {isCons && (
+            <label className="field">
+              <span>Cantidad</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={20}
+                value={form.qty}
+                onChange={(e) => change({ qty: e.target.value })}
+              />
+            </label>
+          )}
+        </div>
+
+        <label className="field">
+          <span>Mensaje (opcional)</span>
+          <textarea
+            value={form.message}
+            onChange={(e) => change({ message: e.target.value })}
+            rows={2}
+            maxLength={200}
+            placeholder="¡Gracias por jugar al Trucazo!"
+          />
+        </label>
+        <label className="toggle">
+          <input type="checkbox" checked={form.notify} onChange={(e) => change({ notify: e.target.checked })} />
+          <span>Avisar con una notificación al celular</span>
+        </label>
+
+        {what && (toAll || user) && (
+          <p className="gift-summary">
+            <Icon name="gift" size={20} strokeWidth={2} />
+            <span>
+              {toAll ? 'A todos' : `A ${displayName(user)}`}: <b>{what}</b>
+            </span>
+          </p>
+        )}
+        {coins > 100000 && <p className="form-error">Las trucoins van de 0 a 100.000.</p>}
+        {error && <p className="form-error">{error}</p>}
+        {msg && <p className="muted small">{msg}</p>}
+
+        {confirming ? (
+          <div className="sheet-actions">
+            <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => setConfirming(false)}>
+              Cancelar
+            </button>
+            <button className="btn btn-danger btn-small" disabled={busy} onClick={send}>
+              {busy ? 'Mandando…' : toAll ? '¿Seguro? Regalar a todos' : '¿Seguro? Regalar'}
+            </button>
+          </div>
+        ) : (
+          <button className="btn btn-primary btn-small" disabled={!ready || busy} onClick={() => setConfirming(true)}>
+            <Icon name="gift" size={20} strokeWidth={2.2} /> Regalar
+          </button>
+        )}
+      </section>
+
+      <section className="settings-block">
+        <h3>Últimos regalos</h3>
+        {!history ? (
+          <p className="muted small">Cargando…</p>
+        ) : history.length === 0 ? (
+          <p className="muted small">Todavía no regalaste nada.</p>
+        ) : (
+          <ul className="recent-visits">
+            {history.map((h) => (
+              <li key={h.batch}>
+                <b>{giftText(h) || 'Regalo'}</b>
+                <span className="muted small">
+                  {h.to_all
+                    ? `A todos · ${num(h.recipients)} ${h.recipients === 1 ? 'jugador' : 'jugadores'}`
+                    : `A ${displayName({ username: h.to_username, first_name: h.to_first_name, last_name: h.to_last_name })}`}
+                  {' · '}
+                  {ago(h.created_at)}
+                  {h.by_username ? ` · por @${h.by_username}` : ''}
+                  {' · '}
+                  {h.to_all ? `${num(h.seen)} lo vieron` : h.seen ? 'Lo vio' : 'Sin ver'}
+                </span>
+                {h.message && <span className="muted small">“{h.message}”</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  )
+}
+
 // =============== Pantalla ===============
 const TABS = [
   ['usuarios', 'users', 'Usuarios'],
@@ -909,6 +1201,7 @@ const TABS = [
   ['tareas', 'tasks', 'Tareas'],
   ['reportes', 'bug', 'Reportes'],
   ['avisos', 'bell', 'Avisos'],
+  ['regalos', 'gift', 'Regalos'],
 ]
 const TAB_KEY = 'truco.adminTab'
 
@@ -984,7 +1277,7 @@ function NewsTab() {
   )
 }
 
-/** Administración: usuarios, estadísticas y tareas. Solo la ven los administradores (lo controla la base). */
+/** Administración: usuarios, estadísticas, tareas, reportes, avisos y regalos. Solo la ven los administradores (lo controla la base). */
 export default function Admin({ profile, onBack, onOpenPlayer }) {
   const [tab, setTabState] = useState(() => {
     try {
@@ -994,7 +1287,9 @@ export default function Admin({ profile, onBack, onOpenPlayer }) {
       return 'usuarios'
     }
   })
+  const [giftTo, setGiftTo] = useState(null) // jugador elegido desde la tabla de usuarios
   const setTab = (t) => {
+    if (t !== 'regalos') setGiftTo(null)
     setTabState(t)
     try {
       localStorage.setItem(TAB_KEY, t)
@@ -1016,12 +1311,15 @@ export default function Admin({ profile, onBack, onOpenPlayer }) {
           </button>
         ))}
       </nav>
-      <div className="settings-panel" role="tabpanel" key={tab}>
-        {tab === 'usuarios' && <UsersTab profile={profile} onOpenPlayer={onOpenPlayer} />}
+      <div className="settings-panel" role="tabpanel" key={tab === 'regalos' ? `regalos-${giftTo?.id ?? ''}` : tab}>
+        {tab === 'usuarios' && (
+          <UsersTab profile={profile} onOpenPlayer={onOpenPlayer} onGift={(u) => (setTab('regalos'), setGiftTo(u))} />
+        )}
         {tab === 'estadisticas' && <StatsTab />}
         {tab === 'tareas' && <TasksTab />}
         {tab === 'reportes' && <ReportsTab onOpenPlayer={onOpenPlayer} />}
         {tab === 'avisos' && <NewsTab />}
+        {tab === 'regalos' && <GiftsTab initialUser={giftTo} onOpenPlayer={onOpenPlayer} />}
       </div>
     </main>
   )
