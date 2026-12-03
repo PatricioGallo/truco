@@ -2072,3 +2072,8 @@ begin
 end;
 $$;
 grant execute on function public.truco_admin_gift_history(integer) to authenticated;
+
+-- ---------- Perfiles: solo con sesión ----------
+-- Antes cualquiera podía leer todos los perfiles con la clave pública (sin iniciar sesión).
+-- La app los lee siempre con sesión y las funciones del servidor usan su propia clave.
+alter policy "perfiles visibles" on public.profiles to authenticated;
