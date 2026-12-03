@@ -2089,3 +2089,6 @@ html { background: var(--wood); }
 .coin-history-list > li > b { font-family: 'Alfa Slab One', serif; font-weight: 400; font-size: 1.15rem; }
 .coin-history-list .good { color: var(--green); }
 .coin-history-list .bad { color: var(--red); }
+
+/* App instalada: sin pellizco ni doble toque para hacer zoom (se puede seguir deslizando) */
+html.is-installed { touch-action: pan-x pan-y; }
