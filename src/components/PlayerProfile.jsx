@@ -203,10 +203,10 @@ export default function PlayerProfile({ userId, me, friends, reloadFriends, onPl
 }
 
 /** Las últimas 5 partidas públicas como racha: G = ganó, P = perdió (la más reciente a la derecha). */
-function RecentStreak({ userId, isPrivate }) {
+function RecentStreak({ userId, isPrivate, waiting = false }) {
   const [games, setGames] = useState(null)
   useEffect(() => {
-    if (isPrivate) return
+    if (isPrivate || waiting) return
     let alive = true
     api
       .recentGames(userId, 5)
@@ -215,7 +215,7 @@ function RecentStreak({ userId, isPrivate }) {
     return () => {
       alive = false
     }
-  }, [userId, isPrivate])
+  }, [userId, isPrivate, waiting])
   let body
   if (isPrivate)
     body = (
@@ -243,9 +243,13 @@ function RecentStreak({ userId, isPrivate }) {
   )
 }
 
-/** Ficha corta de un jugador sin salir de la mesa: foto, nombre, nivel, ranking y racha de las últimas 5. */
-export function PlayerSheet({ userId, onClose }) {
-  const [profile, setProfile] = useState(null)
+/**
+ * Ficha corta de un jugador sin salir de la mesa: foto, nombre, nivel, ranking y racha de las últimas 5.
+ * Se arma con su tamaño final desde el primer cuadro (con lo que ya sabe la mesa y lugares reservados),
+ * así la hoja sube pareja en vez de crecer a los saltos mientras llegan los datos.
+ */
+export function PlayerSheet({ userId, initial = null, onClose }) {
+  const [profile, setProfile] = useState(initial?.username ? initial : null)
   const [error, setError] = useState('')
   const stats = usePlayerStats(userId)
   const [closing, close] = useSheetClose(onClose)
@@ -259,38 +263,32 @@ export function PlayerSheet({ userId, onClose }) {
       alive = false
     }
   }, [userId])
-  const lv = levelOf(stats?.points ?? 0)
+  const lv = stats ? levelOf(stats.points ?? 0) : null
   return createPortal(
     <div className={`sheet-backdrop ${closing ? 'is-closing' : ''}`} onClick={close}>
       <div className="sheet player-sheet" role="dialog" aria-modal="true" aria-label="Perfil del jugador" onClick={(e) => e.stopPropagation()}>
         <button className="sheet-close" onClick={close} aria-label="Cerrar">
           <Icon name="x" size={20} strokeWidth={2.4} />
         </button>
-        {!profile ? (
-          <p className="muted center">{error || 'Cargando…'}</p>
-        ) : (
-          <>
-            <div className="player-sheet-head">
-              <Avatar profile={profile} size={64} />
-              <span className="person-text">
-                <b className="player-sheet-name">{displayName(profile)}</b>
-                <span className="muted small">@{profile.username}</span>
-              </span>
-            </div>
-            <div className="player-sheet-level">
-              <Card id={lv.card.id} size="lvl" />
-              <span className="person-text">
-                <b>{lv.card.name}</b>
-                <span className="muted small">{stats ? `${stats.points} puntos` : '…'}</span>
-              </span>
-              <span className="world-rank">
-                <span className="muted small">Ranking</span>
-                <b>{stats?.pos ? `#${stats.pos}` : '—'}</b>
-              </span>
-            </div>
-            <RecentStreak userId={userId} isPrivate={stats?.games === null} />
-          </>
-        )}
+        <div className="player-sheet-head">
+          <Avatar profile={profile ?? { username: ' ' }} size={64} />
+          <span className="person-text">
+            <b className="player-sheet-name">{profile ? displayName(profile) : error ? 'No se pudo cargar' : 'Cargando…'}</b>
+            <span className="muted small">{profile ? `@${profile.username}` : error || ' '}</span>
+          </span>
+        </div>
+        <div className="player-sheet-level">
+          {lv ? <Card id={lv.card.id} size="lvl" /> : <Card id={null} size="lvl" />}
+          <span className="person-text">
+            <b>{lv ? lv.card.name : '…'}</b>
+            <span className="muted small">{stats ? `${stats.points} puntos` : '…'}</span>
+          </span>
+          <span className="world-rank">
+            <span className="muted small">Ranking</span>
+            <b>{stats ? (stats.pos ? `#${stats.pos}` : '—') : '…'}</b>
+          </span>
+        </div>
+        {stats ? <RecentStreak userId={userId} isPrivate={stats.games === null} /> : <RecentStreak userId={userId} waiting />}
       </div>
     </div>,
     document.body

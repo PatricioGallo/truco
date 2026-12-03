@@ -389,7 +389,7 @@ export default function OnlineRoom({ room, profile, people, onBack, onGone = onB
         onQuit={() => (room.status === 'finished' ? (api.dismissRoom(room.id), onGone()) : onBack())}
         onBack={onBack}
       />
-      {peek && <PlayerSheet userId={peek} onClose={closePeek} />}
+      {peek && <PlayerSheet userId={peek} initial={people[peek]} onClose={closePeek} />}
       {quitting && room.status === 'playing' && (
         <AbandonSheet isPublic={room.visibility === 'public'} busy={busy} error={error} onCancel={() => setQuitting(false)} onConfirm={abandon} />
       )}
