@@ -1087,7 +1087,7 @@ html:has(.screen-game), body:has(.screen-game) { overflow: hidden; }
 .category-collection .category-icon { color: var(--brass-2); }
 /* Trucoins */
 .coin-icon { flex: none; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.4)); }
-.coin-balance { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: 999px; background: rgb(0 0 0 / 0.3); box-shadow: inset 0 0 0 1px rgb(242 201 76 / 0.35); color: #f2c94c; font-weight: 800; white-space: nowrap; }
+.coin-balance { border: 0; font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: 999px; background: rgb(0 0 0 / 0.3); box-shadow: inset 0 0 0 1px rgb(242 201 76 / 0.35); color: #f2c94c; font-weight: 800; white-space: nowrap; }
 .greeting-row .coin-balance { margin-left: auto; }
 .coin-result { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin: 0; padding: 8px 14px; border-radius: 999px; background: rgb(212 164 58 / 0.2); color: var(--ink); font-weight: 700; }
 .coin-result b { font-family: 'Alfa Slab One', serif; font-weight: 400; font-size: 1.2rem; color: #8a5d12; }
@@ -2075,3 +2075,16 @@ html { background: var(--wood); }
 .chat-bubble.is-team { background: var(--team); color: #fff; }
 .chat-bubble.is-team::after { background: var(--team); }
 .chat-bubble.is-team > span::before { content: '🤫 '; }
+
+/* Historial de trucoins */
+.coin-history-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.coin-history-total { display: inline-flex; align-items: center; gap: 8px; }
+.coin-history-total b { font-family: 'Alfa Slab One', serif; font-weight: 400; font-size: 1.6rem; color: #8a5d12; }
+.coin-history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.coin-history-list li { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px solid rgb(0 0 0 / 0.08); }
+.coin-history-list li:last-child { border-bottom: 0; }
+.coin-history-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.coin-history-text b { font-weight: 700; }
+.coin-history-list > li > b { font-family: 'Alfa Slab One', serif; font-weight: 400; font-size: 1.15rem; }
+.coin-history-list .good { color: var(--green); }
+.coin-history-list .bad { color: var(--red); }
