@@ -1890,3 +1890,45 @@ begin
 end;
 $$;
 revoke all on function public.truco_bots_shuffle_looks() from public, anon, authenticated;
+
+-- Últimas partidas públicas online de un jugador (para su ficha en la mesa).
+-- Respeta la privacidad: si el perfil es privado, solo lo ven sus amigos (y él mismo).
+create or replace function public.truco_recent_games(p_user uuid, p_limit integer default 5)
+returns table (room_id uuid, played_at timestamptz, won boolean, delta integer, players integer, target integer,
+               my_score integer, their_score integer, rivals uuid[], partner uuid)
+language sql stable security definer set search_path = public as $$
+  with allowed as (
+    select auth.uid() is not null and (
+      p_user = auth.uid()
+      or not coalesce((select s.private_profile from truco_settings s where s.user_id = p_user), false)
+      or truco_are_friends(auth.uid(), p_user)
+    ) as ok
+  ),
+  g as (
+    select l.room_id, l.created_at, l.delta, r.state,
+           (select (e.ord - 1)::int from jsonb_array_elements(r.state -> 'seats') with ordinality as e(seat, ord)
+             where e.seat ->> 'userId' = p_user::text limit 1) as seat
+    from truco_rating_log l
+    join truco_rooms r on r.id = l.room_id
+    where l.user_id = p_user and (select ok from allowed)
+    order by l.created_at desc
+    limit least(greatest(coalesce(p_limit, 5), 1), 10)
+  )
+  select g.room_id,
+         g.created_at,
+         (g.state -> 'match' ->> 'winner')::int = g.seat % 2,
+         g.delta,
+         coalesce((g.state ->> 'players')::int, 2),
+         coalesce((g.state -> 'match' -> 'config' ->> 'target')::int, (g.state ->> 'target')::int),
+         (g.state -> 'match' -> 'score' ->> (g.seat % 2))::int,
+         (g.state -> 'match' -> 'score' ->> (1 - g.seat % 2))::int,
+         array(select (e.seat ->> 'userId')::uuid from jsonb_array_elements(g.state -> 'seats') with ordinality as e(seat, ord)
+                where (e.ord - 1) % 2 <> g.seat % 2 and e.seat ->> 'type' = 'user'),
+         (select (e.seat ->> 'userId')::uuid from jsonb_array_elements(g.state -> 'seats') with ordinality as e(seat, ord)
+           where (e.ord - 1) % 2 = g.seat % 2 and (e.ord - 1) <> g.seat and e.seat ->> 'type' = 'user' limit 1)
+  from g
+  where g.seat is not null
+  order by g.created_at desc;
+$$;
+revoke all on function public.truco_recent_games(uuid, integer) from public, anon;
+grant execute on function public.truco_recent_games(uuid, integer) to authenticated;

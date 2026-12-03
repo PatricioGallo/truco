@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import * as api from '@api'
 import { displayName } from '../api/shared.js'
 import { flagOf, countryName } from '../countries.js'
 import Avatar from './Avatar.jsx'
 import Icon from './Icon.jsx'
 import { LevelPanel } from './Ranking.jsx'
+import Card from './Card.jsx'
+import { levelOf } from '../server/ranking.js'
 import { profileLinks } from '../profileLinks.js'
 
 const EMPTY = { points: 0, games: 0, wins: 0, streak: 0 }
@@ -195,5 +198,102 @@ export default function PlayerProfile({ userId, me, friends, reloadFriends, onPl
         </>
       )}
     </main>
+  )
+}
+
+/** Las últimas 5 partidas públicas como racha: G = ganó, P = perdió (la más reciente a la derecha). */
+function RecentStreak({ userId, isPrivate }) {
+  const [games, setGames] = useState(null)
+  useEffect(() => {
+    if (isPrivate) return
+    let alive = true
+    api
+      .recentGames(userId, 5)
+      .then((list) => alive && setGames(list))
+      .catch(() => alive && setGames('error'))
+    return () => {
+      alive = false
+    }
+  }, [userId, isPrivate])
+  let body
+  if (isPrivate)
+    body = (
+      <span className="muted small">
+        <Icon name="lock" size={14} strokeWidth={2.2} /> Perfil privado
+      </span>
+    )
+  else if (games === null) body = <span className="muted small">…</span>
+  else if (games === 'error' || games.length === 0) body = <span className="muted small">Sin partidas online</span>
+  else
+    body = (
+      <span className="recent-streak" aria-label={[...games].reverse().map((g) => (g.won ? 'ganó' : 'perdió')).join(', ')}>
+        {[...games].reverse().map((g) => (
+          <span key={g.room_id} className={g.won ? 'is-win' : 'is-loss'}>
+            {g.won ? 'G' : 'P'}
+          </span>
+        ))}
+      </span>
+    )
+  return (
+    <div className="player-sheet-row">
+      <span className="muted small">Últimas 5</span>
+      {body}
+    </div>
+  )
+}
+
+/** Ficha corta de un jugador sin salir de la mesa: foto, nombre, nivel, ranking y racha de las últimas 5. */
+export function PlayerSheet({ userId, onClose }) {
+  const [profile, setProfile] = useState(null)
+  const [error, setError] = useState('')
+  const stats = usePlayerStats(userId)
+  useEffect(() => {
+    let alive = true
+    api
+      .getProfile(userId)
+      .then((p) => alive && setProfile(p))
+      .catch((e) => alive && setError(e.message))
+    const onKey = (e) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => {
+      alive = false
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [userId, onClose])
+  const lv = levelOf(stats?.points ?? 0)
+  return createPortal(
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet player-sheet" role="dialog" aria-modal="true" aria-label="Perfil del jugador" onClick={(e) => e.stopPropagation()}>
+        <button className="sheet-close" onClick={onClose} aria-label="Cerrar">
+          <Icon name="x" size={20} strokeWidth={2.4} />
+        </button>
+        {!profile ? (
+          <p className="muted center">{error || 'Cargando…'}</p>
+        ) : (
+          <>
+            <div className="player-sheet-head">
+              <Avatar profile={profile} size={64} />
+              <span className="person-text">
+                <b className="player-sheet-name">{displayName(profile)}</b>
+                <span className="muted small">@{profile.username}</span>
+              </span>
+            </div>
+            <div className="player-sheet-level">
+              <Card id={lv.card.id} size="lvl" />
+              <span className="person-text">
+                <b>{lv.card.name}</b>
+                <span className="muted small">{stats ? `${stats.points} puntos` : '…'}</span>
+              </span>
+              <span className="world-rank">
+                <span className="muted small">Ranking</span>
+                <b>{stats?.pos ? `#${stats.pos}` : '—'}</b>
+              </span>
+            </div>
+            <RecentStreak userId={userId} isPrivate={stats?.games === null} />
+          </>
+        )}
+      </div>
+    </div>,
+    document.body
   )
 }

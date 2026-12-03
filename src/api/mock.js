@@ -373,7 +373,7 @@ function persist(d, room) {
     for (const r of rows) {
       const { user_id, delta, level, ...rest } = r
       d.ratings[user_id] = { user_id, ...rest }
-      d.ratingLog[room.id][user_id] = { room_id: room.id, user_id, delta, points_after: r.points, level_after: level }
+      d.ratingLog[room.id][user_id] = { room_id: room.id, user_id, delta, points_after: r.points, level_after: level, created_at: new Date().toISOString() }
     }
     // Trucoins como el servidor: 12 por ganar mano a mano, 10 de a cuatro, 3 por perder; los que abandonaron, nada
     d.coinLog ??= {}
@@ -581,6 +581,33 @@ export async function leaderboard(limit = 50) {
     .sort((a, b) => b.points - a.points)
     .slice(0, limit)
     .map((r) => ({ user_id: r.user_id, points: r.points, country: card(d, r.user_id).country }))
+}
+export async function recentGames(userId, limit = 5) {
+  const d = db()
+  return Object.entries(d.ratingLog ?? {})
+    .filter(([, byUser]) => byUser[userId])
+    .map(([roomId, byUser]) => {
+      const room = d.rooms[roomId]
+      const seat = room?.seats.findIndex((st) => st.type === 'user' && st.userId === userId) ?? -1
+      if (seat < 0) return null
+      const team = seat % 2
+      const others = room.seats.map((st, i) => ({ ...st, i })).filter((st) => st.type === 'user' && st.i !== seat)
+      return {
+        room_id: roomId,
+        played_at: byUser[userId].created_at ?? new Date().toISOString(),
+        won: room.match?.winner === team,
+        delta: byUser[userId].delta,
+        players: room.players,
+        target: room.match?.config?.target ?? room.target,
+        my_score: room.match?.score?.[team] ?? 0,
+        their_score: room.match?.score?.[1 - team] ?? 0,
+        rivals: others.filter((st) => st.i % 2 !== team).map((st) => st.userId),
+        partner: others.find((st) => st.i % 2 === team)?.userId ?? null,
+      }
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.played_at.localeCompare(a.played_at))
+    .slice(0, limit)
 }
 export async function rankPosition(points) {
   return ranked(db()).filter((r) => r.points > points).length + 1

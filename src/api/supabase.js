@@ -416,6 +416,14 @@ export async function leaderboard(limit = 50) {
   return check(await sb.rpc('truco_leaderboard', { lim: limit }))
 }
 
+/**
+ * Últimas partidas públicas online de un jugador (si su perfil es privado, solo para amigos):
+ * [{ room_id, played_at, won, delta, players, target, my_score, their_score, rivals, partner }]
+ */
+export async function recentGames(userId, limit = 5) {
+  return check(await sb.rpc('truco_recent_games', { p_user: userId, p_limit: limit }))
+}
+
 /** Puesto en el ranking según los puntos (1 = el primero). */
 export async function rankPosition(points) {
   return check(await sb.rpc('truco_rank_position', { p_points: points }))

@@ -2092,3 +2092,22 @@ html { background: var(--wood); }
 
 /* App instalada: sin pellizco ni doble toque para hacer zoom (se puede seguir deslizando) */
 html.is-installed { touch-action: pan-x pan-y; }
+
+/* Ficha de un jugador en la mesa online (tocando su nombre) */
+.seat-name.is-tappable { cursor: pointer; color: inherit; }
+.seat-name.is-tappable:active { transform: scale(0.97); }
+.sheet.player-sheet { position: relative; background: repeating-linear-gradient(92deg, rgb(255 255 255 / 0.018) 0 2px, transparent 2px 9px), var(--wood); color: var(--text); padding-top: 26px; }
+.player-sheet .muted { color: var(--text-dim); }
+.sheet-close { position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: rgb(255 255 255 / 0.08); color: var(--text); }
+.player-sheet-head { display: flex; align-items: center; gap: 14px; padding-right: 50px; }
+.player-sheet-head .avatar { box-shadow: 0 0 0 3px var(--wood), 0 0 0 5px var(--brass); }
+.player-sheet-name { font-family: 'Alfa Slab One', serif; font-weight: 400; font-size: 1.35rem; line-height: 1.1; }
+.player-sheet-level { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: rgb(0 0 0 / 0.25); border: 1px solid rgb(201 162 75 / 0.22); }
+.player-sheet-level .person-text { flex: 1; }
+.player-sheet-level .world-rank { display: flex; flex-direction: column; align-items: flex-end; }
+.player-sheet-level .world-rank b { font-family: 'Alfa Slab One', serif; font-weight: 400; font-size: 1.3rem; color: var(--brass-2); }
+.player-sheet-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px; }
+.recent-streak { display: inline-flex; gap: 6px; }
+.recent-streak span { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; font-weight: 800; font-size: 0.95rem; }
+.recent-streak .is-win { background: rgb(46 125 79 / 0.35); color: #8fd6a8; }
+.recent-streak .is-loss { background: rgb(194 58 46 / 0.3); color: #f2a59b; }
