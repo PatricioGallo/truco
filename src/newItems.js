@@ -1,5 +1,5 @@
 // Lo que compraste y todavía no viste en tu colección: el numerito en "Colección" y la etiqueta "Nuevo".
-// Se guarda en este dispositivo; se marca como visto al abrir la pestaña de esa categoría.
+// Se guarda en este dispositivo, por cuenta; se marca como visto al abrir la pestaña de esa categoría.
 import { useEffect, useState } from 'react'
 
 const KEY = 'truco.newItems'
@@ -22,26 +22,26 @@ function write(list) {
   listeners.forEach((cb) => cb(list))
 }
 
-/** Recién comprado: { kind, id }. */
-export function addNew(kind, id) {
-  const list = read().filter((x) => !(x.kind === kind && x.id === id))
-  write([...list, { kind, id }])
+/** Recién comprado por `uid`: { kind, id }. */
+export function addNew(uid, kind, id) {
+  const list = read().filter((x) => !(x.uid === uid && x.kind === kind && x.id === id))
+  write([...list, { uid, kind, id }])
 }
 
-/** Abriste esa categoría: devuelve los ids nuevos y los marca como vistos. */
-export function takeNew(kind) {
+/** Abriste esa categoría: devuelve los ids nuevos de `uid` y los marca como vistos. */
+export function takeNew(uid, kind) {
   const list = read()
-  const mine = list.filter((x) => x.kind === kind).map((x) => x.id)
-  if (mine.length) write(list.filter((x) => x.kind !== kind))
+  const mine = list.filter((x) => x.uid === uid && x.kind === kind).map((x) => x.id)
+  if (mine.length) write(list.filter((x) => !(x.uid === uid && x.kind === kind)))
   return mine
 }
 
-/** Los nuevos sin ver: [{ kind, id }] (se actualiza solo). */
-export function useNewItems() {
+/** Los nuevos sin ver de `uid`: [{ kind, id }] (se actualiza solo). */
+export function useNewItems(uid) {
   const [list, setList] = useState(read)
   useEffect(() => {
     listeners.add(setList)
     return () => listeners.delete(setList)
   }, [])
-  return list
+  return list.filter((x) => x.uid === uid)
 }

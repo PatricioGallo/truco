@@ -158,7 +158,11 @@ export async function setMyCollection(userId, collection) {
 }
 /** Los ítems que ganaste o te regalaron (los de todos vienen con la app). */
 export async function myItems() {
-  return check(await sb.from('truco_items').select('kind, item_id, source, created_at'))
+  // Solo los tuyos: un administrador puede ver los de todos, y no tienen que aparecer en su colección
+  const { data } = await sb.auth.getSession()
+  const uid = data.session?.user?.id
+  if (!uid) return []
+  return check(await sb.from('truco_items').select('kind, item_id, source, created_at').eq('user_id', uid))
 }
 // ---------- Trucoins ----------
 /** Tu saldo de trucoins. */

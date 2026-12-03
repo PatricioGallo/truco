@@ -534,7 +534,7 @@ function Home({ profile, friends, rooms, local, onCpu, onCollection, onShop, onO
     return p ? displayName(p) : 'Un amigo'
   }
   const localOn = local.match && local.match.winner === null
-  const newItems = useNewItems().length // compras que todavía no viste en la colección
+  const newItems = useNewItems(profile.id).length // compras que todavía no viste en la colección
   const onlineSub = playing
     ? `${playing} ${playing === 1 ? 'partida' : 'partidas'} en curso`
     : friends.incoming.length

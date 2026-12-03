@@ -168,7 +168,7 @@ export default function Shop({ profile, onBack, onCollection }) {
     try {
       const r = await api.buyItem(s.kind, s.item_id)
       setBalance(r.balance)
-      addNew(s.kind, s.item_id) // aparece como "Nuevo" en tu colección
+      addNew(profile.id, s.kind, s.item_id) // aparece como "Nuevo" en tu colección
       setBought(true)
       await Promise.all([load(), loadStock()])
     } catch (e) {

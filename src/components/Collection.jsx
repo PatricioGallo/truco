@@ -158,10 +158,10 @@ export default function Collection({ profile, onProfile, onBack, onShop }) {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Lo recién comprado: se marca como visto al abrir su pestaña, pero la etiqueta "Nuevo" queda mientras estés acá
-  const unseen = useNewItems()
+  const unseen = useNewItems(profile.id)
   const [fresh, setFresh] = useState({}) // categoría -> ids nuevos
   useEffect(() => {
-    const ids = takeNew(tab)
+    const ids = takeNew(profile.id, tab)
     if (ids.length) setFresh((f) => ({ ...f, [tab]: [...new Set([...(f[tab] ?? []), ...ids])] }))
   }, [tab])
   const freshHere = fresh[tab] ?? []
