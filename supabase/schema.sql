@@ -1755,7 +1755,7 @@ select cron.schedule('truco-casa-looks', '17 9 * * *', $cron$select public.truco
 -- ---------- De regalo solo 2 voces y 2 mesas; el resto se compra ----------
 -- De regalo: voces tomas y julieta; mesas clasica y bar.
 insert into public.truco_shop (kind, item_id, price) values
-  ('voices', 'martin', 500), ('voices', 'denis', 500), ('voices', 'melani', 500),
+  ('voices', 'martin', 250), ('voices', 'denis', 250), ('voices', 'melani', 250),
   ('mesas', 'bodegon', 400), ('mesas', 'poker', 400), ('mesas', 'campo', 400), ('mesas', 'cafe', 400), ('mesas', 'club', 400)
 on conflict (kind, item_id) do update set price = excluded.price, active = true;
 
