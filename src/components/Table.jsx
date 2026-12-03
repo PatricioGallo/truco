@@ -56,6 +56,7 @@ export default function Table({
   onBack,
   timer,
   matchExtra,
+  onOpenSeat,
   mesa: mesaProp,
   ask,
   coach = false,
@@ -205,12 +206,25 @@ export default function Table({
                         <span>{chatBubbles[seat].text}</span>
                       </span>
                     )}
-                    <span className={`seat-name team-${teamOf(seat) === myTeam ? 'us' : 'them'} ${profiles?.[seat] ? 'has-avatar' : ''}`}>
-                      {profiles?.[seat] && <Avatar profile={profiles[seat]} size={n === 4 && pos !== 'top' ? 34 : 42} />}
-                      {names[seat]}
-                      {m.mano === seat && <span className="mano-tag">mano</span>}
-                      {showTimer && seat === timerSeat && turnTimer(true)}
-                    </span>
+                    {(() => {
+                      const cls = `seat-name team-${teamOf(seat) === myTeam ? 'us' : 'them'} ${profiles?.[seat] ? 'has-avatar' : ''}`
+                      const inner = (
+                        <>
+                          {profiles?.[seat] && <Avatar profile={profiles[seat]} size={n === 4 && pos !== 'top' ? 34 : 42} />}
+                          {names[seat]}
+                          {m.mano === seat && <span className="mano-tag">mano</span>}
+                          {showTimer && seat === timerSeat && turnTimer(true)}
+                        </>
+                      )
+                      // En las mesas online, tocar el nombre abre la ficha del jugador
+                      return onOpenSeat && profiles?.[seat]?.id ? (
+                        <button type="button" className={`${cls} is-tappable`} onClick={() => onOpenSeat(seat)} aria-label={`Ver perfil de ${names[seat]}`}>
+                          {inner}
+                        </button>
+                      ) : (
+                        <span className={cls}>{inner}</span>
+                      )
+                    })()}
                   </span>
                   {seat === partner && partnerCards.length > 0 ? (
                     <button

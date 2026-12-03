@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import * as api from '@api'
 import { legalActions, apply } from '../engine/game.js'
@@ -13,6 +13,7 @@ import Avatar from './Avatar.jsx'
 import { rememberKicked } from './OnlineHome.jsx'
 import { LevelBadge, RatingResult } from './Ranking.jsx'
 import { OnlineCoinResult } from './Coins.jsx'
+import { PlayerSheet } from './PlayerProfile.jsx'
 import { roomLooks } from '../collection.js'
 import Icon from './Icon.jsx'
 
@@ -20,6 +21,8 @@ import Icon from './Icon.jsx'
 export default function OnlineRoom({ room, profile, people, onBack, onGone = onBack, onView, onOpenPlayer }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [peek, setPeek] = useState(null) // jugador cuya ficha se está viendo
+  const closePeek = useCallback(() => setPeek(null), [])
   const [bubbles, setBubbles] = useState({})
   const seen = useRef({ handNo: null, len: 0 })
   const [optimistic, setOptimistic] = useState(null) // jugada propia mostrada antes de que conteste el servidor
@@ -371,6 +374,10 @@ export default function OnlineRoom({ room, profile, people, onBack, onGone = onB
         onNextHand={() => run(() => api.actRoom(room.id, { type: 'next' }).then(onView).catch(() => {}))}
         timer={{ deadline, total: TURN_MS, onExpire: expire }}
         onRestart={null}
+        onOpenSeat={(seat) => {
+          const st = room.seats[seat]
+          if (seat !== room.mySeat && st?.type === 'user') setPeek(st.userId)
+        }}
         matchExtra={
           room.visibility === 'public' ? (
             <>
@@ -382,6 +389,7 @@ export default function OnlineRoom({ room, profile, people, onBack, onGone = onB
         onQuit={() => (room.status === 'finished' ? (api.dismissRoom(room.id), onGone()) : onBack())}
         onBack={onBack}
       />
+      {peek && <PlayerSheet userId={peek} onClose={closePeek} />}
       {quitting && room.status === 'playing' && (
         <AbandonSheet isPublic={room.visibility === 'public'} busy={busy} error={error} onCancel={() => setQuitting(false)} onConfirm={abandon} />
       )}
