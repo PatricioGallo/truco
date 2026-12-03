@@ -28,6 +28,8 @@ import PlayerProfile, { PlayerHeader, StatsGrid, usePlayerStats, ProfileExtras }
 import Settings from './components/Settings.jsx'
 import Admin from './components/Admin.jsx'
 import Gifts from './components/Gifts.jsx'
+import { InviteSheet, InviteWelcome } from './components/Invite.jsx'
+import { INVITE_PRIZE } from './invite.js'
 import { startVisits, setPlaying } from './visits.js'
 import InstallBanner, { PushBanner } from './components/InstallBanner.jsx'
 import { refreshPush } from './pwa.js'
@@ -537,6 +539,7 @@ function Main({ profile, setProfile }) {
         notifHandlers={notifHandlers}
       />
       <Gifts profile={profile} />
+      <InviteWelcome profile={profile} />
     </div>
   )
 }
@@ -719,6 +722,7 @@ function Profile({ profile, onChange, onBack, onRanking, onSettings }) {
   const stats = usePlayerStats(profile.id)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  const [inviting, setInviting] = useState(false)
   const onPhoto = async (e) => {
     const file = e.target.files?.[0]
     e.target.value = ''
@@ -749,9 +753,18 @@ function Profile({ profile, onChange, onBack, onRanking, onSettings }) {
       {msg && <p className="muted center">{msg}</p>}
       <LevelPanel rating={stats} onOpenRanking={onRanking} />
       <StatsGrid stats={stats} />
+      <button className="profile-invite" onClick={() => setInviting(true)}>
+        <Icon name="users" size={26} strokeWidth={1.8} />
+        <span>
+          <b>Invitá amigos</b>
+          <span className="small">Por cada uno que se sume, los dos ganan {INVITE_PRIZE} trucoins</span>
+        </span>
+        <span aria-hidden="true">›</span>
+      </button>
       <button className="btn btn-ghost" onClick={onSettings}>
         <Icon name="gear" size={20} /> Configuración
       </button>
+      {inviting && <InviteSheet profile={profile} onClose={() => setInviting(false)} />}
       <p className="credits">
         Naipes: dibujos de{' '}
         <a href="https://commons.wikimedia.org/wiki/User:Basquetteur" target="_blank" rel="noreferrer">

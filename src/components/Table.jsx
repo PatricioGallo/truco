@@ -14,6 +14,7 @@ import TurnTimer from './TurnTimer.jsx'
 import Avatar from './Avatar.jsx'
 import { coachTip, cardHints, handStory } from '../coach.js'
 import { BUTTON_TEXT, CALL_TEXT, REASON_TEXT } from '../texts.js'
+import { shareResult } from '../shareResult.js'
 
 /** Cómo se nombra a cada lado: mano a mano es "Vos" y "Él" (o "Ella"); de a cuatro, "Nosotros" y "Ellos". */
 const teamName = (players, us, rival = 'Él') => (players === 2 ? (us ? 'Vos' : rival) : us ? 'Nosotros' : 'Ellos')
@@ -410,7 +411,7 @@ export default function Table({
       <MyHand cards={h.cards[me]} playable={plays} hints={hints} onPlay={(id) => onAct({ type: 'play', card: id })} />
 
       {showEnd && m.winner === null && <HandSummary m={m} me={me} names={names} rival={rival} coach={coach} onNext={onNextHand} />}
-      {showEnd && m.winner !== null && <MatchOver m={m} me={me} onRestart={onRestart} onQuit={onQuit} extra={matchExtra} />}
+      {showEnd && m.winner !== null && <MatchOver m={m} me={me} names={names} onRestart={onRestart} onQuit={onQuit} extra={matchExtra} />}
     </main>
   )
 }
@@ -575,8 +576,22 @@ function HandSummary({ m, me, names, rival, coach, onNext }) {
   )
 }
 
-function MatchOver({ m, me, onRestart, onQuit, extra }) {
+function MatchOver({ m, me, names = [], onRestart, onQuit, extra }) {
   const won = m.winner === teamOf(me)
+  const abandoned = m.log.at(-1)?.reason === 'abandono'
+  const [sharing, setSharing] = useState(false)
+  const share = async () => {
+    setSharing(true)
+    try {
+      const n = m.config.players
+      const rivals = Array.from({ length: n }, (_, seat) => seat)
+        .filter((seat) => teamOf(seat) !== teamOf(me))
+        .map((seat) => String(names[seat] ?? '').replace(' (compu)', ''))
+      await shareResult({ won, mine: m.score[teamOf(me)], theirs: m.score[1 - teamOf(me)], rivals, players: n })
+    } finally {
+      setSharing(false)
+    }
+  }
   return (
     <div className="sheet-backdrop">
       <div className={`sheet match-over ${won ? 'is-win' : 'is-loss'}`}>
@@ -584,8 +599,13 @@ function MatchOver({ m, me, onRestart, onQuit, extra }) {
         <p className="final-score">
           {m.score[teamOf(me)]} a {m.score[1 - teamOf(me)]}
         </p>
-        {m.log.at(-1)?.reason === 'abandono' && <p className="muted">Abandonaste la partida.</p>}
+        {abandoned && <p className="muted">Abandonaste la partida.</p>}
         {extra}
+        {!abandoned && (
+          <button className="btn btn-ghost btn-share" onClick={share} disabled={sharing}>
+            <Icon name="share" size={20} strokeWidth={1.9} /> {sharing ? 'Armando la imagen…' : 'Compartir el resultado'}
+          </button>
+        )}
         <div className={onRestart ? 'sheet-actions' : 'sheet-actions single'}>
           {onRestart && (
             <button className="btn btn-primary" onClick={onRestart}>

@@ -2140,3 +2140,176 @@ $function$;
 
 -- El diálogo de Navidad es regalo de temporada: no se vende (queda la fila, sin activar, por quien ya lo compró)
 update public.truco_shop set active = false where kind = 'dialogs' and item_id = 'navidad';
+
+-- ================= Invitar amigos: los dos ganan trucoins =================
+-- Cada jugador tiene su link (eltrucazo.com/?amigo=usuario). Quien entra por ahí y crea su cuenta queda
+-- anotado como invitado; cuando termina su primera partida (contra la compu o online) cobran los dos.
+-- Quien invita cobra hasta 30 amigos; el invitado cobra siempre su bienvenida.
+create table if not exists public.truco_invites (
+  invitee uuid primary key references public.profiles (id) on delete cascade,
+  inviter uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  paid_at timestamptz,
+  check (invitee <> inviter)
+);
+create index if not exists truco_invites_inviter on public.truco_invites (inviter, created_at desc);
+alter table public.truco_invites enable row level security;
+create policy "ver mis invitaciones" on public.truco_invites for select to authenticated
+  using (inviter = auth.uid() or invitee = auth.uid());
+
+/** El invitado se anota con el usuario de quien lo invitó (solo cuentas nuevas que todavía no jugaron). */
+create or replace function public.truco_invite_claim(p_username text)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+declare
+  uid uuid := auth.uid();
+  v_inviter profiles%rowtype;
+begin
+  if uid is null then raise exception 'Tenés que iniciar sesión'; end if;
+  select * into v_inviter from profiles p where p.username = lower(trim(p_username));
+  if v_inviter.id is null or v_inviter.id = uid or exists (select 1 from truco_bots b where b.user_id = v_inviter.id) then
+    return jsonb_build_object('ok', false, 'reason', 'no-existe');
+  end if;
+  if exists (select 1 from truco_invites i where i.invitee = uid) then
+    return jsonb_build_object('ok', false, 'reason', 'ya-invitado');
+  end if;
+  -- Solo cuentas recién creadas que todavía no terminaron ninguna partida
+  if (select p.created_at from profiles p where p.id = uid) < now() - interval '3 days'
+     or exists (select 1 from truco_coin_log l where l.user_id = uid and l.reason in ('libre', 'escalera', 'escalera-primera', 'online', 'online-perdida'))
+     or exists (select 1 from truco_rating_log r where r.user_id = uid) then
+    return jsonb_build_object('ok', false, 'reason', 'cuenta-vieja');
+  end if;
+  insert into truco_invites (invitee, inviter) values (uid, v_inviter.id) on conflict do nothing;
+  return jsonb_build_object('ok', true, 'inviter', jsonb_build_object(
+    'id', v_inviter.id, 'username', v_inviter.username, 'first_name', v_inviter.first_name, 'last_name', v_inviter.last_name));
+end;
+$$;
+revoke all on function public.truco_invite_claim(text) from public, anon;
+grant execute on function public.truco_invite_claim(text) to authenticated;
+
+/** Paga la invitación de este jugador si estaba pendiente (uso interno: lo llaman la base y el servidor). */
+create or replace function public.truco_invite_pay(p_user uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+declare
+  v_prize constant integer := 200;
+  v_max constant integer := 30;
+  v_inviter uuid;
+  v_paid integer;
+  v_batch uuid := gen_random_uuid();
+  v_who text;
+  v_new text;
+begin
+  update truco_invites i set paid_at = now() where i.invitee = p_user and i.paid_at is null
+  returning i.inviter into v_inviter;
+  if v_inviter is null then return false; end if;
+
+  select coalesce(nullif(trim(coalesce(p.first_name, '') || ' ' || coalesce(p.last_name, '')), ''), '@' || p.username) into v_new from profiles p where p.id = p_user;
+  select coalesce(nullif(p.first_name, ''), '@' || p.username) into v_who from profiles p where p.id = v_inviter;
+
+  -- Bienvenida para el invitado
+  insert into truco_coin_log (user_id, amount, base, reason, ref, capped) values (p_user, v_prize, v_prize, 'invitado', v_inviter::text, false);
+  insert into truco_wallets (user_id, balance) values (p_user, v_prize)
+  on conflict (user_id) do update set balance = truco_wallets.balance + excluded.balance, updated_at = now();
+  insert into truco_gifts (batch, user_id, coins, message) values (v_batch, p_user, v_prize, 'Bienvenida: te invitó ' || v_who);
+
+  -- Premio para quien invitó (hasta 30 amigos)
+  select count(*) into v_paid from truco_coin_log l where l.user_id = v_inviter and l.reason = 'invitacion';
+  if v_paid < v_max then
+    insert into truco_coin_log (user_id, amount, base, reason, ref, capped) values (v_inviter, v_prize, v_prize, 'invitacion', p_user::text, false);
+    insert into truco_wallets (user_id, balance) values (v_inviter, v_prize)
+    on conflict (user_id) do update set balance = truco_wallets.balance + excluded.balance, updated_at = now();
+    insert into truco_gifts (batch, user_id, coins, message) values (v_batch, v_inviter, v_prize, v_new || ' se sumó con tu invitación');
+    -- Aviso al celular de quien invitó (si falla, no importa)
+    begin
+      perform net.http_post(
+        url := 'https://piuqvrtqooqppcurueid.supabase.co/functions/v1/truco',
+        headers := jsonb_build_object(
+          'Content-Type', 'application/json',
+          'Authorization', 'Bearer sb_publishable_pGTOCLWitz928WEb9lTfIQ_44rVgLTh',
+          'apikey', 'sb_publishable_pGTOCLWitz928WEb9lTfIQ_44rVgLTh',
+          'x-region', 'us-west-2',
+          'x-cron-key', (select value from public.truco_config where key = 'cron_key')
+        ),
+        body := jsonb_build_object('op', 'invite_paid', 'inviter', v_inviter, 'invitee', p_user, 'coins', v_prize),
+        timeout_milliseconds := 10000
+      );
+    exception when others then
+      null;
+    end;
+  end if;
+  return true;
+end;
+$$;
+revoke all on function public.truco_invite_pay(uuid) from public, anon, authenticated;
+grant execute on function public.truco_invite_pay(uuid) to service_role;
+
+-- Primera partida con premio (contra la compu o online pública): paga la invitación
+create or replace function public.truco_invite_on_coin() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from truco_invites i where i.invitee = new.user_id and i.paid_at is null) then
+    perform truco_invite_pay(new.user_id);
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.truco_invite_on_coin() from public, anon, authenticated;
+create or replace trigger truco_invite_on_coin
+  after insert on public.truco_coin_log
+  for each row when (new.reason in ('libre', 'escalera', 'escalera-primera', 'online', 'online-perdida'))
+  execute function public.truco_invite_on_coin();
+
+/** Mis invitados: quién se sumó y si ya cobramos. */
+create or replace function public.truco_my_invites()
+returns table (user_id uuid, username text, first_name text, last_name text, avatar_url text, created_at timestamptz, paid_at timestamptz)
+language sql
+security definer
+set search_path to 'public'
+as $$
+  select p.id, p.username, p.first_name, p.last_name, p.avatar_url, i.created_at, i.paid_at
+  from truco_invites i join profiles p on p.id = i.invitee
+  where i.inviter = auth.uid()
+  order by i.created_at desc
+  limit 100;
+$$;
+revoke all on function public.truco_my_invites() from public, anon;
+grant execute on function public.truco_my_invites() to authenticated;
+
+-- El historial de regalos de la administración no muestra los premios por invitar
+create or replace function public.truco_admin_gift_history(p_limit integer default 30)
+returns table (
+  batch uuid, created_at timestamptz, coins integer, kind text, item_id text, qty integer, message text,
+  recipients integer, seen integer, to_all boolean, to_user uuid, to_username text, to_first_name text, to_last_name text, by_username text
+)
+language plpgsql
+stable
+security definer
+set search_path to 'public'
+as $$
+begin
+  if not truco_is_admin() then raise exception 'Solo para administradores'; end if;
+  return query
+  select g.batch, min(g.created_at), max(g.coins), max(g.kind), max(g.item_id), max(g.qty), max(g.message),
+    count(*)::int, count(g.seen_at)::int, bool_or(g.to_all),
+    case when count(*) = 1 then (array_agg(g.user_id))[1] end,
+    case when count(*) = 1 then (array_agg(p.username))[1] end,
+    case when count(*) = 1 then (array_agg(p.first_name))[1] end,
+    case when count(*) = 1 then (array_agg(p.last_name))[1] end,
+    (array_agg(a.username))[1]
+  from truco_gifts g
+  left join profiles p on p.id = g.user_id
+  left join profiles a on a.id = g.created_by
+  where g.created_by is not null
+  group by g.batch
+  order by min(g.created_at) desc
+  limit least(greatest(coalesce(p_limit, 30), 1), 100);
+end;
+$$;
+grant execute on function public.truco_admin_gift_history(integer) to authenticated;

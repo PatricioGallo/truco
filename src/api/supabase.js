@@ -573,3 +573,8 @@ export async function markGiftsSeen(ids) {
 export async function adminBotIds() {
   return check(await sb.rpc('truco_admin_bot_ids')) ?? []
 }
+
+/** Invitar amigos: me anoto como invitado de este usuario (solo cuentas nuevas). → { ok, reason?, inviter? } */
+export const claimInvite = async (username) => check(await sb.rpc('truco_invite_claim', { p_username: username }))
+/** Los amigos que se sumaron con mi link: [{ user_id, username, first_name, last_name, avatar_url, created_at, paid_at }]. */
+export const myInvites = async () => check(await sb.rpc('truco_my_invites')) ?? []

@@ -68,6 +68,8 @@ function describe({ reason, ref }) {
   if (reason === 'online') return 'Ganaste una partida online'
   if (reason === 'online-perdida') return 'Jugaste una partida online'
   if (reason === 'regalo') return 'Regalo del Trucazo'
+  if (reason === 'invitacion') return 'Invitaste a un amigo'
+  if (reason === 'invitado') return 'Bienvenida por invitación'
   if (reason === 'compra') {
     const [kind, id] = String(ref ?? '').split(':')
     const cat = categoryById(kind)

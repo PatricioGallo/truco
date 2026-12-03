@@ -223,6 +223,26 @@ const PATHS = {
       <path d="M12 8C10.5 4 6.5 3.5 6.5 6c0 1.6 2.6 2 5.5 2 2.9 0 5.5-.4 5.5-2 0-2.5-4-2-5.5 2" />
     </>
   ),
+  // Compartir: flecha que sale de la caja
+  share: (
+    <>
+      <path d="M12 3.5v11M8 7.5l4-4 4 4" />
+      <path d="M8.5 10.5H7A2.5 2.5 0 0 0 4.5 13v5A2.5 2.5 0 0 0 7 20.5h10a2.5 2.5 0 0 0 2.5-2.5v-5a2.5 2.5 0 0 0-2.5-2.5h-1.5" />
+    </>
+  ),
+  // WhatsApp: globito redondo con el teléfono
+  whatsapp: (
+    <>
+      <path d="M4 20l1.2-4A8.3 8.3 0 1 1 8.4 19z" />
+      <path d="M9 8.6c0 3.4 2.9 6.3 6.3 6.3l1-1.5-1.9-1-1 .8a4.6 4.6 0 0 1-2.6-2.6l.8-1-1-1.9z" />
+    </>
+  ),
+  copy: (
+    <>
+      <rect x="8.5" y="8.5" width="12" height="12" rx="2.5" />
+      <path d="M15.5 8.5V6A2.5 2.5 0 0 0 13 3.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5" />
+    </>
+  ),
 }
 
 /** Ícono de línea. `name`: robot, globe, trophy, camera, gear, search, lock, user, bell, install, flame, check, shield, users, chart, tasks, trash, plus. */

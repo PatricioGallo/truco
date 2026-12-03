@@ -162,6 +162,26 @@ async function save(room: any, prev: number | null, extraViews: { user_id: strin
   if (room.status === 'playing') await notifyTurn(room)
   if (room.status === 'finished' && room.visibility === 'public') await applyRanking(room)
   if (room.status === 'finished' && room.visibility === 'public') await awardOnline(room) // las privadas no dan trucoins
+  if (room.status === 'finished' && room.visibility !== 'public') await payInvites(room)
+}
+
+/**
+ * Invitar amigos: la primera partida privada terminada también paga la invitación
+ * (las públicas y las de la compu ya la pagan al dar trucoins).
+ */
+async function payInvites(room: any) {
+  try {
+    if (room.fake || room.match?.winner === null || room.match?.winner === undefined) return
+    const ids = room.seats.filter((s: any) => s.type === 'user' && !s.bot && !s.left).map((s: any) => s.userId)
+    if (!ids.length) return
+    const { data } = await admin.from('truco_invites').select('invitee').in('invitee', ids).is('paid_at', null)
+    for (const row of data ?? []) {
+      const { error } = await admin.rpc('truco_invite_pay', { p_user: row.invitee })
+      if (error) console.error('invitación', error)
+    }
+  } catch (e) {
+    console.error('invitación', e)
+  }
 }
 
 /**
@@ -501,6 +521,19 @@ async function notifySignup(newId: string) {
   return { ok: true, sent }
 }
 
+/** "Tu amigo se sumó": quien invitó cobra las trucoins (ya acreditadas por la base). */
+async function notifyInvitePaid(inviter: string, invitee: string, coins: number) {
+  if (!inviter || !invitee) return { ok: false }
+  const { data: p } = await admin.from('profiles').select('first_name, username').eq('id', invitee).maybeSingle()
+  if (!p) return { ok: false }
+  const sent = await sendPush(admin, [inviter], 'friends', {
+    title: '¡Tu amigo se sumó!',
+    body: `${p.first_name || `@${p.username}`} jugó su primera partida. Ganaste ${coins} trucoins.`,
+    tag: `invite-${invitee}`,
+  })
+  return { ok: true, sent }
+}
+
 /** La clave del trabajo programado (la guarda la base; solo la ve el servidor). */
 async function cronKeyOk(req: Request) {
   const given = req.headers.get('x-cron-key') ?? ''
@@ -522,6 +555,11 @@ Deno.serve(async (req) => {
       // Lo llama la base cuando se crea una cuenta: aviso a los administradores
       if (!(await cronKeyOk(req))) return json({ error: 'No autorizado' }, 403)
       return json(await notifySignup(String(body.userId ?? '')))
+    }
+    if (body?.op === 'invite_paid') {
+      // Lo llama la base cuando un invitado terminó su primera partida: aviso a quien lo invitó
+      if (!(await cronKeyOk(req))) return json({ error: 'No autorizado' }, 403)
+      return json(await notifyInvitePaid(String(body.inviter ?? ''), String(body.invitee ?? ''), Number(body.coins) || 0))
     }
     const userId = userIdFrom(req)
     if (!userId) return json({ error: 'Iniciá sesión para jugar online.' }, 401)

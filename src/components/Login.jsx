@@ -4,6 +4,8 @@ import { SEX_OPTIONS, voiceForSex, setPendingVoice, takePendingVoice } from '../
 import * as api from '@api'
 import Card from './Card.jsx'
 import GoogleButton from './GoogleButton.jsx'
+import Icon from './Icon.jsx'
+import { pendingInvite, INVITE_PRIZE } from '../invite.js'
 
 /** Campo para el código de 6 números que llega por mail. */
 export function CodeInput({ value, onChange }) {
@@ -34,7 +36,8 @@ const EMPTY = { username: '', password: '', repeat: '', firstName: '', lastName:
  * - Olvidé mi contraseña: usuario o mail → código → contraseña nueva.
  */
 export default function Login() {
-  const [mode, setMode] = useState('login') // login | signup | recover
+  const [amigo] = useState(pendingInvite) // entró con el link de alguien
+  const [mode, setMode] = useState(amigo ? 'signup' : 'login') // login | signup | recover
   const [step, setStep] = useState('form') // form | code
   const [form, setForm] = useState(EMPTY)
   const [code, setCode] = useState('')
@@ -135,6 +138,14 @@ export default function Login() {
       </div>
 
       <form className="login-form" onSubmit={submit}>
+        {amigo && step === 'form' && !recover && (
+          <p className="login-invite">
+            <Icon name="gift" size={26} strokeWidth={1.9} />
+            <span>
+              Te invitó @{amigo}. Creá tu cuenta, jugá tu primera partida y los dos ganan {INVITE_PRIZE} trucoins.
+            </span>
+          </p>
+        )}
         {!recover && step === 'form' && (
           <>
             <GoogleButton onClick={api.signInWithGoogle} onError={setError} />

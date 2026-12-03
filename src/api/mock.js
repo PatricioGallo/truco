@@ -848,3 +848,20 @@ export async function markGiftsSeen(ids) {
   for (const g of d.gifts ?? []) if (ids.includes(g.id)) g.seen_at = new Date().toISOString()
   save(d)
 }
+
+export async function claimInvite(username) {
+  const d = db()
+  const inviter = Object.values(d.profiles ?? {}).find((p) => p.username === String(username).toLowerCase())
+  if (!inviter || inviter.id === session()) return { ok: false, reason: 'no-existe' }
+  d.invites = d.invites ?? []
+  if (d.invites.some((i) => i.invitee === session())) return { ok: false, reason: 'ya-invitado' }
+  d.invites.push({ invitee: session(), inviter: inviter.id, created_at: new Date().toISOString(), paid_at: null })
+  save(d)
+  return { ok: true, inviter }
+}
+export async function myInvites() {
+  const d = db()
+  return (d.invites ?? [])
+    .filter((i) => i.inviter === session())
+    .map((i) => ({ ...d.profiles?.[i.invitee], user_id: i.invitee, created_at: i.created_at, paid_at: i.paid_at }))
+}
