@@ -2111,3 +2111,13 @@ html.is-installed { touch-action: pan-x pan-y; }
 .recent-streak span { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; font-weight: 800; font-size: 0.95rem; }
 .recent-streak .is-win { background: rgb(46 125 79 / 0.35); color: #8fd6a8; }
 .recent-streak .is-loss { background: rgb(194 58 46 / 0.3); color: #f2a59b; }
+
+/* Cierre suave de las hojas (ficha del rival, historial de trucoins) */
+.sheet-backdrop.is-closing { animation: fade-out 0.22s ease both; pointer-events: none; }
+.sheet-backdrop.is-closing .sheet { animation: sheet-down 0.22s cubic-bezier(0.4, 0, 1, 1) both; }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes sheet-down { from { transform: translateY(0); } to { transform: translateY(100%); } }
+.sheet { will-change: transform; }
+@media (prefers-reduced-motion: reduce) {
+  .sheet-backdrop, .sheet, .sheet-backdrop.is-closing, .sheet-backdrop.is-closing .sheet { animation: none; }
+}

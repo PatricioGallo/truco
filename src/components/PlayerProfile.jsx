@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useSheetClose } from './useSheetClose.js'
 import * as api from '@api'
 import { displayName } from '../api/shared.js'
 import { flagOf, countryName } from '../countries.js'
@@ -247,24 +248,22 @@ export function PlayerSheet({ userId, onClose }) {
   const [profile, setProfile] = useState(null)
   const [error, setError] = useState('')
   const stats = usePlayerStats(userId)
+  const [closing, close] = useSheetClose(onClose)
   useEffect(() => {
     let alive = true
     api
       .getProfile(userId)
       .then((p) => alive && setProfile(p))
       .catch((e) => alive && setError(e.message))
-    const onKey = (e) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
     return () => {
       alive = false
-      window.removeEventListener('keydown', onKey)
     }
-  }, [userId, onClose])
+  }, [userId])
   const lv = levelOf(stats?.points ?? 0)
   return createPortal(
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className={`sheet-backdrop ${closing ? 'is-closing' : ''}`} onClick={close}>
       <div className="sheet player-sheet" role="dialog" aria-modal="true" aria-label="Perfil del jugador" onClick={(e) => e.stopPropagation()}>
-        <button className="sheet-close" onClick={onClose} aria-label="Cerrar">
+        <button className="sheet-close" onClick={close} aria-label="Cerrar">
           <Icon name="x" size={20} strokeWidth={2.4} />
         </button>
         {!profile ? (
