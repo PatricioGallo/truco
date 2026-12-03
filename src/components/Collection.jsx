@@ -109,6 +109,14 @@ export function Preview({ category, id }) {
       </span>
     )
   }
+  if (category === 'dialogs')
+    return (
+      <span className="col-dialog" aria-hidden="true">
+        <span className={`bubble is-preview dlg dlg-${id}`}>
+          <span>¡Truco!</span>
+        </span>
+      </span>
+    )
   if (category === 'voices')
     return (
       <span className="col-voice" aria-hidden="true">

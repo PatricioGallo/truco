@@ -2149,3 +2149,126 @@ html.is-installed { touch-action: pan-x pan-y; }
 .gift-list b { font-size: 1.15rem; }
 .gift-list .gift-msg { font-style: italic; }
 .gift-sheet .btn { width: 100%; }
+
+/* ============================================================
+   Diálogos: temas de los globitos (colección → Diálogos)
+   .bubble = lo que se canta (truco, envido…) · .chat-bubble = el chat
+   ============================================================ */
+.dlg > span { position: relative; z-index: 1; }
+.bubble.dlg { overflow: visible; }
+
+/* --- Navidad: rojo, borde de bastón de caramelo, nieve arriba y acebo --- */
+.bubble.dlg-navidad {
+  color: #fff;
+  border: 3px solid transparent;
+  background: linear-gradient(#d4213d, #9b0d24) padding-box, repeating-linear-gradient(45deg, #fff 0 5px, #d61f3a 5px 10px) border-box;
+  box-shadow: 0 6px 14px rgb(0 0 0 / 0.35);
+  text-shadow: 0 1px 0 #5e0714;
+}
+.bubble.dlg-navidad::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: -8px;
+  height: 11px;
+  background: radial-gradient(circle at 6px 7px, #fff 6px, transparent 6.5px) 0 0 / 12px 11px repeat-x;
+  filter: drop-shadow(0 1px 0 rgb(0 0 0 / 0.15));
+}
+.bubble.dlg-navidad::after {
+  content: '';
+  position: absolute;
+  right: -10px;
+  top: -12px;
+  width: 26px;
+  height: 20px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 20'%3E%3Cellipse cx='7' cy='8' rx='7' ry='3.6' transform='rotate(-25 7 8)' fill='%231f7a45'/%3E%3Cellipse cx='19' cy='8' rx='7' ry='3.6' transform='rotate(25 19 8)' fill='%231f7a45'/%3E%3Ccircle cx='10' cy='13' r='3' fill='%23e11d3a' stroke='%237a0a19' stroke-width='.8'/%3E%3Ccircle cx='16' cy='13' r='3' fill='%23e11d3a' stroke='%237a0a19' stroke-width='.8'/%3E%3Ccircle cx='13' cy='9' r='3' fill='%23e11d3a' stroke='%237a0a19' stroke-width='.8'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.chat-bubble.dlg-navidad { background: #c8102e; color: #fff; box-shadow: 0 0 0 2px #fff, 0 6px 14px rgb(0 0 0 / 0.35); }
+.chat-bubble.dlg-navidad::after { background: #c8102e; }
+
+/* --- Neón: fucsia y cian que titilan --- */
+.bubble.dlg-neon {
+  background: #14072b;
+  color: #fff;
+  box-shadow: inset 0 0 0 2px #ff3df2, 0 0 8px #ff3df2, 0 0 20px rgb(255 61 242 / 0.55), inset 0 0 12px rgb(41 230 255 / 0.4);
+  text-shadow: 0 0 3px #fff, 0 0 9px #29e6ff, 0 0 18px #29e6ff;
+  animation: bubble 2.2s ease both, neon-flicker 1.7s linear infinite;
+}
+.bubble.dlg-neon::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 10px;
+  border: 1px solid rgb(41 230 255 / 0.75);
+  box-shadow: 0 0 6px rgb(41 230 255 / 0.6);
+}
+@keyframes neon-flicker {
+  0%, 17%, 23%, 58%, 63%, 100% { filter: none; }
+  20%, 60% { filter: brightness(0.55) saturate(0.8); }
+}
+.chat-bubble.dlg-neon { background: #14072b; color: #fff; box-shadow: 0 0 0 2px #ff3df2, 0 0 12px rgb(255 61 242 / 0.6); text-shadow: 0 0 8px #29e6ff; }
+.chat-bubble.dlg-neon::after { background: #14072b; box-shadow: 2px 2px 0 0 #ff3df2; }
+
+/* --- Fuego: degradé de brasa y llamitas arriba --- */
+.bubble.dlg-fuego {
+  background: linear-gradient(180deg, #ffe066 0%, #ff8a1f 55%, #d7261e 100%);
+  color: #3a0700;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.55);
+  box-shadow: inset 0 0 0 2px #8f1a0c, 0 0 14px rgb(255 120 20 / 0.8), 0 6px 14px rgb(0 0 0 / 0.35);
+}
+.bubble.dlg-fuego::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: -15px;
+  height: 17px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 17'%3E%3Cpath d='M3 17C1 12 4 9 4 3c4 3 5 6 4 9 2-2 3-4 3-7 4 4 6 8 3 12z' fill='%23ff6a1a'/%3E%3Cpath d='M6 17c-1-3 1-5 1-8 2 2 3 4 2 6 1-1 2-2 2-4 2 2 2 4 1 6z' fill='%23ffd54a'/%3E%3C/svg%3E") 0 100% / 20px 17px repeat-x;
+  transform-origin: 50% 100%;
+  animation: fuego 0.45s ease-in-out infinite alternate;
+}
+@keyframes fuego {
+  from { transform: scaleY(0.8) skewX(-3deg); }
+  to { transform: scaleY(1.1) skewX(3deg); }
+}
+.chat-bubble.dlg-fuego { background: linear-gradient(180deg, #ffd54a, #ff7a1a); color: #3a0700; box-shadow: 0 0 12px rgb(255 120 20 / 0.7); }
+.chat-bubble.dlg-fuego::after { background: #ff7a1a; }
+
+/* --- Historieta: amarillo con puntitos, borde negro y un "¡!" --- */
+.bubble.dlg-historieta {
+  background-color: #ffe14d;
+  background-image: radial-gradient(rgb(230 60 40 / 0.35) 1.2px, transparent 1.7px);
+  background-size: 7px 7px;
+  color: #111;
+  border: 3px solid #111;
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 #111;
+  text-transform: uppercase;
+  text-shadow: 2px 2px 0 #fff;
+  rotate: -3deg;
+}
+.bubble.dlg-historieta::after {
+  content: '!';
+  position: absolute;
+  right: -12px;
+  top: -13px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  background: #e63c28;
+  color: #fff;
+  font-size: 0.8rem;
+  text-shadow: none;
+  clip-path: polygon(50% 0, 61% 30%, 95% 18%, 73% 45%, 100% 65%, 65% 68%, 70% 100%, 48% 75%, 22% 98%, 30% 66%, 0 60%, 28% 44%, 8% 15%, 40% 28%);
+}
+.chat-bubble.dlg-historieta { background: #ffe14d; color: #111; box-shadow: 0 0 0 2px #111, 3px 3px 0 2px #111; }
+.chat-bubble.dlg-historieta::after { background: #ffe14d; box-shadow: 2px 2px 0 0 #111; }
+
+/* Vista previa en la colección y la tienda */
+.col-dialog { display: flex; justify-content: center; align-items: center; height: 64px; padding-top: 8px; }
+.bubble.is-preview { position: relative; inset: auto; translate: none; animation: none; font-size: 0.95rem; }
+.bubble.is-preview.dlg-neon { animation: neon-flicker 1.7s linear infinite; }
+.shop-offer-preview .col-dialog,
+.buy-preview .col-dialog { height: 96px; }

@@ -19,6 +19,8 @@ export const DECKS = [
   // De la tienda: las mismas cartas con otro dorso
   { id: 'neon', name: 'Neón', path: 'naipes', back: 'dorso-neon.svg', hint: 'Un atardecer retro, fucsia y cian.' },
   { id: 'deco', name: 'Art déco', path: 'naipes', back: 'dorso-deco.svg', hint: 'Negro y oro, como en los salones de los años 20.' },
+  { id: 'boca', name: 'Boca', path: 'naipes', back: 'dorso-boca.svg', hint: 'Azul con la franja amarilla.' },
+  { id: 'river', name: 'River', path: 'naipes', back: 'dorso-river.svg', hint: 'Blanco con la banda roja.' },
   // Regalo de temporada: la tienen todos hasta que vence (fin del 8 de enero, hora de Argentina)
   {
     id: 'navidad',
@@ -28,6 +30,20 @@ export const DECKS = [
     gift: { until: CHRISTMAS_UNTIL, label: 'Regalo de Navidad' },
     hint: 'Regalo de Navidad: la tenés hasta el 8 de enero.',
   },
+]
+
+/** Diálogos: la decoración de los globitos cuando cantás (truco, envido…) y del chat. Clase CSS: dlg-<id>. */
+export const DIALOGS = [
+  // Regalo de temporada: lo tienen todos hasta que vence (fin del 8 de enero, hora de Argentina)
+  {
+    id: 'navidad',
+    name: 'Navidad',
+    gift: { until: CHRISTMAS_UNTIL, label: 'Regalo de Navidad' },
+    hint: 'Regalo de Navidad: rojo y blanco, con nieve y acebo. Lo tenés hasta el 8 de enero.',
+  },
+  { id: 'neon', name: 'Neón', hint: 'Fucsia y cian que brillan en la oscuridad.' },
+  { id: 'fuego', name: 'Fuego', hint: 'Para cantar retruco con todo.' },
+  { id: 'historieta', name: 'Historieta', hint: 'Amarillo, puntitos y letras de cómic.' },
 ]
 
 const MESA_NAMES = {
@@ -99,9 +115,9 @@ export const CATEGORIES = [
     id: 'dialogs',
     name: 'Diálogos',
     icon: 'chat',
-    hint: 'Frases especiales para lo que decís en la mesa.',
+    hint: 'Cómo se ven tus globitos cuando cantás en la mesa. Los ven todos los jugadores.',
     none: 'Sin tema especial',
-    items: [],
+    items: DIALOGS,
   },
   {
     id: 'stickers',
@@ -133,6 +149,17 @@ export function setMyCollection(collection, items) {
   if (items) myItems = items
 }
 const pick = (list) => list[Math.floor(Math.random() * list.length)]
+
+/** El tema de diálogo de un jugador (un id de DIALOGS) o null. */
+export const dialogOf = (profile) => {
+  const id = choiceOf(profile, 'dialogs')
+  return inCatalog('dialogs', id) ? id : null // un regalo de temporada vencido ya no se ve
+}
+/** El mío, para las partidas contra la máquina (solo si lo tengo). */
+export const myDialog = () => {
+  const id = mine.dialogs
+  return ownedItems('dialogs', myItems).some((it) => it.id === id) ? id : null
+}
 
 /** Elige entre los ítems: el elegido si es válido, uno al azar si eligió "aleatoria", o el primero. */
 function resolve(categoryId, choice) {

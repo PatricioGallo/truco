@@ -7,6 +7,7 @@ import { useVoicesEnabled, hasFemaleVoice, playCardSound } from '../voices.js'
 import Fosforos from './Fosforos.jsx'
 import MesaDecor from './MesaDecor.jsx'
 import { MESAS_CLARAS, isMesa } from '../mesas.js'
+import { dialogOf, myDialog } from '../collection.js'
 
 const TRUCO_LABEL = { 2: 'Truco', 3: 'Retruco', 4: 'Vale cuatro' }
 import TurnTimer from './TurnTimer.jsx'
@@ -150,6 +151,11 @@ export default function Table({
   // De a cuatro (celular y compu): cada uno deja sus cartas adelante suyo, en pilas
   const piles = n === 4
   const rival = rivalWord(profiles, me)
+  // Tema de los globitos de cada uno (Diálogos de la colección): el de su perfil, o el mío contra la máquina
+  const dlg = (seat) => {
+    const id = profiles?.[seat] ? dialogOf(profiles[seat]) : seat === me ? myDialog() : null
+    return id ? `dlg dlg-${id}` : ''
+  }
   const sideName = (us) => (n === 2 ? (us ? 'Vos' : names[(me + 1) % 2]) : us ? 'Nosotros' : 'Ellos')
 
   return (
@@ -201,7 +207,7 @@ export default function Table({
                     {chatBubbles[seat] && (
                       <span
                         key={chatBubbles[seat].id}
-                        className={`chat-bubble chat-bubble-${pos} ${chatBubbles[seat].team ? 'is-team' : ''}`}
+                        className={`chat-bubble chat-bubble-${pos} ${chatBubbles[seat].team ? 'is-team' : ''} ${dlg(seat)}`}
                       >
                         <span>{chatBubbles[seat].text}</span>
                       </span>
@@ -248,13 +254,13 @@ export default function Table({
                 </div>
               )}
               {seat === me && chatBubbles[seat] && (
-                <span key={chatBubbles[seat].id} className={`chat-bubble chat-bubble-me ${chatBubbles[seat].team ? 'is-team' : ''}`}>
+                <span key={chatBubbles[seat].id} className={`chat-bubble chat-bubble-me ${chatBubbles[seat].team ? 'is-team' : ''} ${dlg(seat)}`}>
                   <span>{chatBubbles[seat].text}</span>
                 </span>
               )}
               {bubbles[seat] && (
-                <span key={bubbles[seat].id} className={`bubble bubble-${pos}`}>
-                  {bubbles[seat].text}
+                <span key={bubbles[seat].id} className={`bubble bubble-${pos} ${dlg(seat)}`}>
+                  <span>{bubbles[seat].text}</span>
                 </span>
               )}
             </div>

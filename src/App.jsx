@@ -19,7 +19,7 @@ import { learnerOn } from './coach.js'
 import Collection from './components/Collection.jsx'
 import Logo from './components/Logo.jsx'
 import Shop from './components/Shop.jsx'
-import { setMyCollection, DECKS, giftActive } from './collection.js'
+import { setMyCollection, DECKS, DIALOGS, giftActive } from './collection.js'
 import { CoinResult, CoinBalance } from './components/Coins.jsx'
 import { useNewItems, addNew } from './newItems.js'
 import OnlineHome from './components/OnlineHome.jsx'
@@ -183,17 +183,18 @@ function Main({ profile, setProfile }) {
       .then((rows) => setMyCollection(profile.truco_collection, rows))
       .catch(() => {})
   }, [profile.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Regalos de temporada (ej.: la baraja de Navidad): la primera vez aparecen como "Nuevo" en la colección
+  // Regalos de temporada (ej.: la baraja y el diálogo de Navidad): la primera vez aparecen como "Nuevo" en la colección
   useEffect(() => {
-    for (const d of DECKS.filter((x) => giftActive(x))) {
-      const key = `truco.gift.${d.id}.${profile.id}`
+    const gifts = [...DECKS.map((d) => ['decks', d]), ...DIALOGS.map((d) => ['dialogs', d])].filter(([, x]) => giftActive(x))
+    for (const [kind, d] of gifts) {
+      const key = `truco.gift.${kind === 'decks' ? '' : `${kind}.`}${d.id}.${profile.id}`
       try {
         if (localStorage.getItem(key)) continue
         localStorage.setItem(key, '1')
       } catch {
         continue
       }
-      addNew(profile.id, 'decks', d.id)
+      addNew(profile.id, kind, d.id)
     }
   }, [profile.id])
   const [quitting, setQuitting] = useState(false) // cartel de "¿Abandonar la partida?" contra la máquina

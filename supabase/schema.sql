@@ -2092,3 +2092,51 @@ alter function public.account_emails_guard() set search_path = public;
 alter function public.truco_ladder_prize(text) set search_path = public;
 alter function public.truco_ladder_rival_at(integer) set search_path = public;
 alter function public.truco_consumable_info(text) set search_path = public;
+
+-- ---------- Diálogos y barajas de Boca y River en la tienda ----------
+insert into public.truco_shop (kind, item_id, price) values
+  ('dialogs', 'neon', 300), ('dialogs', 'fuego', 300), ('dialogs', 'historieta', 300),
+  ('decks', 'boca', 1000), ('decks', 'river', 1000)
+on conflict (kind, item_id) do update set price = excluded.price, active = true;
+
+-- Que nadie use una voz, mesa, baraja o diálogo que no tiene (reemplaza la anterior: suma los diálogos)
+create or replace function public.truco_profile_choices_guard()
+ returns trigger
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+declare
+  uid uuid := auth.uid();
+begin
+  if uid is null or uid <> new.id then return new; end if;
+  if new.truco_voice is distinct from old.truco_voice and new.truco_voice is not null
+     and new.truco_voice not in ('tomas', 'julieta')
+     and not exists (select 1 from truco_items i where i.user_id = uid and i.kind = 'voices' and i.item_id = new.truco_voice) then
+    raise exception 'Esa voz no es tuya: se compra en la tienda';
+  end if;
+  if (new.truco_collection ->> 'mesas') is distinct from (old.truco_collection ->> 'mesas')
+     and coalesce(new.truco_collection ->> 'mesas', 'random') not in ('random', 'clasica', 'bar')
+     and not exists (select 1 from truco_items i where i.user_id = uid and i.kind = 'mesas' and i.item_id = new.truco_collection ->> 'mesas') then
+    raise exception 'Esa mesa no es tuya: se compra en la tienda';
+  end if;
+  if (new.truco_collection ->> 'decks') is distinct from (old.truco_collection ->> 'decks')
+     and coalesce(new.truco_collection ->> 'decks', 'random') not in ('random', 'clasica')
+     -- regalo de Navidad: la tienen todos hasta el fin del 8 de enero (hora de Argentina)
+     and not (new.truco_collection ->> 'decks' = 'navidad' and now() < '2027-01-09T03:00:00Z'::timestamptz)
+     and not exists (select 1 from truco_items i where i.user_id = uid and i.kind = 'decks' and i.item_id = new.truco_collection ->> 'decks') then
+    raise exception 'Esa baraja no es tuya: se compra en la tienda';
+  end if;
+  -- Diálogos: ninguno viene con la app (salvo el de Navidad, de regalo hasta el fin del 8 de enero)
+  if (new.truco_collection ->> 'dialogs') is distinct from (old.truco_collection ->> 'dialogs')
+     and (new.truco_collection ->> 'dialogs') is not null
+     and not (new.truco_collection ->> 'dialogs' = 'navidad' and now() < '2027-01-09T03:00:00Z'::timestamptz)
+     and not exists (select 1 from truco_items i where i.user_id = uid and i.kind = 'dialogs' and i.item_id = new.truco_collection ->> 'dialogs') then
+    raise exception 'Ese diálogo no es tuyo: se compra en la tienda';
+  end if;
+  return new;
+end;
+$function$;
+
+-- El diálogo de Navidad es regalo de temporada: no se vende (queda la fila, sin activar, por quien ya lo compró)
+update public.truco_shop set active = false where kind = 'dialogs' and item_id = 'navidad';

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 462" width="300" height="462">
+  <!-- Dorso "River": blanco con la banda roja en diagonal (solo colores y franjas) -->
+  <defs>
+    <linearGradient id="blanco" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" />
+      <stop offset="1" stop-color="#e9ecef" />
+    </linearGradient>
+    <linearGradient id="rojo" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f2283a" />
+      <stop offset="0.5" stop-color="#e30613" />
+      <stop offset="1" stop-color="#b8040f" />
+    </linearGradient>
+    <pattern id="trama" width="8" height="8" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="0.8" fill="#000" opacity="0.05" />
+    </pattern>
+    <clipPath id="panel"><rect x="20" y="20" width="260" height="422" rx="14" /></clipPath>
+  </defs>
+  <rect width="300" height="462" rx="22" fill="#fff" />
+  <rect x="8" y="8" width="284" height="446" rx="18" fill="#b8040f" />
+  <g clip-path="url(#panel)">
+    <rect x="20" y="20" width="260" height="422" fill="url(#blanco)" />
+    <rect x="20" y="20" width="260" height="422" fill="url(#trama)" />
+    <!-- la banda: de arriba a la izquierda hasta abajo a la derecha -->
+    <g transform="rotate(42 150 231)">
+      <rect x="-120" y="191" width="540" height="80" fill="url(#rojo)" />
+      <rect x="-120" y="191" width="540" height="3" fill="#fff" opacity="0.3" />
+      <rect x="-120" y="268" width="540" height="3" fill="#000" opacity="0.18" />
+    </g>
+  </g>
+  <rect x="20" y="20" width="260" height="422" rx="14" fill="none" stroke="#e30613" stroke-width="4" />
+  <rect x="28" y="28" width="244" height="406" rx="10" fill="none" stroke="#e30613" stroke-width="1.2" opacity="0.5" />
+</svg>

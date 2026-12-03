@@ -2,13 +2,13 @@
 import { CATEGORIES, categoryById } from './collection.js'
 
 /** Lo que se puede regalar, por categoría: todo lo que no viene con la app (ni es de temporada). */
-export const GIFTABLE = CATEGORIES.filter((c) => ['voices', 'decks', 'mesas', 'consumables'].includes(c.id))
+export const GIFTABLE = CATEGORIES.filter((c) => ['voices', 'decks', 'mesas', 'dialogs', 'consumables'].includes(c.id))
   .map((c) => ({ ...c, items: c.items.filter((it) => !it.default && !it.gift) }))
   .filter((c) => c.items.length)
 
 const itemName = (kind, id) => categoryById(kind)?.items.find((it) => it.id === id)?.name ?? id
 
-const SINGULAR = { voices: 'la voz', decks: 'la baraja', mesas: 'la mesa' }
+const SINGULAR = { voices: 'la voz', decks: 'la baraja', mesas: 'la mesa', dialogs: 'el diálogo' }
 
 /** "500 trucoins", "la mesa Tango", "3 × Doble o nada"… → lista de partes. */
 export function giftParts({ coins, kind, item_id, qty }) {
