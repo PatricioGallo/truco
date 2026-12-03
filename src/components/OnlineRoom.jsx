@@ -12,6 +12,7 @@ import { useRoomChat, ChatButton, ChatPanel } from './Chat.jsx'
 import Avatar from './Avatar.jsx'
 import { rememberKicked } from './OnlineHome.jsx'
 import { LevelBadge, RatingResult } from './Ranking.jsx'
+import { OnlineCoinResult } from './Coins.jsx'
 import { roomLooks } from '../collection.js'
 import Icon from './Icon.jsx'
 
@@ -370,7 +371,14 @@ export default function OnlineRoom({ room, profile, people, onBack, onGone = onB
         onNextHand={() => run(() => api.actRoom(room.id, { type: 'next' }).then(onView).catch(() => {}))}
         timer={{ deadline, total: TURN_MS, onExpire: expire }}
         onRestart={null}
-        matchExtra={room.visibility === 'public' ? <RatingResult roomId={room.id} userId={profile.id} /> : null}
+        matchExtra={
+          room.visibility === 'public' ? (
+            <>
+              <RatingResult roomId={room.id} userId={profile.id} />
+              <OnlineCoinResult roomId={room.id} userId={profile.id} />
+            </>
+          ) : null
+        }
         onQuit={() => (room.status === 'finished' ? (api.dismissRoom(room.id), onGone()) : onBack())}
         onBack={onBack}
       />

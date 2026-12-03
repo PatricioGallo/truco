@@ -193,10 +193,18 @@ export async function activateBoost(itemId) {
 export async function wallet() {
   return db().coins ?? 0
 }
-export async function awardCoins({ mode, level, target }) {
+// Historial de prueba (uno solo, como el saldo)
+function logCoins(d, { amount, base = amount, reason, ref = null }) {
+  d.coinHistory = [...(d.coinHistory ?? []), { amount, base, reason, ref, created_at: new Date().toISOString() }].slice(-100)
+}
+export async function coinHistory(limit = 50) {
+  return [...(db().coinHistory ?? [])].reverse().slice(0, limit)
+}
+export async function awardCoins({ mode, level, target, rival }) {
   const d = db()
   const amount = mode === 'libre' ? { facil: 1, normal: 3, dificil: 5 }[level] * (target >= 30 ? 2 : 1) : 10
   d.coins = (d.coins ?? 0) + amount
+  logCoins(d, { amount, reason: mode, ref: mode === 'escalera' ? rival : null })
   save(d)
   return { amount, reason: mode, balance: d.coins, left_today: 50 }
 }
@@ -217,6 +225,7 @@ export async function buyItem(kind, itemId) {
   const cost = offer.kind === kind && offer.item_id === itemId ? offer.offer_price : item.price
   if ((d.coins ?? 0) < cost) throw new Error('No te alcanzan las trucoins')
   d.coins -= cost
+  logCoins(d, { amount: -cost, reason: 'compra', ref: `${kind}:${itemId}` })
   if (kind === 'consumables') d.consumables = { ...d.consumables, [itemId]: (d.consumables?.[itemId] ?? 0) + 1 }
   else d.items = [...(d.items ?? []), { kind, item_id: itemId, source: 'tienda' }]
   save(d)
@@ -366,6 +375,16 @@ function persist(d, room) {
       d.ratings[user_id] = { user_id, ...rest }
       d.ratingLog[room.id][user_id] = { room_id: room.id, user_id, delta, points_after: r.points, level_after: level }
     }
+    // Trucoins como el servidor: 12 por ganar mano a mano, 10 de a cuatro, 3 por perder; los que abandonaron, nada
+    d.coinLog ??= {}
+    d.coinLog[room.id] = {}
+    const winner = room.match?.winner
+    if (winner !== null && winner !== undefined)
+      room.seats.forEach((st, i) => {
+        if (st.type !== 'user' || st.bot || st.left) return
+        const won = i % 2 === winner
+        d.coinLog[room.id][st.userId] = { amount: won ? (room.players === 4 ? 10 : 12) : 3, won, claimed: false }
+      })
   }
   for (const uid of rooms.invitedUserIds(room)) {
     d.views[room.id] ??= {}
@@ -568,6 +587,25 @@ export async function rankPosition(points) {
 }
 export async function ratingChange(roomId, myId) {
   return db().ratingLog?.[roomId]?.[myId] ?? null
+}
+export async function onlineCoins(roomId, myId) {
+  // El saldo de prueba es uno solo (el de esta pestaña): se acredita cuando quien jugó mira el resultado
+  const d = db()
+  const c = d.coinLog?.[roomId]?.[myId]
+  if (!c) return null
+  if (!c.claimed && myId === session()) {
+    c.mult = 1
+    if (c.won && d.boost?.wins_left > 0) {
+      c.mult = d.boost.mult
+      d.boost.wins_left--
+      c.amount = Math.round(c.amount * c.mult)
+    }
+    c.claimed = true
+    d.coins = (d.coins ?? 0) + c.amount
+    logCoins(d, { amount: c.amount, base: Math.round(c.amount / c.mult), reason: c.won ? 'online' : 'online-perdida', ref: roomId })
+    save(d)
+  }
+  return { amount: c.amount, mult: c.mult ?? 1 }
 }
 
 // ---------- Visitas y administración (modo de prueba: datos inventados) ----------

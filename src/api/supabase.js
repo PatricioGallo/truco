@@ -177,6 +177,16 @@ export async function wallet() {
 export async function awardCoins({ mode, level = null, target = null, rival = null }) {
   return check(await sb.rpc('truco_award', { p_mode: mode, p_level: level, p_target: target, p_rival: rival }))
 }
+/** Tus últimos movimientos de trucoins, del más nuevo al más viejo: [{ amount, base, reason, ref, created_at }]. */
+export async function coinHistory(limit = 50) {
+  return check(
+    await sb
+      .from('truco_coin_log')
+      .select('amount, base, reason, ref, created_at')
+      .order('created_at', { ascending: false })
+      .limit(limit)
+  )
+}
 /** Lo que hay en la tienda: [{ kind, item_id, price, sale_price }]. */
 export async function shopItems() {
   return check(await sb.from('truco_shop').select('kind, item_id, price, sale_price').eq('active', true))
@@ -416,6 +426,20 @@ export async function ratingChange(roomId, myId) {
   return check(
     await sb.from('truco_rating_log').select('*').eq('room_id', roomId).eq('user_id', myId).maybeSingle()
   )
+}
+
+/** Trucoins que me dio una partida online (null si todavía no se anotaron o no correspondían): { amount, mult }. */
+export async function onlineCoins(roomId, myId) {
+  const row = check(
+    await sb
+      .from('truco_coin_log')
+      .select('amount, base')
+      .eq('ref', roomId)
+      .eq('user_id', myId)
+      .in('reason', ['online', 'online-perdida'])
+      .maybeSingle()
+  )
+  return row ? { amount: row.amount, mult: row.base ? row.amount / row.base : 1 } : null
 }
 
 // ---------- Visitas (estadísticas de la administración) ----------
