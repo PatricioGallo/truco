@@ -131,16 +131,13 @@ export function roomLooks(host, roomId) {
   const deck = choiceOf(host, 'decks')
   return {
     mesa: inCatalog('mesas', mesa) ? mesa : mesaFromId(roomId),
-    deck: inCatalog('decks', deck)
-      ? deck
-      : fromId(
-          DECKS.map((d) => d.id),
-          roomId,
-        ),
+    // "aleatoria" (o sin elegir): sale del id de la sala, entre las de regalo (no las de la tienda)
+    deck: inCatalog('decks', deck) ? deck : fromId(DEFAULT_DECKS, roomId),
   }
 }
 
 const inCatalog = (categoryId, id) => categoryById(categoryId).items.some((it) => it.id === id)
+const DEFAULT_DECKS = DECKS.filter((d) => d.default).map((d) => d.id)
 
 function fromId(list, id) {
   let h = 2166136261

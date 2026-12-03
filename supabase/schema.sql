@@ -1719,3 +1719,35 @@ end;
 $$;
 revoke all on function public.truco_daily_offer() from public, anon;
 grant execute on function public.truco_daily_offer() to authenticated;
+
+-- ---------- Los jugadores de la casa usan cosas de la tienda ----------
+-- Cada uno tiene una mesa y una baraja al azar entre TODO el catálogo (las de regalo y las de la tienda),
+-- y se vuelven a sortear todos los días: parecen personas con su colección. Se ve cuando son anfitriones.
+-- Lo que se sume a la tienda entra solo al sorteo.
+create or replace function public.truco_bots_shuffle_looks()
+returns integer
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+declare
+  mesas text[] := array['clasica', 'bodegon', 'bar', 'poker', 'campo', 'cafe', 'club']
+    || coalesce((select array_agg(item_id) from truco_shop where kind = 'mesas' and active), '{}');
+  decks text[] := array['clasica']
+    || coalesce((select array_agg(item_id) from truco_shop where kind = 'decks' and active), '{}');
+  n integer;
+begin
+  update profiles p
+  set truco_collection = coalesce(p.truco_collection, '{}'::jsonb) || jsonb_build_object(
+    'mesas', mesas[1 + floor(random() * array_length(mesas, 1))::int],
+    'decks', decks[1 + floor(random() * array_length(decks, 1))::int]
+  )
+  where p.id in (select user_id from truco_bots);
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+revoke all on function public.truco_bots_shuffle_looks() from public, anon, authenticated;
+
+select public.truco_bots_shuffle_looks();
+select cron.schedule('truco-casa-looks', '17 9 * * *', $cron$select public.truco_bots_shuffle_looks()$cron$);
