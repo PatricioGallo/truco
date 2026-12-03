@@ -23,6 +23,26 @@ export function isStandalone() {
   )
 }
 
+/**
+ * En la app instalada no se puede hacer zoom: ni pellizcando, ni con doble toque,
+ * ni al tocar un campo de texto (en el iPhone hace zoom solo), ni con Ctrl en la compu.
+ */
+export function lockZoomWhenInstalled() {
+  if (typeof window === 'undefined' || !isStandalone()) return
+  document.documentElement.classList.add('is-installed')
+  const meta = document.querySelector('meta[name="viewport"]')
+  if (meta && !/user-scalable/.test(meta.content)) meta.content += ', maximum-scale=1, user-scalable=no'
+  const stop = (e) => e.preventDefault()
+  // iPhone: Safari ignora user-scalable=no, así que el pellizco se frena a mano
+  document.addEventListener('gesturestart', stop, { passive: false })
+  document.addEventListener('gesturechange', stop, { passive: false })
+  document.addEventListener('gestureend', stop, { passive: false })
+  document.addEventListener('touchmove', (e) => (e.touches.length > 1 || (e.scale ?? 1) !== 1) && e.preventDefault(), { passive: false })
+  // Compu: Ctrl + rueda y Ctrl + / − / 0
+  window.addEventListener('wheel', (e) => e.ctrlKey && e.preventDefault(), { passive: false })
+  window.addEventListener('keydown', (e) => (e.ctrlKey || e.metaKey) && ['+', '-', '=', '0'].includes(e.key) && e.preventDefault())
+}
+
 // ---------- Instalar (Android / Chrome) ----------
 // El navegador avisa una sola vez que se puede instalar; guardamos ese aviso para usarlo con un botón.
 let deferredPrompt = null
