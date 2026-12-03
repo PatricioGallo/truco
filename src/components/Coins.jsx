@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import * as api from '@api'
+import { useSheetClose } from './useSheetClose.js'
 import { rivalById } from '../rivals.js'
 import { categoryById } from '../collection.js'
 
@@ -90,6 +91,7 @@ function when(iso) {
 export function CoinHistory({ onClose }) {
   const b = useBalance()
   const [rows, setRows] = useState(null)
+  const [closing, close] = useSheetClose(onClose)
   useEffect(() => {
     let alive = true
     refreshBalance()
@@ -97,15 +99,12 @@ export function CoinHistory({ onClose }) {
       .coinHistory(50)
       .then((r) => alive && setRows(r))
       .catch(() => alive && setRows('error'))
-    const onKey = (e) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
     return () => {
       alive = false
-      window.removeEventListener('keydown', onKey)
     }
-  }, [onClose])
+  }, [])
   return createPortal(
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className={`sheet-backdrop ${closing ? 'is-closing' : ''}`} onClick={close}>
       <div className="sheet coin-history" role="dialog" aria-modal="true" aria-labelledby="coin-history-title" onClick={(e) => e.stopPropagation()}>
         <div className="coin-history-head">
           <h2 id="coin-history-title">Tus trucoins</h2>
@@ -141,7 +140,7 @@ export function CoinHistory({ onClose }) {
           </ul>
         )}
         <div className="sheet-actions single">
-          <button className="btn btn-ghost" onClick={onClose}>
+          <button className="btn btn-ghost" onClick={close}>
             Cerrar
           </button>
         </div>
