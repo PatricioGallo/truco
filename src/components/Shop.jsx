@@ -7,6 +7,7 @@ import { Preview } from './Collection.jsx'
 import { CATEGORIES, setMyCollection } from '../collection.js'
 import { CoinBalance, CoinIcon, useBalance, setBalance } from './Coins.jsx'
 import { addNew } from '../newItems.js'
+import { speak } from '../voices.js'
 
 /** "Termina en 5 h 20 min" (se actualiza cada minuto). */
 function useCountdown(endsAt) {
@@ -207,8 +208,8 @@ export default function Shop({ profile, onBack, onCollection }) {
         <CoinBalance />
       </div>
       <p className="muted small shop-intro">
-        Las trucoins se ganan jugando: contra la máquina (más difícil, más monedas) y en las mesas públicas online. Lo que compres queda
-        en tu{' '}
+        Las trucoins se ganan jugando: contra la máquina (más difícil, más monedas) y en las mesas públicas online. Lo que compres queda en
+        tu{' '}
         <button className="link-btn" onClick={onCollection}>
           colección
         </button>
@@ -269,6 +270,11 @@ export default function Shop({ profile, onBack, onCollection }) {
                         <div key={s.item_id} className={`col-item is-shop ${owns(s.kind, s.item_id) ? 'is-owned' : ''}`}>
                           {sale && !owns(s.kind, s.item_id) && <span className="shop-sale-tag">Oferta</span>}
                           <Preview category={cat.id} id={s.item_id} />
+                          {cat.id === 'voices' && (
+                            <button className="link-btn shop-listen" onClick={() => speak(s.item_id, { type: 'call', call: 'truco' })}>
+                              Escuchar
+                            </button>
+                          )}
                           <b>{it.name}</b>
                           {it.hint && <span className="muted small">{it.hint}</span>}
                           {!owns(s.kind, s.item_id) && <Price price={s.price} offer={costOf(s)} />}

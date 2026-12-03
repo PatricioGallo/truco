@@ -1,7 +1,7 @@
 // Colección: voces, barajas, mesas, diálogos y stickers.
 // Los ítems "de regalo" (default) los tiene todo el mundo; los demás se ganan o se regalan
 // y quedan en la tabla truco_items. Lo que elige cada uno vive en profiles.truco_collection.
-import { VOICES } from './voices.js'
+import { VOICES, DEFAULT_VOICES } from './voices.js'
 import { MESAS, MESAS_TIENDA, mesaFromId } from './mesas.js'
 
 export const RANDOM = 'random'
@@ -26,7 +26,13 @@ const MESA_NAMES = {
   tango: 'Tango',
   playa: 'Playa',
 }
+const VOICE_HINTS = { martin: 'Voz de hombre.', denis: 'Voz de hombre.', melani: 'Voz de mujer.' }
 const MESA_HINTS = {
+  bodegon: 'Mantel, copa de vino y panera.',
+  poker: 'Paño rojo, fichas y dealer.',
+  campo: 'Tablones, mate y termo.',
+  cafe: 'Mármol, cafecito y medialuna.',
+  club: 'Cuero, whisky y habano.',
   medianoche: 'Terciopelo azul, luna y velas.',
   tango: 'Rojo y negro, con rosa y sombrero.',
   playa: 'Arena, sombrilla y toalla a rayas.',
@@ -40,7 +46,7 @@ export const CATEGORIES = [
     icon: 'voice',
     hint: 'La voz con la que cantás truco, envido y todo lo demás. La escuchan todos los de la mesa.',
     random: true,
-    items: VOICES.map(([id, name]) => ({ id, name, default: true })),
+    items: VOICES.map(([id, name]) => ({ id, name, default: DEFAULT_VOICES.includes(id), hint: VOICE_HINTS[id] })),
   },
   {
     id: 'decks',

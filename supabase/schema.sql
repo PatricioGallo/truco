@@ -1751,3 +1751,84 @@ revoke all on function public.truco_bots_shuffle_looks() from public, anon, auth
 
 select public.truco_bots_shuffle_looks();
 select cron.schedule('truco-casa-looks', '17 9 * * *', $cron$select public.truco_bots_shuffle_looks()$cron$);
+
+-- ---------- De regalo solo 2 voces y 2 mesas; el resto se compra ----------
+-- De regalo: voces tomas y julieta; mesas clasica y bar.
+insert into public.truco_shop (kind, item_id, price) values
+  ('voices', 'martin', 500), ('voices', 'denis', 500), ('voices', 'melani', 500),
+  ('mesas', 'bodegon', 400), ('mesas', 'poker', 400), ('mesas', 'campo', 400), ('mesas', 'cafe', 400), ('mesas', 'club', 400)
+on conflict (kind, item_id) do update set price = excluded.price, active = true;
+
+-- Nadie pierde lo que ya usaba: quien tenía elegida una voz o una mesa que pasó a la tienda, se la queda
+insert into public.truco_items (user_id, kind, item_id, source)
+select p.id, 'voices', p.truco_voice, 'ya-la-tenia'
+from public.profiles p
+where p.truco_voice in ('martin', 'denis', 'melani') and p.id not in (select user_id from public.truco_bots)
+on conflict do nothing;
+insert into public.truco_items (user_id, kind, item_id, source)
+select p.id, 'mesas', p.truco_collection ->> 'mesas', 'ya-la-tenia'
+from public.profiles p
+where p.truco_collection ->> 'mesas' in ('bodegon', 'poker', 'campo', 'cafe', 'club') and p.id not in (select user_id from public.truco_bots)
+on conflict do nothing;
+
+-- Solo se puede elegir lo que se tiene (lo de regalo, "aleatoria" o lo comprado).
+-- Vale para lo que cambia cada jugador desde la app; el servidor y los administradores (sin sesión de jugador) no se controlan.
+create or replace function public.truco_profile_choices_guard()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+declare
+  uid uuid := auth.uid();
+  owns boolean;
+begin
+  if uid is null or uid <> new.id then return new; end if;
+  if new.truco_voice is distinct from old.truco_voice and new.truco_voice is not null
+     and new.truco_voice not in ('tomas', 'julieta')
+     and not exists (select 1 from truco_items i where i.user_id = uid and i.kind = 'voices' and i.item_id = new.truco_voice) then
+    raise exception 'Esa voz no es tuya: se compra en la tienda';
+  end if;
+  if (new.truco_collection ->> 'mesas') is distinct from (old.truco_collection ->> 'mesas')
+     and coalesce(new.truco_collection ->> 'mesas', 'random') not in ('random', 'clasica', 'bar')
+     and not exists (select 1 from truco_items i where i.user_id = uid and i.kind = 'mesas' and i.item_id = new.truco_collection ->> 'mesas') then
+    raise exception 'Esa mesa no es tuya: se compra en la tienda';
+  end if;
+  if (new.truco_collection ->> 'decks') is distinct from (old.truco_collection ->> 'decks')
+     and coalesce(new.truco_collection ->> 'decks', 'random') not in ('random', 'clasica')
+     and not exists (select 1 from truco_items i where i.user_id = uid and i.kind = 'decks' and i.item_id = new.truco_collection ->> 'decks') then
+    raise exception 'Esa baraja no es tuya: se compra en la tienda';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists truco_profile_choices_guard on public.profiles;
+create trigger truco_profile_choices_guard
+before update of truco_voice, truco_collection on public.profiles
+for each row execute function public.truco_profile_choices_guard();
+
+-- Los jugadores de la casa sortean entre todo: lo de regalo (2 mesas) + todo lo de la tienda
+create or replace function public.truco_bots_shuffle_looks()
+returns integer
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+declare
+  mesas text[] := array['clasica', 'bar']
+    || coalesce((select array_agg(item_id) from truco_shop where kind = 'mesas' and active), '{}');
+  decks text[] := array['clasica']
+    || coalesce((select array_agg(item_id) from truco_shop where kind = 'decks' and active), '{}');
+  n integer;
+begin
+  update profiles p
+  set truco_collection = coalesce(p.truco_collection, '{}'::jsonb) || jsonb_build_object(
+    'mesas', mesas[1 + floor(random() * array_length(mesas, 1))::int],
+    'decks', decks[1 + floor(random() * array_length(decks, 1))::int]
+  )
+  where p.id in (select user_id from truco_bots);
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+revoke all on function public.truco_bots_shuffle_looks() from public, anon, authenticated;

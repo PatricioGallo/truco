@@ -156,6 +156,14 @@ export async function friendCount(id) {
 }
 // ---------- Trucoins (modo de prueba: sin tope ni controles) ----------
 const SHOP = [
+  { kind: 'voices', item_id: 'martin', price: 500 },
+  { kind: 'voices', item_id: 'denis', price: 500 },
+  { kind: 'voices', item_id: 'melani', price: 500 },
+  { kind: 'mesas', item_id: 'bodegon', price: 400 },
+  { kind: 'mesas', item_id: 'poker', price: 400 },
+  { kind: 'mesas', item_id: 'campo', price: 400 },
+  { kind: 'mesas', item_id: 'cafe', price: 400 },
+  { kind: 'mesas', item_id: 'club', price: 400 },
   { kind: 'mesas', item_id: 'medianoche', price: 600 },
   { kind: 'mesas', item_id: 'tango', price: 600 },
   { kind: 'mesas', item_id: 'playa', price: 600 },

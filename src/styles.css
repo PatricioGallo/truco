@@ -1021,6 +1021,7 @@ html:has(.screen-game), body:has(.screen-game) { overflow: hidden; }
 .boost-active > span:last-child { display: flex; flex-direction: column; }
 .col-qty { position: absolute; top: 6px; right: 6px; padding: 1px 7px; border-radius: 999px; font-size: 0.7rem; font-weight: 800; background: var(--brass-2); color: var(--ink); }
 .coin-mult { padding: 1px 8px; border-radius: 999px; background: #6a2fb8; color: #fff; font-weight: 800; font-size: 0.8rem; }
+.shop-listen { font-size: 0.8rem; font-weight: 800; color: var(--brass-2); }
 /* Confirmación de compra */
 .buy-dialog { align-items: center; text-align: center; gap: 12px; }
 .buy-dialog h2 { margin: 0; }

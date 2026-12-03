@@ -14,6 +14,8 @@ export const VOICE_IDS = VOICES.map(([id]) => id)
 const isVoice = (v) => VOICE_IDS.includes(v)
 const MALE = ['tomas', 'martin', 'denis']
 const FEMALE = ['julieta', 'melani']
+/** Las voces de regalo (las demás se compran en la tienda): una de hombre y una de mujer. */
+export const DEFAULT_VOICES = ['tomas', 'julieta']
 const pick = (list) => list[Math.floor(Math.random() * list.length)]
 const BASE = `${import.meta.env.BASE_URL}voces/`
 const KEY = 'truco.voices'
@@ -60,7 +62,7 @@ export function voiceOf(profile, fallbackId = profile?.id, salt = null) {
 function hashVoice(key) {
   let h = 0
   for (const ch of String(key)) h = (h * 31 + ch.charCodeAt(0)) | 0
-  return VOICE_IDS[Math.abs(h) % VOICE_IDS.length]
+  return DEFAULT_VOICES[Math.abs(h) % DEFAULT_VOICES.length] // sin elegir o "aleatoria": entre las de regalo
 }
 
 /** Voces para la compu, en orden al azar (se guarda en la partida para que no cambien). */
@@ -83,7 +85,7 @@ export const SEX_OPTIONS = [
 ]
 /** Si eligió (o le tocó al registrarse como mujer) una voz de mujer: para decirle "Ella" en la mesa. */
 export const hasFemaleVoice = (profile) => FEMALE.includes(profile?.truco_voice)
-export const voiceForSex = (sex) => pick(sex === 'mujer' ? FEMALE : sex === 'hombre' ? MALE : VOICE_IDS)
+export const voiceForSex = (sex) => (sex === 'mujer' ? 'julieta' : sex === 'hombre' ? 'tomas' : pick(DEFAULT_VOICES)) // al registrarse, una de regalo
 
 // Entre que se crea la cuenta y se carga el perfil, la voz elegida espera acá
 const PENDING_KEY = 'truco.pendingVoice'

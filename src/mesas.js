@@ -2,9 +2,10 @@
 // contra la compu se guarda en la partida; online sale del id de la sala,
 // así todos los de la mesa ven la misma.
 
-export const MESAS = ['clasica', 'bodegon', 'bar', 'poker', 'campo', 'cafe', 'club']
+/** Mesas de regalo (las tiene todo el mundo). */
+export const MESAS = ['clasica', 'bar']
 /** Mesas que se compran en la tienda (no salen al azar para quien no las tiene). */
-export const MESAS_TIENDA = ['medianoche', 'tango', 'playa']
+export const MESAS_TIENDA = ['bodegon', 'poker', 'campo', 'cafe', 'club', 'medianoche', 'tango', 'playa']
 
 /** Mesas de superficie clara: los textos sobre el paño van más oscuros. */
 export const MESAS_CLARAS = ['bodegon', 'cafe', 'playa']
