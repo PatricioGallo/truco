@@ -2077,3 +2077,18 @@ grant execute on function public.truco_admin_gift_history(integer) to authentica
 -- Antes cualquiera podía leer todos los perfiles con la clave pública (sin iniciar sesión).
 -- La app los lee siempre con sesión y las funciones del servidor usan su propia clave.
 alter policy "perfiles visibles" on public.profiles to authenticated;
+
+-- ---------- Avatares: solo de nuestro almacenamiento o de Google ----------
+-- Evita que alguien ponga de foto un link propio (para ver la IP de quien mira, o una imagen ofensiva).
+alter table public.profiles add constraint profiles_avatar_url_check check (
+  avatar_url is null
+  or avatar_url ~ '^https://piuqvrtqooqppcurueid\.supabase\.co/storage/v1/object/public/avatars/'
+  or avatar_url ~ '^https://lh[0-9]\.googleusercontent\.com/'
+);
+-- Solo imágenes, hasta 30 MB
+update storage.buckets set file_size_limit = 31457280, allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'] where id = 'avatars';
+-- search_path fijo (aviso de seguridad de Supabase)
+alter function public.account_emails_guard() set search_path = public;
+alter function public.truco_ladder_prize(text) set search_path = public;
+alter function public.truco_ladder_rival_at(integer) set search_path = public;
+alter function public.truco_consumable_info(text) set search_path = public;
