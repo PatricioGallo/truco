@@ -20,6 +20,7 @@ import Collection from './components/Collection.jsx'
 import Shop from './components/Shop.jsx'
 import { setMyCollection } from './collection.js'
 import { CoinResult, CoinBalance } from './components/Coins.jsx'
+import { useNewItems } from './newItems.js'
 import OnlineHome from './components/OnlineHome.jsx'
 import { RankingScreen, LevelPanel, HomeRanking } from './components/Ranking.jsx'
 import PlayerProfile, { PlayerHeader, StatsGrid, usePlayerStats, ProfileExtras } from './components/PlayerProfile.jsx'
@@ -533,6 +534,7 @@ function Home({ profile, friends, rooms, local, onCpu, onCollection, onShop, onO
     return p ? displayName(p) : 'Un amigo'
   }
   const localOn = local.match && local.match.winner === null
+  const newItems = useNewItems().length // compras que todavía no viste en la colección
   const onlineSub = playing
     ? `${playing} ${playing === 1 ? 'partida' : 'partidas'} en curso`
     : friends.incoming.length
@@ -648,7 +650,10 @@ function Home({ profile, friends, rooms, local, onCpu, onCollection, onShop, onO
             <Icon name="chest" size={32} strokeWidth={1.6} />
           </span>
           <span className="category-text">
-            <span className="mode-title">Colección</span>
+            <span className="mode-title">
+              Colección
+              {newItems > 0 && <span className="badge">{newItems}</span>}
+            </span>
             <span className="mode-sub">Tus voces, barajas, mesas y más</span>
           </span>
           <span className="category-arrow" aria-hidden="true">›</span>

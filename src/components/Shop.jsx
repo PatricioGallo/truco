@@ -5,6 +5,7 @@ import Icon from './Icon.jsx'
 import { Preview } from './Collection.jsx'
 import { CATEGORIES, setMyCollection } from '../collection.js'
 import { CoinBalance, CoinIcon, useBalance, setBalance } from './Coins.jsx'
+import { addNew } from '../newItems.js'
 
 /** "Termina en 5 h 20 min" (se actualiza cada minuto). */
 function useCountdown(endsAt) {
@@ -75,6 +76,7 @@ export default function Shop({ profile, onBack, onCollection }) {
     try {
       const r = await api.buyItem(s.kind, s.item_id)
       setBalance(r.balance)
+      addNew(s.kind, s.item_id) // aparece como "Nuevo" en tu colección
       setBuying(null)
       setMsg({
         ok: true,
@@ -132,7 +134,8 @@ export default function Shop({ profile, onBack, onCollection }) {
         <CoinBalance />
       </div>
       <p className="muted small shop-intro">
-        Las trucoins se ganan jugando: contra la máquina (más difícil, más monedas) y online (las públicas pagan más). Lo que compres queda en tu{' '}
+        Las trucoins se ganan jugando: contra la máquina (más difícil, más monedas) y online (las públicas pagan más). Lo que compres queda
+        en tu{' '}
         <button className="link-btn" onClick={onCollection}>
           colección
         </button>

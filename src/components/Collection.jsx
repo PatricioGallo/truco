@@ -8,11 +8,12 @@ import { MESAS_CLARAS } from '../mesas.js'
 import { speak, voiceOf } from '../voices.js'
 import { CATEGORIES, RANDOM, ownedItems, choiceOf, setMyCollection } from '../collection.js'
 import { CoinBalance } from './Coins.jsx'
+import { takeNew, useNewItems } from '../newItems.js'
 
 const TAB_KEY = 'truco.collectionTab'
 
 /** Consumibles: el multiplicador activo y los que tenés guardados para activar. */
-function Consumables({ cat }) {
+function Consumables({ cat, fresh = [] }) {
   const [stock, setStock] = useState(null) // { item_id: qty }
   const [boost, setBoost] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -39,7 +40,7 @@ function Consumables({ cat }) {
       setBusy(false)
     }
   }
-  const owned = cat.items.filter((it) => stock?.[it.id] > 0)
+  const owned = cat.items.filter((it) => stock?.[it.id] > 0).sort((a, b) => fresh.includes(b.id) - fresh.includes(a.id))
   const active = boost && cat.items.find((it) => it.id === boost.item_id)
   return (
     <section className="settings-block">
@@ -68,6 +69,7 @@ function Consumables({ cat }) {
           {owned.map((it) => (
             <div key={it.id} className="col-item is-shop">
               <span className="col-qty">x{stock[it.id]}</span>
+              {fresh.includes(it.id) && <span className="col-new">Nuevo</span>}
               <Preview category="consumables" id={it.id} />
               <b>{it.name}</b>
               <span className="muted small">{it.hint}</span>
@@ -155,8 +157,17 @@ export default function Collection({ profile, onProfile, onBack, onShop }) {
       .catch(() => {})
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Lo recién comprado: se marca como visto al abrir su pestaña, pero la etiqueta "Nuevo" queda mientras estés acá
+  const unseen = useNewItems()
+  const [fresh, setFresh] = useState({}) // categoría -> ids nuevos
+  useEffect(() => {
+    const ids = takeNew(tab)
+    if (ids.length) setFresh((f) => ({ ...f, [tab]: [...new Set([...(f[tab] ?? []), ...ids])] }))
+  }, [tab])
+  const freshHere = fresh[tab] ?? []
+
   const cat = CATEGORIES.find((c) => c.id === tab)
-  const owned = ownedItems(cat.id, items)
+  const owned = ownedItems(cat.id, items).sort((a, b) => freshHere.includes(b.id) - freshHere.includes(a.id))
   const total = cat.items.length
   // Qué está elegido: la voz sale de truco_voice (salvo "aleatoria"); lo demás, de truco_collection
   const chosen = (() => {
@@ -205,13 +216,14 @@ export default function Collection({ profile, onProfile, onBack, onShop }) {
           <button key={c.id} role="tab" aria-selected={tab === c.id} onClick={() => changeTab(c.id)}>
             <Icon name={c.icon} size={22} strokeWidth={1.9} />
             {c.name}
+            {unseen.some((x) => x.kind === c.id) && <span className="tab-dot" aria-label="Hay algo nuevo" />}
           </button>
         ))}
       </nav>
 
       <div className="settings-panel" role="tabpanel" key={tab}>
         {cat.consumable ? (
-          <Consumables cat={cat} />
+          <Consumables cat={cat} fresh={freshHere} />
         ) : (
           <section className="settings-block">
             <div className="col-head">
@@ -254,6 +266,7 @@ export default function Collection({ profile, onProfile, onBack, onShop }) {
                   <b>{it.name}</b>
                   {it.hint && <span className="muted small">{it.hint}</span>}
                   {chosen === it.id && <span className="col-check">En uso</span>}
+                  {freshHere.includes(it.id) && <span className="col-new">Nuevo</span>}
                 </button>
               ))}
             </div>
