@@ -1,5 +1,6 @@
 // Tienda: lo que se compra con trucoins, por secciones, con la oferta del día arriba.
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import * as api from '@api'
 import Icon from './Icon.jsx'
 import { Preview } from './Collection.jsx'
@@ -31,11 +32,92 @@ function Price({ price, offer }) {
   )
 }
 
+/** Confirmación de compra: qué comprás, cuánto cuesta y cómo te queda el saldo. Después, el "¡Listo!". */
+function BuyDialog({ s, item, category, cost, balance, busy, error, done, onConfirm, onClose, onCollection }) {
+  const after = balance === null ? null : balance - cost
+  return createPortal(
+    <div className="sheet-backdrop" onClick={busy ? undefined : onClose}>
+      <div
+        className="sheet buy-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="buy-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <span className={`buy-preview shop-${s.kind}`}>
+          <Preview category={s.kind} id={s.item_id} />
+        </span>
+        {done ? (
+          <>
+            <h2 id="buy-title">¡Listo!</h2>
+            <p className="buy-text">
+              <b>{item.name}</b>{' '}
+              {s.kind === 'consumables' ? 'ya está guardado: activalo desde tu colección, en Consumibles.' : 'ya está en tu colección.'}
+            </p>
+            <div className="sheet-actions">
+              <button className="btn btn-ghost" onClick={onClose}>
+                Seguir comprando
+              </button>
+              <button className="btn btn-primary" onClick={onCollection}>
+                Ver mi colección
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <h2 id="buy-title">¿Confirmás la compra?</h2>
+            <p className="buy-text">
+              Vas a comprar <b>{item.name}</b> ({category.name.toLowerCase()}).
+            </p>
+            <dl className="buy-summary">
+              <div>
+                <dt>Precio</dt>
+                <dd>
+                  {cost < s.price && <s>{s.price}</s>}
+                  <CoinIcon size={16} /> <b>{cost}</b>
+                </dd>
+              </div>
+              {balance !== null && (
+                <div>
+                  <dt>Tu saldo</dt>
+                  <dd>
+                    <CoinIcon size={16} /> {balance}
+                  </dd>
+                </div>
+              )}
+              {after !== null && (
+                <div className="buy-after">
+                  <dt>Te quedan</dt>
+                  <dd>
+                    <CoinIcon size={16} /> <b>{after}</b>
+                  </dd>
+                </div>
+              )}
+            </dl>
+            {error && <p className="form-error">{error}</p>}
+            <div className="sheet-actions">
+              <button className="btn btn-ghost" onClick={onClose} disabled={busy}>
+                Cancelar
+              </button>
+              <button className="btn btn-primary" onClick={onConfirm} disabled={busy}>
+                {busy ? 'Comprando…' : `Comprar por ${cost}`}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
 export default function Shop({ profile, onBack, onCollection }) {
   const [shop, setShop] = useState(null) // [{ kind, item_id, price, sale_price }]
   const [offer, setOffer] = useState(null) // oferta del día
   const [items, setItems] = useState([]) // lo que ya tenés
-  const [buying, setBuying] = useState(null) // `${kind}:${id}` que se está por comprar
+  const [buying, setBuying] = useState(null) // el ítem de la tienda que se está por comprar (abre la confirmación)
+  const [buyError, setBuyError] = useState('')
+  const [bought, setBought] = useState(false) // la compra salió: el cartel muestra "¡Listo!"
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null) // { ok, text }
   const balance = useBalance()
@@ -69,50 +151,41 @@ export default function Shop({ profile, onBack, onCollection }) {
   /** Lo que se paga: oferta del día, oferta puesta a mano o el precio normal. */
   const costOf = (s) => (isOffer(s.kind, s.item_id) ? offer.offer_price : (s.sale_price ?? s.price))
 
-  const buy = async (s) => {
-    const it = itemOf(s.kind, s.item_id)
-    setBusy(true)
+  const openBuy = (s) => {
+    setBuying(s)
+    setBuyError('')
+    setBought(false)
     setMsg(null)
+  }
+  const closeBuy = () => {
+    if (busy) return
+    setBuying(null)
+    setBought(false)
+  }
+  const buy = async (s) => {
+    setBusy(true)
+    setBuyError('')
     try {
       const r = await api.buyItem(s.kind, s.item_id)
       setBalance(r.balance)
       addNew(s.kind, s.item_id) // aparece como "Nuevo" en tu colección
-      setBuying(null)
-      setMsg({
-        ok: true,
-        text:
-          s.kind === 'consumables'
-            ? `¡Listo! Compraste ${it.name}. Activalo desde tu colección, en Consumibles.`
-            : `¡Listo! ${it.name} ya está en tu colección.`,
-      })
+      setBought(true)
       await Promise.all([load(), loadStock()])
     } catch (e) {
-      setMsg({ ok: false, text: e.message })
+      setBuyError(e.message)
     } finally {
       setBusy(false)
     }
   }
 
-  /** El botón de compra (con su confirmación). */
+  /** El botón de compra: abre el cartel de confirmación. */
   const BuyButton = ({ s }) => {
-    const key = `${s.kind}:${s.item_id}`
     const cost = costOf(s)
     const short = balance !== null && balance < cost
     if (owns(s.kind, s.item_id)) return <span className="shop-owned">Ya lo tenés</span>
-    if (buying === key)
-      return (
-        <span className="shop-confirm">
-          <button className="btn btn-primary btn-small" disabled={busy} onClick={() => buy(s)}>
-            {busy ? 'Comprando…' : `Sí, por ${cost}`}
-          </button>
-          <button className="btn btn-ghost btn-small" disabled={busy} onClick={() => setBuying(null)}>
-            No
-          </button>
-        </span>
-      )
     return (
       <>
-        <button className="btn btn-small shop-buy" disabled={busy || short} onClick={() => (setBuying(key), setMsg(null))}>
+        <button className="btn btn-small shop-buy" disabled={busy || short} onClick={() => openBuy(s)}>
           Comprar
         </button>
         {short && <span className="muted small">Te faltan {cost - balance}</span>}
@@ -212,6 +285,21 @@ export default function Shop({ profile, onBack, onCollection }) {
             )
           })}
         </>
+      )}
+      {buying && (
+        <BuyDialog
+          s={buying}
+          item={itemOf(buying.kind, buying.item_id)}
+          category={CATEGORIES.find((c) => c.id === buying.kind)}
+          cost={costOf(buying)}
+          balance={bought ? null : balance}
+          busy={busy}
+          error={buyError}
+          done={bought}
+          onConfirm={() => buy(buying)}
+          onClose={closeBuy}
+          onCollection={() => (setBuying(null), onCollection())}
+        />
       )}
     </main>
   )
