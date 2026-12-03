@@ -2080,7 +2080,8 @@ html { background: var(--wood); }
 .coin-history-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .coin-history-total { display: inline-flex; align-items: center; gap: 8px; }
 .coin-history-total b { font-family: 'Alfa Slab One', serif; font-weight: 400; font-size: 1.6rem; color: #8a5d12; }
-.coin-history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.coin-history-list { --row: 61px; list-style: none; margin: 0; padding: 0 4px 0 0; display: flex; flex-direction: column; flex-shrink: 0; max-height: calc(var(--row) * 6); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(138 93 18 / 0.45) transparent; }
+.coin-history-list li { min-height: var(--row); box-sizing: border-box; flex-shrink: 0; }
 .coin-history-list li { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px solid rgb(0 0 0 / 0.08); }
 .coin-history-list li:last-child { border-bottom: 0; }
 .coin-history-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
