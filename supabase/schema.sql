@@ -269,6 +269,7 @@ as $$
 declare
   r jsonb;
 begin
+  if not p_public then return; end if; -- las mesas privadas no dan trucoins (ni ranking)
   for r in select * from jsonb_array_elements(p_rows) loop
     insert into truco_rating_log (room_id, user_id, delta, points_after, level_after)
     values (p_room, (r ->> 'user_id')::uuid, (r ->> 'delta')::int, (r ->> 'points')::int, (r ->> 'level')::int)
@@ -1611,7 +1612,7 @@ grant execute on function public.truco_award(text, text, integer, text) to authe
 /**
  * Online: al terminar la partida, el servidor reparte las trucoins (una sola vez por sala).
  * p_rows: [{ user_id, won }] solo de quienes la terminaron (sin los que abandonaron).
- * Pública mano a mano: 12 ganando / 3 perdiendo · pública de a 4: 10 / 3 · privada: 4 / 1. Sin tope diario.
+ * Solo mesas públicas: mano a mano 12 ganando / 3 perdiendo · de a 4: 10 / 3. Sin tope diario. Las privadas no dan nada.
  */
 create or replace function public.truco_award_online(p_room uuid, p_rows jsonb, p_public boolean, p_players integer)
 returns void
@@ -1631,11 +1632,7 @@ begin
     if exists (select 1 from truco_coin_log l where l.user_id = uid and l.ref = p_room::text and l.reason in ('online', 'online-perdida')) then
       continue;
     end if;
-    base := case
-      when p_public and won then case when p_players = 4 then 10 else 12 end
-      when p_public then 3
-      when won then 4
-      else 1 end;
+    base := case when won then case when p_players = 4 then 10 else 12 end else 3 end;
     perform truco_credit(uid, base, case when won then 'online' else 'online-perdida' end, p_room::text, null, 'online', won); -- online no tiene tope
   end loop;
 end;

@@ -161,17 +161,17 @@ async function save(room: any, prev: number | null, extraViews: { user_id: strin
   await syncLobby(room)
   if (room.status === 'playing') await notifyTurn(room)
   if (room.status === 'finished' && room.visibility === 'public') await applyRanking(room)
-  if (room.status === 'finished') await awardOnline(room)
+  if (room.status === 'finished' && room.visibility === 'public') await awardOnline(room) // las privadas no dan trucoins
 }
 
 /**
- * Trucoins al terminar una partida online (las calcula la base, una sola vez por sala):
+ * Trucoins al terminar una partida online pública (las calcula la base, una sola vez por sala):
  * ganan los del equipo ganador, y algo menos los que perdieron. Los que abandonaron, nada.
  */
 async function awardOnline(room: any) {
   try {
     const winner = room.match?.winner
-    if (room.fake || winner === null || winner === undefined) return
+    if (room.fake || room.visibility !== 'public' || winner === null || winner === undefined) return
     const rows = room.seats
       .map((s: any, i: number) => (s.type === 'user' && !s.bot && !s.left ? { user_id: s.userId, won: i % 2 === winner } : null))
       .filter(Boolean)
