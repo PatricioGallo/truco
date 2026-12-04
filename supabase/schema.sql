@@ -2313,3 +2313,67 @@ begin
 end;
 $$;
 grant execute on function public.truco_admin_gift_history(integer) to authenticated;
+
+-- ================= Consumibles: uno por día =================
+-- Se puede comprar un solo consumible por día (hora de Argentina). Los regalos no cuentan.
+create or replace function public.truco_consumable_bought_today()
+returns boolean
+language sql
+stable
+security definer
+set search_path to 'public'
+as $$
+  select exists (
+    select 1 from truco_coin_log l
+    where l.user_id = auth.uid() and l.reason = 'compra' and l.ref like 'consumables:%'
+      and (l.created_at at time zone 'America/Argentina/Buenos_Aires')::date = (now() at time zone 'America/Argentina/Buenos_Aires')::date
+  );
+$$;
+revoke all on function public.truco_consumable_bought_today() from public, anon;
+grant execute on function public.truco_consumable_bought_today() to authenticated;
+
+create or replace function public.truco_buy(p_kind text, p_item text)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+declare
+  uid uuid := auth.uid();
+  cost integer;
+  offer jsonb;
+  bal integer;
+begin
+  if uid is null then raise exception 'Tenés que iniciar sesión'; end if;
+  select coalesce(s.sale_price, s.price) into cost from truco_shop s where s.kind = p_kind and s.item_id = p_item and s.active;
+  if cost is null then raise exception 'Ese ítem no está a la venta'; end if;
+  -- De a una compra por persona (dos toques seguidos no pasan los dos)
+  perform 1 from truco_wallets w where w.user_id = uid for update;
+  if p_kind = 'consumables' and truco_consumable_bought_today() then
+    raise exception 'Ya compraste un consumible hoy: mañana podés comprar otro';
+  end if;
+  if p_kind <> 'consumables' then
+    if exists (select 1 from truco_items i where i.user_id = uid and i.kind = p_kind and i.item_id = p_item) then
+      raise exception 'Ya lo tenés en tu colección';
+    end if;
+    offer := truco_daily_offer();
+    if offer is not null and offer ->> 'kind' = p_kind and offer ->> 'item_id' = p_item then
+      cost := least(cost, (offer ->> 'offer_price')::integer);
+    end if;
+  end if;
+  update truco_wallets w set balance = w.balance - cost, updated_at = now()
+  where w.user_id = uid and w.balance >= cost
+  returning w.balance into bal;
+  if bal is null then raise exception 'No te alcanzan las trucoins'; end if;
+  if p_kind = 'consumables' then
+    insert into truco_consumables (user_id, item_id, qty) values (uid, p_item, 1)
+    on conflict (user_id, item_id) do update set qty = truco_consumables.qty + 1;
+  else
+    insert into truco_items (user_id, kind, item_id, source) values (uid, p_kind, p_item, 'tienda');
+  end if;
+  insert into truco_coin_log (user_id, amount, base, reason, ref, capped) values (uid, -cost, -cost, 'compra', p_kind || ':' || p_item, false);
+  return jsonb_build_object('balance', bal, 'paid', cost);
+end;
+$$;
+revoke all on function public.truco_buy(text, text) from public, anon;
+grant execute on function public.truco_buy(text, text) to authenticated;

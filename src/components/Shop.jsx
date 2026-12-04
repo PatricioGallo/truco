@@ -144,6 +144,13 @@ export default function Shop({ profile, onBack, onCollection }) {
       .myConsumables()
       .then((rows) => setStock(Object.fromEntries(rows.map((r) => [r.item_id, r.qty]))))
       .catch(() => {})
+  const [boughtToday, setBoughtToday] = useState(false) // un consumible por día
+  useEffect(() => {
+    api
+      .consumableBoughtToday?.()
+      .then(setBoughtToday)
+      .catch(() => {})
+  }, [])
   useEffect(() => {
     loadStock()
   }, [])
@@ -170,6 +177,7 @@ export default function Shop({ profile, onBack, onCollection }) {
       const r = await api.buyItem(s.kind, s.item_id)
       setBalance(r.balance)
       addNew(profile.id, s.kind, s.item_id) // aparece como "Nuevo" en tu colección
+      if (s.kind === 'consumables') setBoughtToday(true)
       setBought(true)
       await Promise.all([load(), loadStock()])
     } catch (e) {
@@ -184,6 +192,7 @@ export default function Shop({ profile, onBack, onCollection }) {
     const cost = costOf(s)
     const short = balance !== null && balance < cost
     if (owns(s.kind, s.item_id)) return <span className="shop-owned">Ya lo tenés</span>
+    if (s.kind === 'consumables' && boughtToday) return <span className="shop-owned">Mañana podés comprar otro</span>
     return (
       <>
         <button className="btn btn-small shop-buy" disabled={busy || short} onClick={() => openBuy(s)}>
@@ -257,6 +266,9 @@ export default function Shop({ profile, onBack, onCollection }) {
                   </h3>
                   {list.length > 0 && <span className="muted small">{list.length} a la venta</span>}
                 </div>
+                {cat.id === 'consumables' && list.length > 0 && (
+                  <p className="muted small">{boughtToday ? 'Ya compraste el consumible de hoy: mañana podés comprar otro.' : 'Podés comprar uno por día.'}</p>
+                )}
                 {list.length === 0 ? (
                   <p className="col-soon">
                     <Icon name="flame" size={18} strokeWidth={2} /> Todavía no hay {cat.name.toLowerCase()} a la venta. ¡Muy pronto!

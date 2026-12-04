@@ -225,6 +225,7 @@ export async function dailyOffer() {
 }
 export async function buyItem(kind, itemId) {
   const d = db()
+  if (kind === 'consumables' && (await consumableBoughtToday())) throw new Error('Ya compraste un consumible hoy: mañana podés comprar otro')
   const item = SHOP.find((x) => x.kind === kind && x.item_id === itemId)
   const offer = await dailyOffer()
   const cost = offer.kind === kind && offer.item_id === itemId ? offer.offer_price : item.price
@@ -864,4 +865,8 @@ export async function myInvites() {
   return (d.invites ?? [])
     .filter((i) => i.inviter === session())
     .map((i) => ({ ...d.profiles?.[i.invitee], user_id: i.invitee, created_at: i.created_at, paid_at: i.paid_at }))
+}
+const todayAR = (iso) => new Date(iso ?? Date.now()).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })
+export async function consumableBoughtToday() {
+  return (db().coinHistory ?? []).some((l) => l.reason === 'compra' && String(l.ref).startsWith('consumables:') && todayAR(l.created_at) === todayAR())
 }

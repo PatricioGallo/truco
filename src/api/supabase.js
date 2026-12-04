@@ -578,3 +578,5 @@ export async function adminBotIds() {
 export const claimInvite = async (username) => check(await sb.rpc('truco_invite_claim', { p_username: username }))
 /** Los amigos que se sumaron con mi link: [{ user_id, username, first_name, last_name, avatar_url, created_at, paid_at }]. */
 export const myInvites = async () => check(await sb.rpc('truco_my_invites')) ?? []
+/** ¿Ya compré un consumible hoy? (uno por día, hora de Argentina) */
+export const consumableBoughtToday = async () => Boolean(check(await sb.rpc('truco_consumable_bought_today')))
