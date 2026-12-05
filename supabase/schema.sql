@@ -2410,3 +2410,8 @@ create trigger truco_level_rewards after insert or update of points on public.tr
 insert into public.truco_items (user_id, kind, item_id, source)
 select r.user_id, 'decks', 'ancho', 'nivel 14' from public.truco_ratings r where r.points >= 19362
 on conflict do nothing;
+
+-- ================= Tres diálogos nuevos =================
+insert into public.truco_shop (kind, item_id, price) values
+  ('dialogs', 'fileteado', 300), ('dialogs', 'pizarra', 300), ('dialogs', 'trapo', 300)
+on conflict (kind, item_id) do update set price = excluded.price, active = true;

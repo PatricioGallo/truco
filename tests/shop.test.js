@@ -37,3 +37,16 @@ test('cada baraja tiene su dorso y, si se compra, su precio', () => {
     assert.match(mock, new RegExp(`kind: 'decks', item_id: '${d.id}'`), `precio de ${d.id} en el modo de prueba`)
   }
 })
+
+test('cada diálogo tiene su estilo y, si se compra, su precio', () => {
+  const dlgSrc = col.slice(col.indexOf('export const DIALOGS'))
+  const ids = [...dlgSrc.slice(0, dlgSrc.indexOf('\n]')).matchAll(/id: '([^']+)'/g)].map((m) => m[1])
+  assert.ok(ids.length >= 7)
+  for (const id of ids) {
+    assert.ok(css.includes(`.bubble.dlg-${id}`), `globito de ${id}`)
+    assert.ok(css.includes(`.chat-bubble.dlg-${id}`), `chat de ${id}`)
+    if (id === 'navidad') continue
+    assert.match(sql, new RegExp(`\\('dialogs', '${id}', \\d+\\)`), `precio de ${id} en la base`)
+    assert.match(mock, new RegExp(`kind: 'dialogs', item_id: '${id}'`), `precio de ${id} en el modo de prueba`)
+  }
+})

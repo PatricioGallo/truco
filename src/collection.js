@@ -59,6 +59,9 @@ export const DIALOGS = [
   { id: 'neon', name: 'Neón', hint: 'Fucsia y cian que brillan en la oscuridad.' },
   { id: 'fuego', name: 'Fuego', hint: 'Para cantar retruco con todo.' },
   { id: 'historieta', name: 'Historieta', hint: 'Amarillo, puntitos y letras de cómic.' },
+  { id: 'fileteado', name: 'Fileteado', hint: 'Negro y oro con volutas porteñas.' },
+  { id: 'pizarra', name: 'Pizarra', hint: 'Letra de tiza, como el menú del bodegón.' },
+  { id: 'trapo', name: 'Trapo', hint: 'El de la tribuna: celeste y blanco, flameando.' },
 ]
 
 const MESA_NAMES = {
