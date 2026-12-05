@@ -357,6 +357,194 @@ function Estrella() {
   )
 }
 
+// ---------- Parrilla (tienda) ----------
+function Choripan() {
+  return (
+    <svg viewBox="0 0 120 100" className="decor decor-wide decor-tr" aria-hidden="true">
+      {/* tabla de madera */}
+      <rect x="6" y="14" width="108" height="72" rx="10" fill="#b07a43" />
+      <rect x="6" y="14" width="108" height="72" rx="10" fill="none" stroke="#7d5127" strokeWidth="3" />
+      <path d="M14 30 H106 M14 48 H106 M14 66 H106" stroke="#9a6634" strokeWidth="1.2" opacity="0.6" />
+      <circle cx="104" cy="24" r="3.5" fill="#5a3a1c" />
+      {/* pan */}
+      <rect x="18" y="34" width="84" height="32" rx="16" fill="#d99a4e" />
+      <rect x="18" y="34" width="84" height="32" rx="16" fill="none" stroke="#a86a2a" strokeWidth="2" />
+      <path d="M28 40 Q60 34 92 40" stroke="#f2c98a" strokeWidth="3" fill="none" strokeLinecap="round" />
+      {/* chorizo */}
+      <rect x="22" y="44" width="76" height="14" rx="7" fill="#9b3a22" />
+      <path d="M34 46 l4 10 M50 46 l4 10 M66 46 l4 10 M82 46 l4 10" stroke="#5e1d0d" strokeWidth="2.5" strokeLinecap="round" />
+      {/* chimichurri */}
+      <g fill="#3f7d2a">
+        <circle cx="40" cy="50" r="1.8" /><circle cx="58" cy="52" r="1.6" /><circle cx="73" cy="49" r="1.8" /><circle cx="88" cy="53" r="1.5" />
+      </g>
+      <g fill="#d1341f">
+        <circle cx="47" cy="53" r="1.3" /><circle cx="64" cy="48" r="1.2" /><circle cx="80" cy="55" r="1.3" />
+      </g>
+    </svg>
+  )
+}
+function Fernet() {
+  return (
+    <svg viewBox="0 0 100 100" className="decor decor-bl" aria-hidden="true">
+      <circle cx="50" cy="50" r="42" fill="rgb(255 255 255 / 0.18)" stroke="rgb(255 255 255 / 0.7)" strokeWidth="2.5" />
+      <circle cx="50" cy="50" r="35" fill="#2a1408" />
+      {/* espuma */}
+      <circle cx="50" cy="50" r="30" fill="#c99a6b" />
+      <circle cx="50" cy="50" r="24" fill="#e2c19b" />
+      <circle cx="42" cy="44" r="5" fill="#f3e2cc" /><circle cx="58" cy="56" r="4" fill="#f3e2cc" /><circle cx="56" cy="40" r="3" fill="#f3e2cc" />
+      {/* hielo */}
+      <rect x="30" y="54" width="12" height="12" rx="2" fill="rgb(255 255 255 / 0.55)" transform="rotate(18 36 60)" />
+      <ellipse cx="34" cy="30" rx="10" ry="4" fill="#fff" opacity="0.35" transform="rotate(-35 34 30)" />
+    </svg>
+  )
+}
+
+// ---------- Quincho de verano (tienda) ----------
+function Sandia() {
+  return (
+    <svg viewBox="0 0 110 100" className="decor decor-tr" aria-hidden="true">
+      <g transform="rotate(-8 55 50)">
+        <path d="M8 34 A47 47 0 0 0 102 34 Z" fill="#2e7d32" />
+        <path d="M13 34 A42 42 0 0 0 97 34 Z" fill="#c8f0a8" />
+        <path d="M17 34 A38 38 0 0 0 93 34 Z" fill="#ef3e4a" />
+        <g fill="#1d1d1d">
+          <ellipse cx="38" cy="46" rx="2" ry="3.4" transform="rotate(-20 38 46)" /><ellipse cx="55" cy="56" rx="2" ry="3.4" />
+          <ellipse cx="72" cy="46" rx="2" ry="3.4" transform="rotate(20 72 46)" /><ellipse cx="48" cy="40" rx="1.8" ry="3" />
+          <ellipse cx="63" cy="40" rx="1.8" ry="3" /><ellipse cx="55" cy="66" rx="1.8" ry="3" />
+        </g>
+      </g>
+    </svg>
+  )
+}
+function Pileta() {
+  return (
+    <svg viewBox="0 0 140 100" className="decor decor-wide decor-bl decor-flat" aria-hidden="true">
+      <rect x="6" y="10" width="128" height="84" rx="14" fill="#e9eef0" />
+      <rect x="14" y="18" width="112" height="68" rx="9" fill="#2bb3d6" />
+      <path d="M22 36 q8 -5 16 0 t16 0 t16 0 t16 0 t16 0 t16 0" stroke="#bff0fb" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+      <path d="M22 56 q8 -5 16 0 t16 0 t16 0 t16 0 t16 0 t16 0" stroke="#8fe2f5" strokeWidth="2" fill="none" strokeLinecap="round" />
+      <path d="M30 74 q8 -5 16 0 t16 0 t16 0 t16 0 t16 0" stroke="#bff0fb" strokeWidth="2" fill="none" strokeLinecap="round" />
+      {/* escalera */}
+      <g stroke="#b9c3c8" strokeWidth="3.5" strokeLinecap="round" fill="none">
+        <path d="M100 4 V30 M114 4 V30" />
+        <path d="M100 14 H114 M100 24 H114" strokeWidth="2.5" />
+      </g>
+      {/* flotador */}
+      <circle cx="52" cy="58" r="13" fill="none" stroke="#ff6b3d" strokeWidth="8" />
+      <circle cx="52" cy="58" r="13" fill="none" stroke="#fff" strokeWidth="8" strokeDasharray="10.2 10.2" />
+    </svg>
+  )
+}
+
+// ---------- Tribuna (tienda) ----------
+function Bombo() {
+  return (
+    <svg viewBox="0 0 100 100" className="decor decor-tr" aria-hidden="true">
+      <circle cx="50" cy="50" r="44" fill="#1e3f8a" />
+      <circle cx="50" cy="50" r="44" fill="none" stroke="#f2c230" strokeWidth="5" />
+      <circle cx="50" cy="50" r="37" fill="#f4ecdc" />
+      <circle cx="50" cy="50" r="37" fill="none" stroke="#d8ccb2" strokeWidth="2" />
+      <g stroke="#c9b48a" strokeWidth="1.5">
+        <path d="M50 6 L50 13 M50 87 L50 94 M6 50 L13 50 M87 50 L94 50 M19 19 L24 24 M76 76 L81 81 M81 19 L76 24 M19 81 L24 76" />
+      </g>
+      {/* palo */}
+      <g transform="rotate(35 50 50)">
+        <rect x="46" y="12" width="8" height="58" rx="4" fill="#8a5a2b" />
+        <circle cx="50" cy="12" r="10" fill="#e8e2d4" stroke="#b5aa94" strokeWidth="2" />
+      </g>
+    </svg>
+  )
+}
+function VasoCancha() {
+  return (
+    <svg viewBox="0 0 100 100" className="decor decor-sm decor-bl" aria-hidden="true">
+      <circle cx="50" cy="50" r="40" fill="#fff" stroke="#d0d6da" strokeWidth="3" />
+      <circle cx="50" cy="50" r="33" fill="#7a3d12" />
+      <circle cx="50" cy="50" r="33" fill="none" stroke="#e03131" strokeWidth="5" strokeDasharray="12 8" />
+      <ellipse cx="38" cy="38" rx="9" ry="4" fill="#fff" opacity="0.35" transform="rotate(-35 38 38)" />
+      {/* sorbete */}
+      <rect x="54" y="8" width="5" height="40" rx="2.5" fill="#f2c230" transform="rotate(25 56 28)" />
+    </svg>
+  )
+}
+const PAPELITOS = Array.from({ length: 26 }, (_, i) => {
+  const r = (k) => ((Math.sin(i * 97.13 + k * 13.7) + 1) / 2)
+  return { x: 4 + r(1) * 92, y: 4 + r(2) * 92, a: Math.round(r(3) * 180), c: ['#fff', '#7cc6f0', '#fff', '#f2c230'][i % 4] }
+})
+function Papelitos() {
+  return (
+    <svg className="decor-papelitos" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      {PAPELITOS.map((p, i) => (
+        <rect key={i} x={p.x} y={p.y} width="2.6" height="1.6" fill={p.c} transform={`rotate(${p.a} ${p.x} ${p.y})`} opacity="0.85" />
+      ))}
+    </svg>
+  )
+}
+
+// ---------- Fileteado (tienda) ----------
+function Voluta({ className }) {
+  return (
+    <svg viewBox="0 0 120 120" className={`decor decor-flat ${className}`} aria-hidden="true">
+      <path d="M6 6 C 46 6, 76 26, 82 58 C 88 90, 62 106, 46 94 C 32 83, 42 64, 58 70" fill="none" stroke="#c8202f" strokeWidth="11" strokeLinecap="round" />
+      <path d="M6 6 C 46 6, 76 26, 82 58 C 88 90, 62 106, 46 94 C 32 83, 42 64, 58 70" fill="none" stroke="#ffd9a0" strokeWidth="2" strokeLinecap="round" />
+      <path d="M6 24 C 32 28, 50 46, 50 68" fill="none" stroke="#1f8a4c" strokeWidth="7" strokeLinecap="round" />
+      <path d="M6 24 C 32 28, 50 46, 50 68" fill="none" stroke="#c9f2b4" strokeWidth="1.4" strokeLinecap="round" />
+      <path d="M24 6 C 28 4, 36 12, 34 20 C 26 20, 20 12, 24 6 Z" fill="#2c66c9" stroke="#cfe0ff" strokeWidth="1.2" />
+      <path d="M92 46 C 106 36, 118 44, 114 56 C 104 60, 94 56, 92 46 Z" fill="#1f8a4c" stroke="#c9f2b4" strokeWidth="1.2" />
+      <path d="M80 106 C 86 118, 78 128, 68 124 C 66 114, 72 106, 80 106 Z" fill="#2c66c9" stroke="#cfe0ff" strokeWidth="1.2" />
+      <circle cx="58" cy="70" r="5" fill="#e2b23a" />
+    </svg>
+  )
+}
+
+// ---------- La oficina (tienda) ----------
+function Notebook() {
+  return (
+    <svg viewBox="0 0 130 100" className="decor decor-wide decor-tr" aria-hidden="true">
+      <rect x="8" y="8" width="114" height="76" rx="7" fill="#c3c8cf" />
+      <rect x="8" y="8" width="114" height="76" rx="7" fill="none" stroke="#8d949c" strokeWidth="2" />
+      <rect x="15" y="14" width="100" height="64" rx="3" fill="#fff" />
+      {/* planilla */}
+      <rect x="15" y="14" width="100" height="9" fill="#1e7a45" />
+      <g stroke="#cfd6db" strokeWidth="1">
+        <path d="M15 32 H115 M15 41 H115 M15 50 H115 M15 59 H115 M15 68 H115" />
+        <path d="M38 23 V78 M62 23 V78 M88 23 V78" />
+      </g>
+      <g fill="#9aa4ad">
+        <rect x="19" y="26" width="14" height="3" /><rect x="42" y="35" width="15" height="3" /><rect x="66" y="44" width="17" height="3" />
+        <rect x="92" y="53" width="18" height="3" /><rect x="19" y="62" width="12" height="3" /><rect x="66" y="71" width="14" height="3" />
+      </g>
+      <rect x="0" y="84" width="130" height="10" rx="4" fill="#9ca3ab" />
+      <rect x="52" y="84" width="26" height="4" rx="2" fill="#7c838b" />
+    </svg>
+  )
+}
+function Taza() {
+  return (
+    <svg viewBox="0 0 100 100" className="decor decor-bl" aria-hidden="true">
+      <rect x="74" y="40" width="20" height="20" rx="10" fill="none" stroke="#f4f4f2" strokeWidth="7" />
+      <circle cx="48" cy="50" r="36" fill="#f4f4f2" stroke="#d6d6d2" strokeWidth="2" />
+      <circle cx="48" cy="50" r="28" fill="#4a2a17" />
+      <circle cx="48" cy="50" r="22" fill="#6b3d20" />
+      <ellipse cx="38" cy="40" rx="8" ry="3.5" fill="#fff" opacity="0.3" transform="rotate(-35 38 40)" />
+    </svg>
+  )
+}
+function PostIt() {
+  return (
+    <svg viewBox="0 0 100 100" className="decor decor-br decor-postit" aria-hidden="true">
+      <path d="M8 8 H92 V78 L78 92 H8 Z" fill="#ffe66d" />
+      <path d="M92 78 L78 78 L78 92 Z" fill="#e6c94a" />
+      <g fontFamily="'Bricolage Grotesque', sans-serif" fontWeight="700" fontSize="11.5" fill="#3a3220">
+        <text x="16" y="28">Si viene</text>
+        <text x="16" y="44">el jefe,</text>
+        <text x="16" y="60">cambiá de</text>
+        <text x="16" y="76">pestaña</text>
+      </g>
+    </svg>
+  )
+}
+
 export default function MesaDecor({ mesa }) {
   switch (mesa) {
     case 'bodegon':
@@ -425,6 +613,46 @@ export default function MesaDecor({ mesa }) {
           <div className="playa-toalla" />
           <Sombrilla />
           <Estrella />
+        </div>
+      )
+    case 'parrilla':
+      return (
+        <div className="felt-decor">
+          <div className="parrilla-repasador" />
+          <Choripan />
+          <Fernet />
+        </div>
+      )
+    case 'quincho':
+      return (
+        <div className="felt-decor">
+          <Sandia />
+          <Pileta />
+        </div>
+      )
+    case 'tribuna':
+      return (
+        <div className="felt-decor">
+          <div className="tribuna-lineas" />
+          <Papelitos />
+          <Bombo />
+          <VasoCancha />
+        </div>
+      )
+    case 'fileteado':
+      return (
+        <div className="felt-decor">
+          <div className="filete-borde" />
+          <Voluta className="voluta-tl" />
+          <Voluta className="voluta-br" />
+        </div>
+      )
+    case 'oficina':
+      return (
+        <div className="felt-decor">
+          <Notebook />
+          <Taza />
+          <PostIt />
         </div>
       )
     default:

@@ -2377,3 +2377,36 @@ end;
 $$;
 revoke all on function public.truco_buy(text, text) from public, anon;
 grant execute on function public.truco_buy(text, text) to authenticated;
+
+-- ================= Tienda: 5 mesas y 6 barajas nuevas =================
+insert into public.truco_shop (kind, item_id, price) values
+  ('mesas', 'parrilla', 600), ('mesas', 'quincho', 400), ('mesas', 'tribuna', 600), ('mesas', 'fileteado', 600), ('mesas', 'oficina', 400),
+  ('decks', 'celeste', 1000), ('decks', 'fileteado', 1000), ('decks', 'racing', 1000),
+  ('decks', 'independiente', 1000), ('decks', 'sanlorenzo', 1000), ('decks', 'gaucho', 1000)
+on conflict (kind, item_id) do update set price = excluded.price, active = true;
+
+-- ================= Baraja "Ancho de espada": se gana al llegar al nivel 14 =================
+-- No está en la tienda. Cuando los puntos llegan al mínimo del nivel 14 (src/server/ranking.js: LEVEL_MIN[13]),
+-- queda en truco_items para siempre (aunque después baje de nivel).
+create or replace function public.truco_level_rewards()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+begin
+  if new.points >= 19362 then
+    insert into truco_items (user_id, kind, item_id, source) values (new.user_id, 'decks', 'ancho', 'nivel 14')
+    on conflict do nothing;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.truco_level_rewards() from public, anon, authenticated;
+drop trigger if exists truco_level_rewards on public.truco_ratings;
+create trigger truco_level_rewards after insert or update of points on public.truco_ratings
+  for each row execute function public.truco_level_rewards();
+-- Los que ya están en el nivel 14
+insert into public.truco_items (user_id, kind, item_id, source)
+select r.user_id, 'decks', 'ancho', 'nivel 14' from public.truco_ratings r where r.points >= 19362
+on conflict do nothing;

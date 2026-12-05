@@ -64,7 +64,7 @@ export function LevelPanel({ rating, onOpenRanking }) {
             </span>
           </>
         ) : (
-          <span className="muted small">¡Llegaste a lo más alto!</span>
+          <span className="muted small">¡Llegaste a lo más alto! Ganaste la baraja Ancho de espada.</span>
         )}
         <span className="muted small">
           {rating.games === null

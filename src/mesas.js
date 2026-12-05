@@ -5,10 +5,10 @@
 /** Mesas de regalo (las tiene todo el mundo). */
 export const MESAS = ['clasica', 'bar']
 /** Mesas que se compran en la tienda (no salen al azar para quien no las tiene). */
-export const MESAS_TIENDA = ['bodegon', 'poker', 'campo', 'cafe', 'club', 'medianoche', 'tango', 'playa']
+export const MESAS_TIENDA = ['bodegon', 'poker', 'campo', 'cafe', 'club', 'medianoche', 'tango', 'playa', 'parrilla', 'quincho', 'tribuna', 'fileteado', 'oficina']
 
 /** Mesas de superficie clara: los textos sobre el paño van más oscuros. */
-export const MESAS_CLARAS = ['bodegon', 'cafe', 'playa']
+export const MESAS_CLARAS = ['bodegon', 'cafe', 'playa', 'quincho', 'oficina']
 
 export const randomMesa = (random = Math.random) => MESAS[Math.floor(random() * MESAS.length)]
 

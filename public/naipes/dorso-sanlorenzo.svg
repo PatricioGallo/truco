@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 462" width="300" height="462">
+  <!-- Dorso "San Lorenzo": bastones azules y rojos (solo colores y franjas) -->
+  <defs>
+    <linearGradient id="azul" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b3f8f" /><stop offset="1" stop-color="#0f275e" />
+    </linearGradient>
+    <linearGradient id="rojo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9202f" /><stop offset="1" stop-color="#a3121e" />
+    </linearGradient>
+    <clipPath id="panel"><rect x="20" y="20" width="260" height="422" rx="14" /></clipPath>
+  </defs>
+  <rect width="300" height="462" rx="22" fill="#fff" />
+  <rect x="8" y="8" width="284" height="446" rx="18" fill="#0b1d47" />
+  <g clip-path="url(#panel)">
+    <rect x="20" y="20" width="260" height="422" fill="url(#azul)" />
+    <g fill="url(#rojo)">
+      <rect x="46" y="20" width="26" height="422" /><rect x="98" y="20" width="26" height="422" />
+      <rect x="150" y="20" width="26" height="422" /><rect x="202" y="20" width="26" height="422" />
+      <rect x="254" y="20" width="26" height="422" />
+    </g>
+    <path d="M110 20 Q150 70 190 20" fill="#0b1d47" />
+    <path d="M118 20 Q150 58 182 20" fill="url(#azul)" />
+  </g>
+  <rect x="20" y="20" width="260" height="422" rx="14" fill="none" stroke="#d9202f" stroke-width="4" />
+  <rect x="28" y="28" width="244" height="406" rx="10" fill="none" stroke="#fff" stroke-width="1.2" opacity="0.4" />
+</svg>

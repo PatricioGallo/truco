@@ -3,7 +3,7 @@
 // pueden abrir dos pestañas con dos usuarios y jugar entre ellos.
 import { normalizeUsername, normalizeEmail, looksLikeEmail, validateSignUp, validateEmail, resizeImage } from './shared.js'
 import * as rooms from '../server/rooms.js'
-import { rateRoom, rankingDay, rivalPairs, pairLimitSkip, pairsToCount } from '../server/ranking.js'
+import { rateRoom, rankingDay, rivalPairs, pairLimitSkip, pairsToCount, LEVEL_MIN, MAX_LEVEL } from '../server/ranking.js'
 
 export const configured = true
 const KEY = 'truco.mockdb'
@@ -167,10 +167,21 @@ const SHOP = [
   { kind: 'mesas', item_id: 'medianoche', price: 600 },
   { kind: 'mesas', item_id: 'tango', price: 600 },
   { kind: 'mesas', item_id: 'playa', price: 600 },
+  { kind: 'mesas', item_id: 'parrilla', price: 600 },
+  { kind: 'mesas', item_id: 'quincho', price: 400 },
+  { kind: 'mesas', item_id: 'tribuna', price: 600 },
+  { kind: 'mesas', item_id: 'fileteado', price: 600 },
+  { kind: 'mesas', item_id: 'oficina', price: 400 },
   { kind: 'decks', item_id: 'neon', price: 1000 },
   { kind: 'decks', item_id: 'deco', price: 1000 },
   { kind: 'decks', item_id: 'boca', price: 1000 },
   { kind: 'decks', item_id: 'river', price: 1000 },
+  { kind: 'decks', item_id: 'celeste', price: 1000 },
+  { kind: 'decks', item_id: 'fileteado', price: 1000 },
+  { kind: 'decks', item_id: 'racing', price: 1000 },
+  { kind: 'decks', item_id: 'independiente', price: 1000 },
+  { kind: 'decks', item_id: 'sanlorenzo', price: 1000 },
+  { kind: 'decks', item_id: 'gaucho', price: 1000 },
   { kind: 'dialogs', item_id: 'neon', price: 300 },
   { kind: 'dialogs', item_id: 'fuego', price: 300 },
   { kind: 'dialogs', item_id: 'historieta', price: 300 },
@@ -382,6 +393,9 @@ function persist(d, room) {
     for (const r of rows) {
       const { user_id, delta, level, ...rest } = r
       d.ratings[user_id] = { user_id, ...rest }
+      // Nivel 14: la baraja Ancho de espada (como el servidor; en el modo de prueba los ítems son de esta pestaña)
+      if (user_id === session() && r.points >= LEVEL_MIN[MAX_LEVEL - 1] && !(d.items ?? []).some((i) => i.kind === 'decks' && i.item_id === 'ancho'))
+        d.items = [...(d.items ?? []), { kind: 'decks', item_id: 'ancho', source: 'nivel' }]
       d.ratingLog[room.id][user_id] = { room_id: room.id, user_id, delta, points_after: r.points, level_after: level, created_at: new Date().toISOString() }
     }
     // Trucoins como el servidor: 12 por ganar mano a mano, 10 de a cuatro, 3 por perder; los que abandonaron, nada

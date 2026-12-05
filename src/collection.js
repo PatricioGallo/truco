@@ -21,6 +21,21 @@ export const DECKS = [
   { id: 'deco', name: 'Art déco', path: 'naipes', back: 'dorso-deco.svg', hint: 'Negro y oro, como en los salones de los años 20.' },
   { id: 'boca', name: 'Boca', path: 'naipes', back: 'dorso-boca.svg', hint: 'Azul con la franja amarilla.' },
   { id: 'river', name: 'River', path: 'naipes', back: 'dorso-river.svg', hint: 'Blanco con la banda roja.' },
+  { id: 'celeste', name: 'Celeste y blanca', path: 'naipes', back: 'dorso-celeste.svg', hint: 'Bastones celestes, sol y tres estrellas.' },
+  { id: 'fileteado', name: 'Fileteado porteño', path: 'naipes', back: 'dorso-fileteado.svg', hint: 'Volutas y flores de colores sobre negro.' },
+  { id: 'racing', name: 'Racing', path: 'naipes', back: 'dorso-racing.svg', hint: 'Bastones celestes y blancos.' },
+  { id: 'independiente', name: 'Independiente', path: 'naipes', back: 'dorso-independiente.svg', hint: 'Rojo entero con vivos blancos.' },
+  { id: 'sanlorenzo', name: 'San Lorenzo', path: 'naipes', back: 'dorso-sanlorenzo.svg', hint: 'Bastones azules y rojos.' },
+  { id: 'gaucho', name: 'Gaucho', path: 'naipes', back: 'dorso-gaucho.svg', hint: 'Cuero curtido con monedas de plata.' },
+  // No se compra: se gana al llegar al nivel 14 del ranking (la entrega el servidor)
+  {
+    id: 'ancho',
+    name: 'Ancho de espada',
+    path: 'naipes',
+    back: 'dorso-ancho.svg',
+    unlock: 'Se gana al llegar al nivel 14 del ranking.',
+    hint: 'De oro, para los que llegaron a lo más alto del ranking.',
+  },
   // Regalo de temporada: la tienen todos hasta que vence (fin del 8 de enero, hora de Argentina)
   {
     id: 'navidad',
@@ -57,6 +72,11 @@ const MESA_NAMES = {
   medianoche: 'Medianoche',
   tango: 'Tango',
   playa: 'Playa',
+  parrilla: 'Parrilla',
+  quincho: 'Quincho de verano',
+  tribuna: 'Tribuna',
+  fileteado: 'Fileteado',
+  oficina: 'La oficina',
 }
 const VOICE_HINTS = { martin: 'Voz de hombre.', denis: 'Voz de hombre.', melani: 'Voz de mujer.' }
 const MESA_HINTS = {
@@ -68,6 +88,11 @@ const MESA_HINTS = {
   medianoche: 'Terciopelo azul, luna y velas.',
   tango: 'Rojo y negro, con rosa y sombrero.',
   playa: 'Arena, sombrilla y toalla a rayas.',
+  parrilla: 'Quebracho, choripán y fernet.',
+  quincho: 'Mesa de plástico, pileta y sandía.',
+  tribuna: 'Pasto de cancha, bombo y papelitos.',
+  fileteado: 'Negro laqueado con filete porteño.',
+  oficina: 'Planillas, café y un post-it salvador.',
 }
 
 /** Categorías de la colección y sus ítems. */

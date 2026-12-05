@@ -279,6 +279,17 @@ export default function Collection({ profile, onProfile, onBack, onShop }) {
                   {freshHere.includes(it.id) && <span className="col-new">Nuevo</span>}
                 </button>
               ))}
+              {cat.items
+                .filter((it) => it.unlock && !owned.some((o) => o.id === it.id))
+                .map((it) => (
+                  <div key={it.id} className="col-item is-locked" aria-disabled="true">
+                    <Preview category={cat.id} id={it.id} />
+                    <b>{it.name}</b>
+                    <span className="col-lock">
+                      <Icon name="lock" size={13} strokeWidth={2.4} /> {it.unlock}
+                    </span>
+                  </div>
+                ))}
             </div>
 
             {cat.id === 'voices' && <p className="muted small">Tocá una voz para elegirla y escucharla.</p>}

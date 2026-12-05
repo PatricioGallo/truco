@@ -148,3 +148,10 @@ test('límite diario: el día es el de Argentina', () => {
   assert.equal(rankingDay(Date.parse('2026-12-01T02:59:00Z')), '2026-11-30')
   assert.equal(rankingDay(Date.parse('2026-12-01T03:00:00Z')), '2026-12-01')
 })
+
+test('la baraja Ancho de espada se entrega en la base con los puntos del nivel 14', async () => {
+  const { readFileSync } = await import('node:fs')
+  const sql = readFileSync(new URL('../supabase/schema.sql', import.meta.url), 'utf8')
+  const fn = sql.slice(sql.indexOf('function public.truco_level_rewards'))
+  assert.match(fn, new RegExp(`new\\.points >= ${LEVEL_MIN[LEVEL_MIN.length - 1]}\\b`))
+})
