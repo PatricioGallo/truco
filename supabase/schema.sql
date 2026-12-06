@@ -859,11 +859,16 @@ create policy "jugadores escriben en el chat de su mesa" on public.truco_chat
 -- Solo los administradores saben cuáles son.
 create table if not exists public.truco_bots (
   user_id uuid primary key references public.profiles (id) on delete cascade,
-  ai text not null default 'normal' check (ai in ('facil', 'normal', 'dificil')),
+  ai text not null default 'experto' check (ai in ('facil', 'normal', 'dificil', 'experto')),
   created_at timestamptz not null default now()
 );
 alter table public.truco_bots enable row level security;
 revoke all on public.truco_bots from anon, authenticated;
+-- Los jugadores de la casa juegan todos en experto (diciembre 2026)
+alter table public.truco_bots drop constraint if exists truco_bots_ai_check;
+alter table public.truco_bots add constraint truco_bots_ai_check check (ai in ('facil', 'normal', 'dificil', 'experto'));
+alter table public.truco_bots alter column ai set default 'experto';
+update public.truco_bots set ai = 'experto' where ai <> 'experto';
 
 -- Configuración interna del servidor (por ejemplo, la clave del trabajo programado)
 create table if not exists public.truco_config (

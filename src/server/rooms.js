@@ -5,6 +5,9 @@
 import { createMatch, deal, apply, legalActions, viewFor, teamOf } from '../engine/game.js'
 import { chooseAction } from '../engine/ai.js'
 
+/** Nivel de la compu en las mesas online (los jugadores de la casa traen el suyo de truco_bots). */
+export const CPU_LEVEL = 'experto'
+
 const clone = (x) => JSON.parse(JSON.stringify(x))
 
 /** Tiempo para cada jugada. Si se acaba, la compu juega por quien no jugó. */
@@ -181,7 +184,7 @@ export function finishRoom(prev, now = Date.now(), random = Math.random) {
     }
     const seat = room.seats.findIndex((_, i) => legalActions(m, i).length)
     if (seat === -1) break
-    room.match = apply(m, seat, chooseAction(viewFor(m, seat), seat, random, room.seats[seat].bot ?? 'normal'))
+    room.match = apply(m, seat, chooseAction(viewFor(m, seat), seat, random, room.seats[seat].bot ?? (room.seats[seat].type === 'cpu' ? CPU_LEVEL : 'normal')))
   }
   if (room.match.winner !== null) room.status = 'finished'
   delete room.houseAt
@@ -316,7 +319,9 @@ function runCpu(room, random = Math.random) {
       (s, i) => !isBot(s) && teamOf(i) === teamOf(seat) && legalActions(room.match, i).length
     )
     if (humanCan) break
-    const action = chooseAction(viewFor(room.match, seat), seat, random)
+    // La compu de la mesa juega en experto; por quien se ausentó, en normal (no es su forma de jugar)
+    const level = room.seats[seat].type === 'cpu' ? CPU_LEVEL : 'normal'
+    const action = chooseAction(viewFor(room.match, seat), seat, random, level)
     room.match = apply(room.match, seat, action)
   }
 }

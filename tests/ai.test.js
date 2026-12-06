@@ -88,3 +88,41 @@ test('niveles: el normal le gana al fácil y el difícil al normal', () => {
   assert.ok(normalVsEasy > 0.6)
   assert.ok(hardVsNormal > 0.55)
 })
+
+test('experto: parda con el 3 y se guarda el ancho de espada (mano asegurada)', () => {
+  let m = deal(createMatch({ players: 2, target: 30, flor: true }), seeded(7))
+  m.mano = 1
+  m.score = [10, 10]
+  m.hand.initial = [['1e', '3c', '4o'], ['3b', '5c', '6e']]
+  m.hand.cards = m.hand.initial.map((c) => c.slice())
+  m.hand.rounds = [{ lead: 1, plays: [], winner: null, winnerSeat: null }]
+  m.hand.turn = 1
+  m.hand.envido.done = true
+  m = apply(m, 1, { type: 'play', card: '3b' })
+  const rnd = seeded(3)
+  for (let i = 0; i < 10; i++) {
+    const a = chooseAction(viewFor(m, 0), 0, rnd, 'experto')
+    if (a.type === 'play') assert.equal(a.card, '3c')
+  }
+})
+
+test('experto: le gana seguido al normal', () => {
+  const rnd = seeded(99)
+  let wins = 0
+  const N = 40
+  for (let g = 0; g < N; g++) {
+    const swap = g % 2
+    let m = deal(createMatch({ players: 2 }), rnd)
+    while (m.winner === null) {
+      if (m.hand.finished) {
+        m = deal(m, rnd)
+        continue
+      }
+      const seat = [0, 1].find((s) => legalActions(m, s).length)
+      const level = (seat ^ swap) === 0 ? 'experto' : 'normal'
+      m = apply(m, seat, chooseAction(viewFor(m, seat), seat, rnd, level))
+    }
+    if ((m.winner ^ swap) === 0) wins++
+  }
+  assert.ok(wins >= N * 0.55, `experto ganó ${wins} de ${N}`)
+})
