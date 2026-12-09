@@ -414,6 +414,27 @@ function StatsTab() {
       </section>
 
       <section className="stat-group">
+        <h3>Página de entrada y prueba sin cuenta</h3>
+        <p className="muted small">
+          Personas que llegaron sin sesión a la página de entrada y cuántas probaron la partida contra la máquina sin
+          registrarse.
+        </p>
+        <div className="stat-grid">
+          <Tile label="Vieron la entrada hoy" value={num(s.landing_today)} hint={`${num(s.landing_month)} este mes`} />
+          <Tile label="Probaron hoy" value={num(s.demo_today)} hint={`${num(s.demo_month)} este mes`} />
+          <Tile
+            label="Probaron / vieron"
+            value={`${s.landing_month ? Math.round((100 * (s.demo_month ?? 0)) / s.landing_month) : 0}%`}
+            hint="este mes"
+          />
+          <Tile label="Partidas de prueba" value={num(s.demo_games_month)} hint={`${num(s.demo_finished_month)} terminadas, este mes`} />
+          <Tile label="Entraron o se registraron" value={num(s.landing_signed_month)} hint="de los que vieron la entrada, este mes" />
+          <Tile label="Después de probar" value={num(s.demo_signup_month)} hint="tocaron Registrarme o entraron, este mes" />
+          <Tile label="Total histórico" value={num(s.landing_total)} hint={`${num(s.demo_total)} probaron`} />
+        </div>
+      </section>
+
+      <section className="stat-group">
         <h3>Uso</h3>
         <div className="stat-grid">
           <Tile label="Horas jugadas" value={num(s.play_hours_month)} hint="este mes" />
@@ -478,6 +499,7 @@ function StatsTab() {
                 <span className="muted small">
                   {ago(v.at)} · {DEVICE_NAMES[v.device] ?? 'Otro'} · {v.minutes} min
                   {v.source ? ` · desde ${v.source}` : ''}
+                  {v.demo > 0 ? ` · probó ${v.demo === 1 ? '1 partida' : `${v.demo} partidas`} sin cuenta` : ''}
                 </span>
               </li>
             ))}

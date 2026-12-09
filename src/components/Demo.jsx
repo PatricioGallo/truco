@@ -7,6 +7,7 @@ import { DECKS, giftActive } from '../collection.js'
 import Table from './Table.jsx'
 import Icon from './Icon.jsx'
 import { useEffect, useState } from 'react'
+import { trackEvent, setPlaying } from '../visits.js'
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)]
 
@@ -41,10 +42,26 @@ export default function Demo({ onExit, onSignup }) {
     return saved && saved.winner === null ? saved : null
   })
   const local = useLocalMatch(initial, undefined, { guest: true })
+  /** Partida nueva (la cuenta para las estadísticas). */
+  const start = () => {
+    local.restart(demoOptions())
+    trackEvent('demo_start')
+  }
   // Sin partida guardada: arranca una nueva apenas se abre
   useEffect(() => {
-    if (!initial) local.restart(demoOptions())
+    if (!initial) start()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Estadísticas: terminó la partida, y "jugando ahora" mientras está en curso
+  const over = Boolean(local.match) && local.match.winner !== null
+  useEffect(() => {
+    if (over) trackEvent('demo_end')
+  }, [over])
+  useEffect(() => {
+    setPlaying(Boolean(local.match) && !over)
+    return () => setPlaying(false)
+  }, [Boolean(local.match), over]) // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!local.match) return <div className="screen screen-game" />
 
   const leave = () => {
@@ -52,6 +69,7 @@ export default function Demo({ onExit, onSignup }) {
     onExit()
   }
   const signup = () => {
+    trackEvent('demo_signup')
     local.quit()
     onSignup()
   }
@@ -70,7 +88,7 @@ export default function Demo({ onExit, onSignup }) {
         chatBubbles={local.talkBubbles}
         onAct={(a) => local.act(local.me, a)}
         onNextHand={local.nextHand}
-        onRestart={() => local.restart(demoOptions())}
+        onRestart={start}
         restartLabel="Jugar otra"
         quitLabel="Volver"
         matchExtra={<DemoEnd onSignup={signup} />}

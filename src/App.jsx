@@ -32,7 +32,7 @@ import Admin from './components/Admin.jsx'
 import Gifts from './components/Gifts.jsx'
 import { InviteSheet, InviteWelcome } from './components/Invite.jsx'
 import { INVITE_PRIZE } from './invite.js'
-import { startVisits, setPlaying } from './visits.js'
+import { startVisits, setPlaying, trackEvent } from './visits.js'
 import InstallBanner, { PushBanner } from './components/InstallBanner.jsx'
 import { refreshPush } from './pwa.js'
 import { useNotifications, Toast, Bell } from './components/Notifications.jsx'
@@ -78,6 +78,7 @@ export default function App() {
   // Estadísticas: cuenta la visita (y la vuelve a asociar cuando inicia sesión)
   useEffect(() => {
     if (user !== undefined) startVisits()
+    if (user === null) trackEvent('landing') // vio la página de entrada (sin sesión)
   }, [user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {

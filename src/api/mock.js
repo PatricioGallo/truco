@@ -664,6 +664,7 @@ export async function onlineCoins(roomId, myId) {
 // ---------- Visitas y administración (modo de prueba: datos inventados) ----------
 export async function trackVisit() {}
 export async function heartbeat() {}
+export async function trackEvent() {}
 export async function isAdmin() {
   return true
 }

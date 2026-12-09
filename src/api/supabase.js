@@ -465,6 +465,10 @@ export async function trackVisit(v) {
     p_installed: v.installed,
   })
 }
+/** Anota algo de la visita: 'landing' | 'demo_start' | 'demo_end' | 'demo_signup'. */
+export async function trackEvent(session, event) {
+  await sb.rpc('truco_track_event', { p_session: session, p_event: event })
+}
 /** Latido mientras la app está abierta: suma tiempo en la app y tiempo jugando. */
 export async function heartbeat(session, playing) {
   await sb.rpc('truco_heartbeat', { p_session: session, p_playing: playing })

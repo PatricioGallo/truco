@@ -38,11 +38,13 @@ function origin() {
   }
 }
 
+let visitReady = Promise.resolve() // los eventos esperan a que exista la visita (trae de dónde llegó)
+
 /** Arranca la medición (una vez). Vuelve a llamarse al iniciar sesión para asociar la visita. */
 export function startVisits() {
   const s = session()
   if (!s) return
-  api.trackVisit({ session: s, ...origin(), device: platform(), installed: isStandalone() }).catch(() => {})
+  visitReady = api.trackVisit({ session: s, ...origin(), device: platform(), installed: isStandalone() }).catch(() => {})
   if (started) return
   started = true
   const beat = () => {
@@ -50,6 +52,17 @@ export function startVisits() {
   }
   setInterval(beat, 60000)
   document.addEventListener('visibilitychange', beat)
+}
+
+/**
+ * Anota algo de esta visita para las estadísticas:
+ * 'landing' (vio la página de entrada sin sesión), 'demo_start' / 'demo_end' (partida de prueba)
+ * y 'demo_signup' (tocó "Registrarme" al terminar la prueba).
+ */
+export function trackEvent(event) {
+  const s = session()
+  if (!s) return
+  visitReady.then(() => api.trackEvent?.(s, event)).catch(() => {})
 }
 
 /** La app avisa si se está jugando una partida (para el "tiempo jugado"). */
