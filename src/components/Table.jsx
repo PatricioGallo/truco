@@ -63,6 +63,8 @@ export default function Table({
   ask,
   coach = false,
   deck = null,
+  restartLabel = 'Revancha',
+  quitLabel = 'Volver al inicio',
 }) {
   setDeck(deck) // la baraja de esta partida (antes de dibujar cualquier carta)
   const mesa = isMesa(mesaProp) ? mesaProp : 'clasica'
@@ -411,7 +413,7 @@ export default function Table({
       <MyHand cards={h.cards[me]} playable={plays} hints={hints} onPlay={(id) => onAct({ type: 'play', card: id })} />
 
       {showEnd && m.winner === null && <HandSummary m={m} me={me} names={names} rival={rival} coach={coach} onNext={onNextHand} />}
-      {showEnd && m.winner !== null && <MatchOver m={m} me={me} names={names} onRestart={onRestart} onQuit={onQuit} extra={matchExtra} />}
+      {showEnd && m.winner !== null && <MatchOver m={m} me={me} names={names} onRestart={onRestart} onQuit={onQuit} extra={matchExtra} restartLabel={restartLabel} quitLabel={quitLabel} />}
     </main>
   )
 }
@@ -576,7 +578,7 @@ function HandSummary({ m, me, names, rival, coach, onNext }) {
   )
 }
 
-function MatchOver({ m, me, names = [], onRestart, onQuit, extra }) {
+function MatchOver({ m, me, names = [], onRestart, onQuit, extra, restartLabel, quitLabel }) {
   const won = m.winner === teamOf(me)
   const abandoned = m.log.at(-1)?.reason === 'abandono'
   const [sharing, setSharing] = useState(false)
@@ -609,11 +611,11 @@ function MatchOver({ m, me, names = [], onRestart, onQuit, extra }) {
         <div className={onRestart ? 'sheet-actions' : 'sheet-actions single'}>
           {onRestart && (
             <button className="btn btn-primary" onClick={onRestart}>
-              Revancha
+              {restartLabel}
             </button>
           )}
           <button className={onRestart ? 'btn btn-ghost' : 'btn btn-primary'} onClick={onQuit}>
-            Volver al inicio
+            {quitLabel}
           </button>
         </div>
       </div>

@@ -15,6 +15,13 @@ const PATHS = {
       <path d="M8.5 17.5v3h7v-3" />
     </>
   ),
+  // Contacto: un sobre
+  mail: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+      <path d="m3.8 6.5 8.2 6.3 8.2-6.3" />
+    </>
+  ),
   // Online: el mundo con meridianos
   globe: (
     <>

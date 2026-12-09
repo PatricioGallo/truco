@@ -35,9 +35,9 @@ const EMPTY = { username: '', password: '', repeat: '', firstName: '', lastName:
  * - Crear cuenta: datos + mail obligatorio → código que llega al mail → cuenta creada.
  * - Olvidé mi contraseña: usuario o mail → código → contraseña nueva.
  */
-export default function Login() {
+export default function Login({ startMode, onDemo, onContact }) {
   const [amigo] = useState(pendingInvite) // entró con el link de alguien
-  const [mode, setMode] = useState(amigo ? 'signup' : 'login') // login | signup | recover
+  const [mode, setMode] = useState(startMode ?? (amigo ? 'signup' : 'login')) // login | signup | recover
   const [step, setStep] = useState('form') // form | code
   const [form, setForm] = useState(EMPTY)
   const [code, setCode] = useState('')
@@ -301,6 +301,38 @@ export default function Login() {
           </button>
         )}
       </form>
+
+      {step === 'form' && !recover && onDemo && (
+        <div className="login-demo">
+          <button type="button" className="btn btn-ghost" onClick={onDemo}>
+            <Icon name="robot" size={20} strokeWidth={1.9} /> Probar sin cuenta
+          </button>
+        </div>
+      )}
+
+      <footer className="login-legal">
+        <p>
+          <b>No es un sitio de apuestas.</b> Se juega por diversión o para competir en el ranking. No hay pagos ni dinero
+          real: las trucoins solo se ganan jugando.
+        </p>
+        <p>
+          <a href="./terminos.html">Términos y juego responsable</a> · <a href="./privacidad.html">Privacidad</a>
+          {onContact && (
+            <>
+              {' · '}
+              <a
+                href="./?contacto"
+                onClick={(e) => {
+                  e.preventDefault()
+                  onContact()
+                }}
+              >
+                Contacto
+              </a>
+            </>
+          )}
+        </p>
+      </footer>
     </div>
   )
 }

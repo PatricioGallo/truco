@@ -5,6 +5,8 @@ import { useLocalMatch, savedLocalMatch } from './useLocalMatch.js'
 import { displayName } from './api/shared.js'
 import Table from './components/Table.jsx'
 import Login from './components/Login.jsx'
+import Demo from './components/Demo.jsx'
+import Contact from './components/Contact.jsx'
 import Friends from './components/Friends.jsx'
 import NewOnline from './components/NewOnline.jsx'
 import OnlineRoom, { AbandonSheet } from './components/OnlineRoom.jsx'
@@ -39,6 +41,15 @@ const LOCAL_NAMES = { 2: ['Vos', 'La compu'], 4: ['Vos', 'Compu 1', 'Compañero'
 const PROFILE_KEY = 'truco.profile'
 
 /** Si Google o Supabase devolvieron un error en la dirección, lo toma y limpia la dirección. */
+/** ¿Pidió abrir el contacto (?contacto, desde términos o privacidad)? Lo saca de la dirección. */
+function takeContactLink() {
+  const params = new URLSearchParams(window.location.search)
+  if (!params.has('contacto')) return false
+  window.history.replaceState(null, '', window.location.pathname)
+  return true
+}
+const wantsContact = takeContactLink()
+
 function takeAuthError() {
   const params = new URLSearchParams(window.location.search + '&' + window.location.hash.slice(1))
   const desc = params.get('error_description') || params.get('error')
@@ -55,6 +66,8 @@ export default function App() {
   const [user, setUser] = useState(undefined)
   const [profile, setProfile] = useState(null)
   const [authError, setAuthError] = useState(takeAuthError)
+  // Sin cuenta: 'login' | 'demo' (partida de prueba) | 'signup' (volvió de la prueba a registrarse)
+  const [guest, setGuest] = useState(wantsContact ? 'contact' : 'login')
 
   useEffect(() => {
     api.getSessionUser().then(setUser)
@@ -98,13 +111,26 @@ export default function App() {
     </p>
   )
   if (user === undefined || (user && !profile)) return <Splash />
-  if (!user)
+  if (!user) {
+    if (guest === 'demo') return <Demo onExit={() => setGuest('login')} onSignup={() => setGuest('signup')} />
+    if (guest === 'contact')
+      return (
+        <div className="screen">
+          <Contact onBack={() => setGuest('login')} />
+        </div>
+      )
     return (
       <>
         {authErrorBox}
-        <Login />
+        <Login
+          key={guest}
+          startMode={guest === 'signup' ? 'signup' : undefined}
+          onDemo={() => setGuest('demo')}
+          onContact={() => setGuest('contact')}
+        />
       </>
     )
+  }
   return <Main profile={profile} setProfile={setProfile} />
 }
 
@@ -136,6 +162,7 @@ function Main({ profile, setProfile }) {
   const [screen, setScreen] = useState(() => {
     const roomId = takeRoomLink()
     const screen = takeScreenLink()
+    if (wantsContact) return { name: 'contact' }
     return roomId ? { name: 'room', roomId } : { name: screen ?? 'home' }
   })
   // Tocaron un aviso con la app ya abierta: va a esa partida
@@ -500,10 +527,23 @@ function Main({ profile, setProfile }) {
     )
   }
 
+  if (screen.name === 'contact') {
+    return withToast(
+      <div className="screen">
+        <Contact profile={profile} onBack={() => go(screen.from ?? 'home')} />
+      </div>
+    )
+  }
+
   if (screen.name === 'settings') {
     return withToast(
       <div className="screen">
-        <Settings profile={profile} onProfile={setProfile} onBack={() => go(screen.from ?? 'home')} />
+        <Settings
+          profile={profile}
+          onProfile={setProfile}
+          onBack={() => go(screen.from ?? 'home')}
+          onContact={() => go('contact', { from: 'settings' })}
+        />
       </div>
     )
   }
@@ -511,7 +551,7 @@ function Main({ profile, setProfile }) {
   if (screen.name === 'profile') {
     return withToast(
       <div className="screen">
-        <Profile profile={profile} onChange={setProfile} onBack={() => go('home')} onRanking={() => go('ranking', { from: 'profile' })} onSettings={() => go('settings', { from: 'profile' })} />
+        <Profile profile={profile} onChange={setProfile} onBack={() => go('home')} onRanking={() => go('ranking', { from: 'profile' })} onSettings={() => go('settings', { from: 'profile' })} onContact={() => go('contact', { from: 'profile' })} />
       </div>
     )
   }
@@ -718,7 +758,7 @@ function Home({ profile, friends, rooms, local, onCpu, onCollection, onShop, onO
   )
 }
 
-function Profile({ profile, onChange, onBack, onRanking, onSettings }) {
+function Profile({ profile, onChange, onBack, onRanking, onSettings, onContact }) {
   const stats = usePlayerStats(profile.id)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
@@ -788,7 +828,16 @@ function Profile({ profile, onChange, onBack, onRanking, onSettings }) {
         <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noreferrer">
           CC BY-SA 4.0
         </a>
-        . <a href="./privacidad.html">Privacidad</a>
+        . <a href="./terminos.html">Términos</a> · <a href="./privacidad.html">Privacidad</a> ·{' '}
+        <a
+          href="./?contacto"
+          onClick={(e) => {
+            e.preventDefault()
+            onContact()
+          }}
+        >
+          Contacto
+        </a>
       </p>
     </main>
   )

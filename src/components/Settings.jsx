@@ -548,7 +548,7 @@ const TABS = [
 ]
 const TAB_KEY = 'truco.settingsTab'
 
-export default function Settings({ profile, onProfile, onBack }) {
+export default function Settings({ profile, onProfile, onBack, onContact }) {
   const [settings, setSettings] = useState(null)
   const [auth, setAuth] = useState(null) // cómo entra: contraseña, Google o los dos
   const [error, setError] = useState('')
@@ -620,7 +620,20 @@ export default function Settings({ profile, onProfile, onBack }) {
           )}
           {tab === 'privacidad' && <Privacy profile={profile} settings={settings} onSettings={onSettings} />}
           {tab === 'avisos' && <Notifications profile={profile} settings={settings} onSettings={onSettings} />}
-          {tab === 'ayuda' && <ReportBug />}
+          {tab === 'ayuda' && (
+            <>
+              <ReportBug />
+              {onContact && (
+                <div className="settings-block">
+                  <h3>Contacto</h3>
+                  <p className="muted small">¿Una consulta que no es un error? Escribinos y te respondemos por mail.</p>
+                  <button className="btn btn-ghost" onClick={onContact}>
+                    Escribirnos
+                  </button>
+                </div>
+              )}
+            </>
+          )}
           {tab === 'app' && <SoundSettings profile={profile} onProfile={onProfile} />}
           {tab === 'app' && (
             <section className="settings-block">

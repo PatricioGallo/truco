@@ -12,6 +12,7 @@ import * as api from '@api'
 import { setBalance } from './components/Coins.jsx'
 
 const KEY = 'truco.local'
+const GUEST_KEY = 'truco.demo' // la partida de prueba (sin cuenta) se guarda aparte
 const ME = 0
 const PARTNER = 2 // de a cuatro, tu compañero (la compu) se sienta enfrente
 const ASK_MS = 15000 // si no le contestás, decide solo
@@ -33,24 +34,26 @@ function partnerCard(m, seat, how) {
   return cards.find((c) => rankOf(c) > top) ?? cards[0]
 }
 
-function load() {
+function load(key = KEY) {
   try {
-    const s = JSON.parse(localStorage.getItem(KEY))
+    const s = JSON.parse(localStorage.getItem(key))
     return s?.match ? s : null
   } catch {
     return null
   }
 }
-function save(state) {
+function save(state, key = KEY) {
   try {
-    if (state) localStorage.setItem(KEY, JSON.stringify(state))
-    else localStorage.removeItem(KEY)
+    if (state) localStorage.setItem(key, JSON.stringify(state))
+    else localStorage.removeItem(key)
   } catch {
     /* sin storage */
   }
 }
 
 export const savedLocalMatch = () => load()
+/** La partida de prueba sin cuenta que quedó a medias (o null). */
+export const savedGuestMatch = () => load(GUEST_KEY)?.match ?? null
 
 /** Voz de cada asiento contra la compu: vos con la tuya; un rival de la escalera, con la suya; si no, una distinta por asiento. */
 const seatVoice = (seat, mine, match) => {
@@ -70,7 +73,8 @@ const talkKind = (a) => {
   return null
 }
 
-export function useLocalMatch(initial, myVoice = 'tomas') {
+/** `guest`: partida de prueba sin cuenta (no suma trucoins y se guarda aparte). */
+export function useLocalMatch(initial, myVoice = 'tomas', { guest = false } = {}) {
   const [match, setMatch] = useState(() => initial)
   const voiceRef = useRef(myVoice)
   voiceRef.current = myVoice
@@ -87,7 +91,7 @@ export function useLocalMatch(initial, myVoice = 'tomas') {
   const [ask, setAsk] = useState(null) // tu compañero te pregunta qué hacer (de a cuatro)
   const timer = useRef(null)
 
-  useEffect(() => save(match ? { match } : null), [match])
+  useEffect(() => save(match ? { match } : null, guest ? GUEST_KEY : KEY), [match, guest])
 
   const say = (seat, text) => {
     if (!text) return
@@ -132,7 +136,7 @@ export function useLocalMatch(initial, myVoice = 'tomas') {
   // Trucoins: al ganar, la base decide cuánto suma (una sola vez por partida, aunque recargues)
   const [award, setAward] = useState(null)
   useEffect(() => {
-    if (!won || !match || match.awarded) return
+    if (guest || !won || !match || match.awarded) return
     setMatch((m) => (m ? { ...m, awarded: true } : m))
     setAward({ pending: true })
     const c = match.config
@@ -313,7 +317,7 @@ export function useLocalMatch(initial, myVoice = 'tomas') {
 }
 
 /** Partida nueva contra la compu. `level`: 'facil' | 'normal' | 'dificil'; `rival`: id de un rival de la escalera. */
-export function newLocalMatch({ players = 2, target = 30, flor = true, level = 'normal', rival = null } = {}) {
+export function newLocalMatch({ players = 2, target = 30, flor = true, level = 'normal', rival = null, mesa = null, deck = null } = {}) {
   const m = createMatch({ players, target, flor })
   m.config.level = level // la compu lo lee de la partida
   const r = rivalById(rival)
@@ -324,8 +328,8 @@ export function newLocalMatch({ players = 2, target = 30, flor = true, level = '
     if (r.handicap?.start) m.score[teamOf(RIVAL_SEAT)] = r.handicap.start
     if (r.handicap?.turnMs) m.config.turnMs = r.handicap.turnMs
   }
-  m.config.mesa = pickMesa() // la mesa que elegiste en la colección (o una al azar)
-  m.config.deck = pickDeck() // la baraja que elegiste
+  m.config.mesa = mesa ?? pickMesa() // la mesa que elegiste en la colección (o una al azar)
+  m.config.deck = deck ?? pickDeck() // la baraja que elegiste
   const myVoice = pickMyVoice() // si elegiste voz "aleatoria", una para esta partida
   if (myVoice) m.config.myVoice = myVoice
   m.config.voices = shuffledVoices() // con qué voces canta la compu en esta partida

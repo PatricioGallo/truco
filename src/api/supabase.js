@@ -513,6 +513,20 @@ export async function deleteReport(id) {
   check(await sb.from('truco_reports').delete().eq('id', id))
 }
 
+// ---------- Contacto (se puede mandar sin cuenta; solo lo leen los administradores) ----------
+export async function sendContact({ firstName, lastName, email, message }) {
+  check(await sb.rpc('truco_send_contact', { p_first: firstName, p_last: lastName, p_email: email, p_message: message }))
+}
+export async function listContacts() {
+  return check(await sb.from('truco_contact').select('*').order('created_at', { ascending: false }).limit(500))
+}
+export async function setContactStatus(id, status) {
+  return check(await sb.from('truco_contact').update({ status }).eq('id', id).select().single())
+}
+export async function deleteContact(id) {
+  check(await sb.from('truco_contact').delete().eq('id', id))
+}
+
 // ---------- Chat de la partida (solo lo ven los de la mesa: lo controla la base) ----------
 export async function chatMessages(roomId) {
   return check(

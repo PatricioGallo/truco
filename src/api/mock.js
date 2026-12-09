@@ -783,6 +783,33 @@ export async function deleteReport(id) {
   save(d)
 }
 
+// ---------- Contacto (modo de prueba) ----------
+export async function sendContact({ firstName, lastName, email, message }) {
+  await net()
+  if (!firstName?.trim() || !lastName?.trim()) throw new Error('Escribí tu nombre y tu apellido.')
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email?.trim() ?? '')) throw new Error('Ese mail no parece válido.')
+  if ((message?.trim() ?? '').length < 5) throw new Error('Escribí tu mensaje.')
+  const d = db()
+  d.contacts = d.contacts ?? []
+  d.contacts.unshift({ id: (d.contacts[0]?.id ?? 0) + 1, user_id: session(), first_name: firstName.trim(), last_name: lastName.trim(), email: email.trim().toLowerCase(), message: message.trim(), status: 'nuevo', created_at: new Date().toISOString() })
+  save(d)
+}
+export async function listContacts() {
+  return db().contacts ?? []
+}
+export async function setContactStatus(id, status) {
+  const d = db()
+  const c = (d.contacts ?? []).find((x) => x.id === id)
+  if (c) c.status = status
+  save(d)
+  return c
+}
+export async function deleteContact(id) {
+  const d = db()
+  d.contacts = (d.contacts ?? []).filter((c) => c.id !== id)
+  save(d)
+}
+
 // ---------- Chat de la partida (modo de prueba) ----------
 const chatListeners = new Map()
 function pushChat(roomId, userId, text, team = null) {

@@ -2488,3 +2488,31 @@ html.is-installed { touch-action: pan-x pan-y; }
 .login-invite { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: var(--brass); color: var(--ink); font-weight: 700; text-align: left; }
 .login-invite .icon { flex: none; }
 .btn-share { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+
+/* Entrada: probar sin cuenta y aviso de que no es un sitio de apuestas */
+.login-demo { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; max-width: 420px; margin: 0 auto; text-align: center; }
+.login-demo .btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.login-legal { width: 100%; max-width: 420px; margin: 0 auto; font-size: 0.78rem; line-height: 1.4; color: var(--text-dim); text-align: center; }
+.login-legal p { margin: 0 0 4px; }
+.login-legal b { color: var(--cream); }
+.login-legal a { color: var(--brass-2); font-weight: 700; }
+
+/* Final de la partida de prueba: invitar a crear la cuenta */
+.demo-cta { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border-radius: 14px; background: rgb(201 162 75 / 0.14); box-shadow: inset 0 0 0 1px rgb(201 162 75 / 0.35); text-align: center; }
+.demo-cta p { margin: 0; font-size: 0.92rem; }
+.demo-cta .btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+/* Administración → Contacto */
+.report-actions .report-action-link { display: flex; align-items: center; justify-content: center; padding: 9px 4px; font-size: 0.8rem; font-weight: 800; color: var(--brass-2); text-decoration: none; border-left: 1px solid rgb(255 255 255 / 0.07); }
+.report-actions .report-action-link + button { border-left: 1px solid rgb(255 255 255 / 0.07); }
+.report-who a { color: var(--brass-2); }
+.contact-user { align-self: flex-start; padding: 2px 0; font-size: 0.8rem; }
+
+/* Página de contacto */
+.contact-page { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 480px; margin: 0 auto; padding: calc(var(--safe-t) + 16px) 16px calc(var(--safe-b) + 24px); }
+.contact-page .back { align-self: flex-start; }
+.contact-page .page-title { margin: 0; }
+.contact-page textarea { min-height: 140px; resize: vertical; }
+.contact-count { align-self: flex-end; margin-top: -6px; }
+.contact-sent { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.contact-sent .icon { color: var(--brass-2); }

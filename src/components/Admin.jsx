@@ -913,6 +913,123 @@ function ReportsTab({ onOpenPlayer }) {
   )
 }
 
+// =============== Mensajes de contacto ===============
+function ContactTab({ onOpenPlayer }) {
+  const [items, setItems] = useState(null)
+  const [people, setPeople] = useState({})
+  const [error, setError] = useState('')
+  const [filter, setFilter] = useState('nuevo')
+  const [deleting, setDeleting] = useState(null)
+
+  useEffect(() => {
+    api
+      .listContacts()
+      .then(async (cs) => {
+        setItems(cs)
+        const ids = [...new Set(cs.map((c) => c.user_id).filter(Boolean))]
+        const ps = await api.profilesByIds(ids).catch(() => [])
+        setPeople(Object.fromEntries(ps.map((p) => [p.id, p])))
+      })
+      .catch((e) => setError(e.message))
+  }, [])
+
+  const counts = useMemo(() => {
+    const c = { nuevo: 0, resuelto: 0, todos: items?.length ?? 0 }
+    for (const x of items ?? []) c[x.status]++
+    return c
+  }, [items])
+  const shown = (items ?? []).filter((x) => filter === 'todos' || x.status === filter)
+
+  const toggle = async (c) => {
+    setError('')
+    try {
+      const next = await api.setContactStatus(c.id, c.status === 'nuevo' ? 'resuelto' : 'nuevo')
+      setItems((xs) => xs.map((x) => (x.id === c.id ? next : x)))
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+  const remove = async (c) => {
+    setError('')
+    try {
+      await api.deleteContact(c.id)
+      setItems((xs) => xs.filter((x) => x.id !== c.id))
+      setDeleting(null)
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
+  if (!items) return error ? <p className="form-error">{error}</p> : <p className="muted">Cargando mensajes…</p>
+
+  return (
+    <>
+      <div className="task-filters" role="tablist" aria-label="Filtrar mensajes">
+        {REPORT_FILTERS.map(([v, l]) => (
+          <button key={v} role="tab" aria-selected={filter === v} onClick={() => setFilter(v)}>
+            {l} <span>{counts[v]}</span>
+          </button>
+        ))}
+      </div>
+      {error && <p className="form-error">{error}</p>}
+
+      {shown.length === 0 ? (
+        <p className="muted center">{items.length ? 'No hay mensajes con este filtro.' : 'Todavía nadie escribió.'}</p>
+      ) : (
+        <ul className="task-list">
+          {shown.map((c) => {
+            const p = c.user_id ? people[c.user_id] : null
+            const subject = encodeURIComponent('Tu mensaje al Trucazo')
+            return (
+              <li key={c.id} className={`task-card report-card ${c.status === 'resuelto' ? 'is-finalizado' : ''}`}>
+                <div className="task-main">
+                  <span className="report-who">
+                    <Avatar profile={p ?? { username: c.first_name }} size={36} />
+                    <span>
+                      <b>
+                        {c.first_name} {c.last_name}
+                      </b>
+                      <span className="muted small">
+                        <a href={`mailto:${c.email}?subject=${subject}`}>{c.email}</a> · {fmtDateTime(c.created_at)} ({ago(c.created_at)})
+                      </span>
+                      {p && (
+                        <button className="link-btn contact-user" onClick={() => onOpenPlayer(p.id)}>
+                          Tiene cuenta: @{p.username}
+                        </button>
+                      )}
+                    </span>
+                  </span>
+                  <p className="report-msg">{c.message}</p>
+                  <span className="report-device">{c.user_id ? 'Mandado con la sesión iniciada' : 'Mandado sin cuenta'} · #{c.id}</span>
+                </div>
+                {deleting === c.id ? (
+                  <div className="report-actions">
+                    <button onClick={() => setDeleting(null)}>No</button>
+                    <button className="is-danger" onClick={() => remove(c)}>
+                      Sí, borrar
+                    </button>
+                    <span />
+                  </div>
+                ) : (
+                  <div className="report-actions">
+                    <button onClick={() => toggle(c)}>{c.status === 'nuevo' ? 'Resuelto' : 'Reabrir'}</button>
+                    <a className="report-action-link" href={`mailto:${c.email}?subject=${subject}`}>
+                      Responder
+                    </a>
+                    <button className="is-danger" onClick={() => setDeleting(c.id)}>
+                      Borrar
+                    </button>
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </>
+  )
+}
+
 // =============== Regalos ===============
 const COIN_PRESETS = [50, 100, 250, 500, 1000]
 const EMPTY_GIFT = { coins: '', item: '', qty: 1, message: '', notify: true }
@@ -1200,6 +1317,7 @@ const TABS = [
   ['estadisticas', 'chart', 'Estadísticas'],
   ['tareas', 'tasks', 'Tareas'],
   ['reportes', 'bug', 'Reportes'],
+  ['contacto', 'mail', 'Contacto'],
   ['avisos', 'bell', 'Avisos'],
   ['regalos', 'gift', 'Regalos'],
 ]
@@ -1277,7 +1395,7 @@ function NewsTab() {
   )
 }
 
-/** Administración: usuarios, estadísticas, tareas, reportes, avisos y regalos. Solo la ven los administradores (lo controla la base). */
+/** Administración: usuarios, estadísticas, tareas, reportes, contacto, avisos y regalos. Solo la ven los administradores (lo controla la base). */
 export default function Admin({ profile, onBack, onOpenPlayer }) {
   const [tab, setTabState] = useState(() => {
     try {
@@ -1318,6 +1436,7 @@ export default function Admin({ profile, onBack, onOpenPlayer }) {
         {tab === 'estadisticas' && <StatsTab />}
         {tab === 'tareas' && <TasksTab />}
         {tab === 'reportes' && <ReportsTab onOpenPlayer={onOpenPlayer} />}
+        {tab === 'contacto' && <ContactTab onOpenPlayer={onOpenPlayer} />}
         {tab === 'avisos' && <NewsTab />}
         {tab === 'regalos' && <GiftsTab initialUser={giftTo} onOpenPlayer={onOpenPlayer} />}
       </div>
