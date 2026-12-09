@@ -1478,7 +1478,7 @@ export default function Admin({ profile, tab: initialTab, inbox, onBack, onOpenP
         )}
         {tab === 'contacto' && (
           <ContactTab onOpenPlayer={onOpenPlayer} onChange={inbox?.refresh} live={inbox?.contacts.map((c) => c.id).join()} />
-        )}}
+        )}
         {tab === 'avisos' && <NewsTab />}
         {tab === 'regalos' && <GiftsTab initialUser={giftTo} onOpenPlayer={onOpenPlayer} />}
       </div>
