@@ -810,6 +810,20 @@ export async function deleteContact(id) {
   save(d)
 }
 
+// ---------- Bandeja del administrador (modo de prueba) ----------
+export async function adminInbox() {
+  const d = db()
+  return {
+    reports: (d.reports ?? []).filter((r) => r.status === 'nuevo'),
+    contacts: (d.contacts ?? []).filter((c) => c.status === 'nuevo'),
+  }
+}
+export function subscribeAdminInbox(cb) {
+  const onStorage = (e) => e.key === KEY && cb()
+  window.addEventListener('storage', onStorage)
+  return () => window.removeEventListener('storage', onStorage)
+}
+
 // ---------- Chat de la partida (modo de prueba) ----------
 const chatListeners = new Map()
 function pushChat(roomId, userId, text, team = null) {

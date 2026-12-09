@@ -19,11 +19,16 @@ const write = (key, value) => {
   }
 }
 
+const short = (text = '') => {
+  const t = text.replace(/\s+/g, ' ').trim()
+  return t.length > 60 ? `${t.slice(0, 59)}…` : t
+}
+
 /**
  * Arma la lista de notificaciones a partir de lo que ya sabe la app:
  * pedidos de amistad recibidos, amigos que aceptaron y partidas a las que te invitaron.
  */
-export function useNotifications({ profile, friends, rooms, people }) {
+export function useNotifications({ profile, friends, rooms, people, inbox }) {
   const key = (k) => `truco.notif.${k}.${profile.id}`
   // Amistades aceptadas: se detectan cuando un pedido enviado pasa a ser amigo
   const [accepted, setAccepted] = useState(() => read(key('accepted'), []))
@@ -75,6 +80,21 @@ export function useNotifications({ profile, friends, rooms, people }) {
       profile: a.profile,
       text: `${displayName(a.profile)} aceptó tu pedido de amistad`,
     })),
+    // Solo para administradores: lo que hay sin resolver en Reportes y Contacto
+    ...(inbox?.contacts ?? []).map((c) => ({
+      id: `con-${c.id}`,
+      kind: 'admin',
+      tab: 'contacto',
+      profile: { username: c.first_name, first_name: c.first_name },
+      text: `Mensaje de contacto de ${c.first_name} ${c.last_name}: “${short(c.message)}”`,
+    })),
+    ...(inbox?.reports ?? []).map((r) => ({
+      id: `rep-${r.id}`,
+      kind: 'admin',
+      tab: 'reportes',
+      profile: people[r.user_id],
+      text: `Reporte de error${people[r.user_id] ? ` de ${displayName(people[r.user_id])}` : ''}: “${short(r.message)}”`,
+    })),
   ]
 
   // Leídas (para la campanita) y ya avisadas (para no repetir el aviso de arriba)
@@ -119,7 +139,17 @@ export function useNotifications({ profile, friends, rooms, people }) {
 }
 
 /** Botones de cada notificación (aceptar amistad, ver la partida...). */
-function Actions({ item, onAcceptFriend, onRejectFriend, onOpenRoom, onDismissInvite, onDone }) {
+function Actions({ item, onAcceptFriend, onRejectFriend, onOpenRoom, onDismissInvite, onOpenAdmin, onDone }) {
+  if (item.kind === 'admin')
+    return (
+      onOpenAdmin && (
+        <span className="notif-actions">
+          <button className="btn btn-small btn-primary" onClick={() => (onOpenAdmin(item.tab), onDone?.())}>
+            Ver
+          </button>
+        </span>
+      )
+    )
   if (item.kind === 'friend')
     return (
       <span className="notif-actions">

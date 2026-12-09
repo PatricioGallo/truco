@@ -768,7 +768,7 @@ const REPORT_FILTERS = [
   ['todos', 'Todos'],
 ]
 
-function ReportsTab({ onOpenPlayer }) {
+function ReportsTab({ onOpenPlayer, onChange, live }) {
   const [reports, setReports] = useState(null)
   const [people, setPeople] = useState({})
   const [error, setError] = useState('')
@@ -786,7 +786,7 @@ function ReportsTab({ onOpenPlayer }) {
         setPeople(Object.fromEntries(ps.map((p) => [p.id, p])))
       })
       .catch((e) => setError(e.message))
-  }, [])
+  }, [live]) // llegó un reporte nuevo: se vuelve a cargar la lista
 
   const counts = useMemo(() => {
     const c = { nuevo: 0, resuelto: 0, todos: reports?.length ?? 0 }
@@ -800,6 +800,7 @@ function ReportsTab({ onOpenPlayer }) {
     setError('')
     try {
       replace(await api.setReportStatus(r.id, r.status === 'nuevo' ? 'resuelto' : 'nuevo'))
+      onChange?.()
     } catch (e) {
       setError(e.message)
     }
@@ -830,6 +831,7 @@ function ReportsTab({ onOpenPlayer }) {
     try {
       await api.deleteReport(r.id)
       setReports((rs) => rs.filter((x) => x.id !== r.id))
+      onChange?.()
       setDeleting(null)
     } catch (e) {
       setError(e.message)
@@ -914,7 +916,7 @@ function ReportsTab({ onOpenPlayer }) {
 }
 
 // =============== Mensajes de contacto ===============
-function ContactTab({ onOpenPlayer }) {
+function ContactTab({ onOpenPlayer, onChange, live }) {
   const [items, setItems] = useState(null)
   const [people, setPeople] = useState({})
   const [error, setError] = useState('')
@@ -931,7 +933,7 @@ function ContactTab({ onOpenPlayer }) {
         setPeople(Object.fromEntries(ps.map((p) => [p.id, p])))
       })
       .catch((e) => setError(e.message))
-  }, [])
+  }, [live]) // llegó un mensaje nuevo: se vuelve a cargar la lista
 
   const counts = useMemo(() => {
     const c = { nuevo: 0, resuelto: 0, todos: items?.length ?? 0 }
@@ -945,6 +947,7 @@ function ContactTab({ onOpenPlayer }) {
     try {
       const next = await api.setContactStatus(c.id, c.status === 'nuevo' ? 'resuelto' : 'nuevo')
       setItems((xs) => xs.map((x) => (x.id === c.id ? next : x)))
+      onChange?.()
     } catch (e) {
       setError(e.message)
     }
@@ -954,6 +957,7 @@ function ContactTab({ onOpenPlayer }) {
     try {
       await api.deleteContact(c.id)
       setItems((xs) => xs.filter((x) => x.id !== c.id))
+      onChange?.()
       setDeleting(null)
     } catch (e) {
       setError(e.message)
@@ -1396,8 +1400,9 @@ function NewsTab() {
 }
 
 /** Administración: usuarios, estadísticas, tareas, reportes, contacto, avisos y regalos. Solo la ven los administradores (lo controla la base). */
-export default function Admin({ profile, onBack, onOpenPlayer }) {
+export default function Admin({ profile, tab: initialTab, inbox, onBack, onOpenPlayer }) {
   const [tab, setTabState] = useState(() => {
+    if (TABS.some(([id]) => id === initialTab)) return initialTab // vino desde una notificación
     try {
       const t = localStorage.getItem(TAB_KEY)
       return TABS.some(([id]) => id === t) ? t : 'usuarios'
@@ -1422,12 +1427,23 @@ export default function Admin({ profile, onBack, onOpenPlayer }) {
       </button>
       <h2 className="page-title">Administración</h2>
       <nav className="settings-tabs admin-tabs" role="tablist" aria-label="Secciones de la administración">
-        {TABS.map(([id, icon, l]) => (
-          <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
-            <Icon name={icon} size={22} strokeWidth={1.9} />
-            {l}
-          </button>
-        ))}
+        {TABS.map(([id, icon, l]) => {
+          // Lo que queda sin resolver en Reportes y Contacto
+          const pending = id === 'reportes' ? inbox?.reports.length : id === 'contacto' ? inbox?.contacts.length : 0
+          return (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              aria-label={pending ? `${l}: ${pending} sin resolver` : undefined}
+            >
+              <Icon name={icon} size={22} strokeWidth={1.9} />
+              {l}
+              {pending > 0 && <span className="badge tab-count">{pending}</span>}
+            </button>
+          )
+        })}
       </nav>
       <div className="settings-panel" role="tabpanel" key={tab === 'regalos' ? `regalos-${giftTo?.id ?? ''}` : tab}>
         {tab === 'usuarios' && (
@@ -1435,8 +1451,12 @@ export default function Admin({ profile, onBack, onOpenPlayer }) {
         )}
         {tab === 'estadisticas' && <StatsTab />}
         {tab === 'tareas' && <TasksTab />}
-        {tab === 'reportes' && <ReportsTab onOpenPlayer={onOpenPlayer} />}
-        {tab === 'contacto' && <ContactTab onOpenPlayer={onOpenPlayer} />}
+        {tab === 'reportes' && (
+          <ReportsTab onOpenPlayer={onOpenPlayer} onChange={inbox?.refresh} live={inbox?.reports.map((r) => r.id).join()} />
+        )}
+        {tab === 'contacto' && (
+          <ContactTab onOpenPlayer={onOpenPlayer} onChange={inbox?.refresh} live={inbox?.contacts.map((c) => c.id).join()} />
+        )}}
         {tab === 'avisos' && <NewsTab />}
         {tab === 'regalos' && <GiftsTab initialUser={giftTo} onOpenPlayer={onOpenPlayer} />}
       </div>

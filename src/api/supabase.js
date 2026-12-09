@@ -527,6 +527,24 @@ export async function deleteContact(id) {
   check(await sb.from('truco_contact').delete().eq('id', id))
 }
 
+// ---------- Bandeja del administrador: reportes y mensajes de contacto sin resolver ----------
+export async function adminInbox() {
+  const [reports, contacts] = await Promise.all([
+    sb.from('truco_reports').select('id, user_id, message, created_at').eq('status', 'nuevo').order('created_at', { ascending: false }).limit(100),
+    sb.from('truco_contact').select('id, first_name, last_name, message, created_at').eq('status', 'nuevo').order('created_at', { ascending: false }).limit(100),
+  ])
+  return { reports: check(reports), contacts: check(contacts) }
+}
+/** Avisa cuando llega, cambia o se borra un reporte o un mensaje (la base solo se los manda a los administradores). */
+export function subscribeAdminInbox(cb) {
+  const channel = sb
+    .channel('admin-inbox')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'truco_reports' }, cb)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'truco_contact' }, cb)
+    .subscribe()
+  return () => sb.removeChannel(channel)
+}
+
 // ---------- Chat de la partida (solo lo ven los de la mesa: lo controla la base) ----------
 export async function chatMessages(roomId) {
   return check(

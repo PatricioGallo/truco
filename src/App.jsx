@@ -36,6 +36,7 @@ import { startVisits, setPlaying } from './visits.js'
 import InstallBanner, { PushBanner } from './components/InstallBanner.jsx'
 import { refreshPush } from './pwa.js'
 import { useNotifications, Toast, Bell } from './components/Notifications.jsx'
+import { useAdminInbox } from './adminInbox.js'
 
 const LOCAL_NAMES = { 2: ['Vos', 'La compu'], 4: ['Vos', 'Compu 1', 'Compañero', 'Compu 2'] }
 const PROFILE_KEY = 'truco.profile'
@@ -306,10 +307,18 @@ function Main({ profile, setProfile }) {
     if (screen.name === 'online' || screen.name === 'home') reloadRooms()
   }, [screen.name]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Nombres y fotos de quienes aparecen en las salas
+  // Administradores: reportes y mensajes de contacto sin resolver (campanita y contador del escudo)
+  const inbox = useAdminInbox(admin)
+
+  // Nombres y fotos de quienes aparecen en las salas (y de quienes mandaron un reporte)
   const roomUserIds = useMemo(
-    () => [...new Set(Object.values(rooms).flatMap((r) => r.seats.filter((s) => s.userId).map((s) => s.userId)))],
-    [rooms]
+    () => [
+      ...new Set([
+        ...Object.values(rooms).flatMap((r) => r.seats.filter((s) => s.userId).map((s) => s.userId)),
+        ...inbox.reports.map((r) => r.user_id).filter(Boolean),
+      ]),
+    ],
+    [rooms, inbox.reports]
   )
   useEffect(() => {
     const missing = roomUserIds.filter((id) => !people[id])
@@ -318,8 +327,9 @@ function Main({ profile, setProfile }) {
   }, [roomUserIds]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Notificaciones (aviso arriba + campanita)
-  const notif = useNotifications({ profile, friends, rooms: Object.values(rooms), people })
+  const notif = useNotifications({ profile, friends, rooms: Object.values(rooms), people, inbox })
   const notifHandlers = {
+    onOpenAdmin: (tab) => go('admin', { tab }),
     onAcceptFriend: (id) => api.acceptFriend(id).then(reloadFriends).catch(() => {}),
     onRejectFriend: (id) => api.removeFriendship(id).then(reloadFriends).catch(() => {}),
     onOpenRoom: (id) => go('room', { roomId: id }),
@@ -506,7 +516,14 @@ function Main({ profile, setProfile }) {
   if (screen.name === 'admin' && admin) {
     return withToast(
       <div className="screen">
-        <Admin profile={profile} onBack={() => go('home')} onOpenPlayer={openPlayer} />
+        <Admin
+          key={screen.tab ?? ''}
+          profile={profile}
+          tab={screen.tab}
+          inbox={inbox}
+          onBack={() => go('home')}
+          onOpenPlayer={openPlayer}
+        />
       </div>
     )
   }
@@ -572,6 +589,7 @@ function Main({ profile, setProfile }) {
         onProfile={() => go('profile')}
         onSettings={() => go('settings', { from: 'home' })}
         onAdmin={admin ? () => go('admin') : null}
+        adminCount={inbox.total}
         onOpenRoom={(id) => go('room', { roomId: id })}
         onDismissInvite={notifHandlers.onDismissInvite}
         people={people}
@@ -599,7 +617,7 @@ function MusicButton() {
   )
 }
 
-function Home({ profile, friends, rooms, local, onCpu, onCollection, onShop, onOnline, onRanking, onOpenPlayer, onProfile, onSettings, onAdmin, onOpenRoom, onDismissInvite, people, notif, notifHandlers }) {
+function Home({ profile, friends, rooms, local, onCpu, onCollection, onShop, onOnline, onRanking, onOpenPlayer, onProfile, onSettings, onAdmin, adminCount = 0, onOpenRoom, onDismissInvite, people, notif, notifHandlers }) {
   const invites = rooms.filter((r) => r.status === 'waiting' && r.seats[r.mySeat]?.type === 'user' && !r.seats[r.mySeat].joined)
   const playing = rooms.filter((r) => r.status === 'playing' && !r.seats[r.mySeat]?.left).length
   const hostName = (r) => {
@@ -621,8 +639,13 @@ function Home({ profile, friends, rooms, local, onCpu, onCollection, onShop, onO
         <span className="top-actions">
           <Bell notif={notif} {...notifHandlers} />
           {onAdmin && (
-            <button className="bell bell-admin" onClick={onAdmin} aria-label="Administrar">
+            <button
+              className="bell bell-admin"
+              onClick={onAdmin}
+              aria-label={`Administrar${adminCount ? `: ${adminCount} sin resolver` : ''}`}
+            >
               <Icon name="shield" size={22} strokeWidth={1.8} />
+              {adminCount > 0 && <span className="badge bell-badge">{adminCount}</span>}
             </button>
           )}
           <button className="bell" onClick={onSettings} aria-label="Configuración">
