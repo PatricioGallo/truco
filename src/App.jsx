@@ -5,6 +5,7 @@ import { useLocalMatch, savedLocalMatch } from './useLocalMatch.js'
 import { displayName } from './api/shared.js'
 import Table from './components/Table.jsx'
 import Login from './components/Login.jsx'
+import MiniaSign from './components/MiniaSign.jsx'
 import Demo from './components/Demo.jsx'
 import Contact from './components/Contact.jsx'
 import Friends from './components/Friends.jsx'
@@ -863,6 +864,7 @@ function Profile({ profile, onChange, onBack, onRanking, onSettings, onContact }
           Contacto
         </a>
       </p>
+      <MiniaSign />
     </main>
   )
 }

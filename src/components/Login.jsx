@@ -5,6 +5,7 @@ import * as api from '@api'
 import Card from './Card.jsx'
 import GoogleButton from './GoogleButton.jsx'
 import Icon from './Icon.jsx'
+import MiniaSign from './MiniaSign.jsx'
 import { pendingInvite, INVITE_PRIZE } from '../invite.js'
 
 /** Campo para el código de 6 números que llega por mail. */
@@ -332,6 +333,7 @@ export default function Login({ startMode, onDemo, onContact }) {
             </>
           )}
         </p>
+        <MiniaSign />
       </footer>
     </div>
   )

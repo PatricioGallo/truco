@@ -2519,3 +2519,10 @@ html.is-installed { touch-action: pan-x pan-y; }
 
 /* Administración: cuántos reportes y mensajes quedan sin resolver */
 .settings-tabs .tab-count { position: absolute; top: 4px; right: 6px; margin: 0; }
+
+/* Firma "Un juego de Minia" (inicio y perfil) */
+.minia-sign { display: flex; flex-direction: column; align-items: center; gap: 2px; width: fit-content; margin: 14px auto 0; text-align: center; font-size: 0.8rem; color: var(--text-dim); text-decoration: none; }
+.minia-sign .minia-name { display: inline-flex; align-items: center; gap: 7px; }
+.minia-sign img { border-radius: 5px; }
+.minia-sign b { color: var(--brass-2); font-weight: 800; letter-spacing: 0.02em; }
+.minia-sign .minia-more { font-size: 0.72rem; opacity: 0.8; text-decoration: underline; text-underline-offset: 3px; }
