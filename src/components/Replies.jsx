@@ -37,7 +37,7 @@ function ReplySheet({ replies, onClose }) {
   )
 }
 
-/** Busca respuestas sin ver al entrar y al volver a la app, y las muestra. */
+/** Busca respuestas sin ver al entrar, al volver a la app y cada minuto, y las muestra. */
 export default function Replies() {
   const [replies, setReplies] = useState([])
   const check = useCallback(() => {
@@ -58,7 +58,12 @@ export default function Replies() {
     check()
     const onVisible = () => document.visibilityState === 'visible' && check()
     document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
+    // Y cada minuto mientras está abierta, por si le contestan mientras juega
+    const timer = setInterval(() => document.visibilityState === 'visible' && check(), 60_000)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      clearInterval(timer)
+    }
   }, [check])
 
   if (!replies.length) return null
