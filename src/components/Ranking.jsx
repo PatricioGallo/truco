@@ -242,26 +242,35 @@ export function RatingResult({ roomId, userId }) {
 }
 
 /** Tarjeta del inicio: mi nivel (carta), mi posición en el ranking y los tres primeros del mundo. */
+// Lo último que mostró el ranking del inicio: al volver aparece al instante y se actualiza por detrás
+let homeCache = { userId: null, top: null, people: {}, me: null }
+
 export function HomeRanking({ profile, refresh, onOpen, onOpenPlayer }) {
-  const [top, setTop] = useState(null)
-  const [people, setPeople] = useState({})
-  const [me, setMe] = useState(null)
+  const cached = homeCache.userId === profile.id ? homeCache : null
+  const [top, setTop] = useState(cached?.top ?? null)
+  const [people, setPeople] = useState(cached?.people ?? {})
+  const [me, setMe] = useState(cached?.me ?? null)
   useEffect(() => {
     let alive = true
+    if (homeCache.userId !== profile.id) homeCache = { userId: profile.id, top: null, people: {}, me: null }
     api
       .leaderboard(5)
       .then(async (list) => {
+        const ps = await api.profilesByIds(list.map((r) => r.user_id)).catch(() => [])
+        const byId = { ...homeCache.people, ...Object.fromEntries(ps.map((p) => [p.id, p])) }
+        // Lista y nombres juntos, para que no aparezca "Jugador" un instante
+        homeCache = { ...homeCache, top: list, people: byId }
         if (!alive) return
         setTop(list)
-        const ps = await api.profilesByIds(list.map((r) => r.user_id))
-        if (alive) setPeople(Object.fromEntries(ps.map((p) => [p.id, p])))
+        setPeople(byId)
       })
-      .catch(() => alive && setTop([]))
+      .catch(() => alive && !homeCache.top && setTop([]))
     api
       .ratingsByIds([profile.id])
       .then(async (r) => {
         const mine = r[profile.id] ?? { points: 0, games: 0 }
         const pos = mine.games ? await api.rankPosition(mine.points) : null
+        homeCache = { ...homeCache, me: { ...mine, pos } }
         if (alive) setMe({ ...mine, pos })
       })
       .catch(() => {})

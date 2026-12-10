@@ -14,9 +14,14 @@ import { profileLinks } from '../profileLinks.js'
 const EMPTY = { points: 0, games: 0, wins: 0, streak: 0 }
 
 /** Puntos, nivel, estadísticas y posición en el ranking de un jugador. */
+// Lo último que se mostró de cada jugador: al volver a un perfil aparece al instante y se actualiza por detrás
+const statsCache = new Map()
+const friendCountCache = new Map()
+
 export function usePlayerStats(userId, refresh) {
-  const [stats, setStats] = useState(null)
+  const [stats, setStats] = useState(() => statsCache.get(userId) ?? null)
   useEffect(() => {
+    setStats(statsCache.get(userId) ?? null)
     let alive = true
     api
       .ratingsByIds([userId])
@@ -24,9 +29,10 @@ export function usePlayerStats(userId, refresh) {
         const rating = { ...EMPTY, ...r[userId] }
         if (r[userId] && r[userId].games === null) rating.games = null // perfil privado
         const pos = rating.games ? await api.rankPosition(rating.points) : null
+        statsCache.set(userId, { ...rating, pos })
         if (alive) setStats({ ...rating, pos })
       })
-      .catch(() => alive && setStats({ ...EMPTY, pos: null }))
+      .catch(() => alive && !statsCache.has(userId) && setStats({ ...EMPTY, pos: null }))
     return () => {
       alive = false
     }
@@ -89,12 +95,16 @@ export function PlayerHeader({ profile, country, big = false, hideAvatar = false
 
 /** Biografía, redes y cantidad de amigos (lo que cada uno carga en Configuración → Perfil). */
 export function ProfileExtras({ profile }) {
-  const [friends, setFriends] = useState(null)
+  const [friends, setFriends] = useState(() => friendCountCache.get(profile.id) ?? null)
   useEffect(() => {
     let alive = true
+    setFriends(friendCountCache.get(profile.id) ?? null)
     api
       .friendCount(profile.id)
-      .then((n) => alive && setFriends(n))
+      .then((n) => {
+        friendCountCache.set(profile.id, n)
+        if (alive) setFriends(n)
+      })
       .catch(() => {})
     return () => {
       alive = false
