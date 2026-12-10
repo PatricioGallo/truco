@@ -14,7 +14,7 @@ import OnlineRoom, { AbandonSheet } from './components/OnlineRoom.jsx'
 import Avatar from './components/Avatar.jsx'
 import Icon from './components/Icon.jsx'
 import EmailReminder from './components/EmailReminder.jsx'
-import { setMusicWanted, TRACKS, useMusicEnabled } from './music.js'
+import { setMusicWanted, useMusicEnabled } from './music.js'
 import { voiceOf, takePendingVoice } from './voices.js'
 import CpuSetup, { RivalResult } from './components/CpuSetup.jsx'
 import { rivalProfile } from './rivals.js'
@@ -831,29 +831,7 @@ function Profile({ profile, onChange, onBack, onRanking, onSettings, onContact }
       </button>
       {inviting && <InviteSheet profile={profile} onClose={() => setInviting(false)} />}
       <p className="credits">
-        Naipes: dibujos de{' '}
-        <a href="https://commons.wikimedia.org/wiki/User:Basquetteur" target="_blank" rel="noreferrer">
-          Basquetteur
-        </a>{' '}
-        (Wikimedia Commons), con licencia{' '}
-        <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.es" target="_blank" rel="noreferrer">
-          CC BY-SA 3.0
-        </a>
-        . Adaptados a imágenes livianas. Música:{' '}
-        {TRACKS.map((t, i) => (
-          <span key={t.file}>
-            {i > 0 && ', '}
-            <a href={t.url} target="_blank" rel="noreferrer">
-              {t.title}
-            </a>{' '}
-            de {t.author}
-          </span>
-        ))}{' '}
-        (RedPanal), con licencia{' '}
-        <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noreferrer">
-          CC BY-SA 4.0
-        </a>
-        . <a href="./terminos.html">Términos</a> · <a href="./privacidad.html">Privacidad</a> ·{' '}
+        <a href="./licencias.html">Licencias</a> · <a href="./terminos.html">Términos</a> · <a href="./privacidad.html">Privacidad</a> ·{' '}
         <a
           href="./?contacto"
           onClick={(e) => {

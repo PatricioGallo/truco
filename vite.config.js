@@ -33,7 +33,7 @@ export default defineConfig(({ mode }) => ({
         importScripts: ['push-sw.js'], // notificaciones push
         globPatterns: ['**/*.{js,css,html,svg,png,webp}'],
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/privacidad\.html$/, /terminos\.html$/], // páginas aparte, no la app
+        navigateFallbackDenylist: [/privacidad\.html$/, /terminos\.html$/, /licencias\.html$/], // páginas aparte, no la app
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com',
