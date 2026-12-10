@@ -31,6 +31,7 @@ import PlayerProfile, { PlayerHeader, StatsGrid, usePlayerStats, ProfileExtras }
 import Settings from './components/Settings.jsx'
 import Admin from './components/Admin.jsx'
 import Gifts from './components/Gifts.jsx'
+import Replies from './components/Replies.jsx'
 import { InviteSheet, InviteWelcome } from './components/Invite.jsx'
 import { INVITE_PRIZE } from './invite.js'
 import { startVisits, setPlaying, trackEvent } from './visits.js'
@@ -599,6 +600,7 @@ function Main({ profile, setProfile }) {
         notifHandlers={notifHandlers}
       />
       <Gifts profile={profile} />
+      <Replies />
       <InviteWelcome profile={profile} />
     </div>
   )

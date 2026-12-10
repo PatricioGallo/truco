@@ -513,6 +513,17 @@ export async function listReports() {
 export async function setReportStatus(id, status) {
   return check(await sb.from('truco_reports').update({ status }).eq('id', id).select().single())
 }
+/** Responder un reporte: al jugador le aparece la respuesta cuando entra. Queda como resuelto. */
+export async function replyReport(id, reply) {
+  return check(await sb.rpc('truco_admin_reply_report', { p_id: id, p_reply: reply.trim() }))
+}
+/** Las respuestas a mis reportes que todavía no vi. */
+export async function myReportReplies() {
+  return check(await sb.rpc('truco_my_report_replies')) ?? []
+}
+export async function markReportRepliesSeen(ids) {
+  if (ids.length) check(await sb.rpc('truco_report_replies_seen', { p_ids: ids }))
+}
 export async function deleteReport(id) {
   check(await sb.from('truco_reports').delete().eq('id', id))
 }

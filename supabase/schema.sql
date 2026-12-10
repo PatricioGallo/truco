@@ -1167,6 +1167,66 @@ create trigger truco_reports_guard
 before insert or update on public.truco_reports
 for each row execute function public.truco_reports_guard();
 
+-- Respuestas a los reportes: el administrador contesta y al jugador le aparece en la app
+alter table public.truco_reports add column if not exists reply text check (reply is null or length(btrim(reply)) between 1 and 1000);
+alter table public.truco_reports add column if not exists replied_at timestamptz;
+alter table public.truco_reports add column if not exists replied_by uuid references public.profiles (id) on delete set null;
+alter table public.truco_reports add column if not exists reply_seen_at timestamptz;
+create index if not exists truco_reports_unseen_reply on public.truco_reports (user_id) where reply is not null and reply_seen_at is null;
+
+-- Responder (solo administradores). Queda como resuelto; si se responde de nuevo, el jugador la vuelve a ver.
+create or replace function public.truco_admin_reply_report(p_id bigint, p_reply text)
+returns public.truco_reports
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+declare
+  r truco_reports;
+  msg text := btrim(coalesce(p_reply, ''));
+begin
+  if not truco_is_admin() then raise exception 'Solo para administradores'; end if;
+  if length(msg) = 0 then raise exception 'Escribí la respuesta.'; end if;
+  if length(msg) > 1000 then raise exception 'La respuesta es muy larga (hasta 1000 letras).'; end if;
+  update truco_reports
+     set reply = msg, replied_at = now(), replied_by = auth.uid(), reply_seen_at = null, status = 'resuelto'
+   where id = p_id
+  returning * into r;
+  if r.id is null then raise exception 'Ese reporte ya no existe.'; end if;
+  if r.user_id is null then raise exception 'La cuenta que mandó el reporte ya no existe.'; end if;
+  return r;
+end;
+$$;
+revoke all on function public.truco_admin_reply_report(bigint, text) from public, anon;
+grant execute on function public.truco_admin_reply_report(bigint, text) to authenticated;
+
+-- Mis respuestas sin ver (lo que pregunté y lo que me contestaron)
+create or replace function public.truco_my_report_replies()
+returns table (id bigint, message text, reply text, replied_at timestamptz)
+language sql
+stable
+security definer
+set search_path to 'public'
+as $$
+  select r.id, r.message, r.reply, r.replied_at from truco_reports r
+  where r.user_id = auth.uid() and r.reply is not null and r.reply_seen_at is null
+  order by r.replied_at;
+$$;
+revoke all on function public.truco_my_report_replies() from public, anon;
+grant execute on function public.truco_my_report_replies() to authenticated;
+
+-- Ya vi las respuestas
+create or replace function public.truco_report_replies_seen(p_ids bigint[])
+returns void
+language sql
+security definer
+set search_path to 'public'
+as $$
+  update truco_reports set reply_seen_at = now() where user_id = auth.uid() and id = any (p_ids) and reply_seen_at is null;
+$$;
+revoke all on function public.truco_report_replies_seen(bigint[]) from public, anon;
+grant execute on function public.truco_report_replies_seen(bigint[]) to authenticated;
+
 -- ---------- Colección (voces, barajas, mesas, diálogos y stickers) ----------
 -- Lo que eligió cada jugador. Lo ven todos (así en una mesa online se usa la mesa y la baraja del anfitrión).
 -- { "voice": "random" | null, "deck": "<id>" | "random", "mesa": "<id>" | "random", "dialog": "<id>" | null, "stickers": "<id>" | null }

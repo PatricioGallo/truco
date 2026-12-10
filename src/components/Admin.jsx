@@ -797,6 +797,9 @@ function ReportsTab({ onOpenPlayer, onChange, live }) {
   const [msg, setMsg] = useState('')
   const [filter, setFilter] = useState('nuevo')
   const [deleting, setDeleting] = useState(null)
+  const [replying, setReplying] = useState(null) // id del reporte que se está respondiendo
+  const [draft, setDraft] = useState('')
+  const [sending, setSending] = useState(false)
 
   useEffect(() => {
     api
@@ -846,6 +849,29 @@ function ReportsTab({ onOpenPlayer, onChange, live }) {
       setMsg(`Se creó la tarea #${t.id} en Tareas.`)
     } catch (e) {
       setError(e.message)
+    }
+  }
+  const openReply = (r) => {
+    setReplying(r.id)
+    setDraft(r.reply ?? '')
+    setError('')
+    setMsg('')
+  }
+  const sendReply = async (r) => {
+    setSending(true)
+    setError('')
+    try {
+      replace(await api.replyReport(r.id, draft))
+      onChange?.()
+      setReplying(null)
+      const p = people[r.user_id]
+      setMsg(`Respuesta enviada${p ? ` a ${displayName(p)}` : ''}: le aparece cuando entra al Trucazo.`)
+      // Si tiene las notificaciones prendidas, le llega un aviso al celular
+      api.pushUser?.(r.user_id, 'Te respondimos', draft.trim().slice(0, 200)).catch(() => {})
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setSending(false)
     }
   }
   const remove = async (r) => {
@@ -910,6 +936,34 @@ function ReportsTab({ onOpenPlayer, onChange, live }) {
                       {deviceText(r.context)} · #{r.id}
                     </span>
                   )}
+                  {r.reply && replying !== r.id && (
+                    <div className="report-reply">
+                      <span className="muted small">
+                        Respondiste el {fmtDateTime(r.replied_at)} · {r.reply_seen_at ? 'ya la vio' : 'todavía no la vio'}
+                      </span>
+                      <p>{r.reply}</p>
+                    </div>
+                  )}
+                  {replying === r.id && (
+                    <div className="report-reply-form field">
+                      <textarea
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                        maxLength={1000}
+                        rows={4}
+                        placeholder="Tu respuesta. Le aparece cuando entra al Trucazo."
+                        autoFocus
+                      />
+                      <div className="report-reply-buttons">
+                        <button className="btn btn-ghost" onClick={() => setReplying(null)} disabled={sending}>
+                          Cancelar
+                        </button>
+                        <button className="btn btn-primary" onClick={() => sendReply(r)} disabled={sending || !draft.trim()}>
+                          {sending ? 'Enviando…' : 'Enviar'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
                 {deleting === r.id ? (
                   <div className="report-actions">
@@ -920,7 +974,8 @@ function ReportsTab({ onOpenPlayer, onChange, live }) {
                     <span />
                   </div>
                 ) : (
-                  <div className="report-actions">
+                  <div className="report-actions has-reply">
+                    {r.user_id && <button onClick={() => openReply(r)}>{r.reply ? 'Responder otra vez' : 'Responder'}</button>}
                     <button onClick={() => toggle(r)}>{r.status === 'nuevo' ? 'Resuelto' : 'Reabrir'}</button>
                     <button onClick={() => toTask(r)}>Pasar a tarea</button>
                     <button className="is-danger" onClick={() => setDeleting(r.id)}>

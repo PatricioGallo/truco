@@ -2524,3 +2524,14 @@ html.is-installed { touch-action: pan-x pan-y; }
 a.minia-sign { font-weight: 400; display: flex; align-items: center; justify-content: center; gap: 6px; width: fit-content; margin: 18px auto 0; font-size: 0.72rem; letter-spacing: 0.04em; color: var(--text-dim); opacity: 0.7; text-decoration: none; }
 a.minia-sign:hover { opacity: 1; }
 .minia-sign img { border-radius: 4px; }
+
+/* Responder reportes (Administración) y "Te respondimos" (jugador) */
+.report-actions.has-reply { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.report-reply { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: rgb(201 162 75 / 0.12); box-shadow: inset 3px 0 0 var(--brass); }
+.report-reply p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.report-reply-form { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.report-reply-form textarea { width: 100%; resize: vertical; font: inherit; }
+.report-reply-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.reply-list li { text-align: left; }
+.reply-question { font-style: italic; overflow-wrap: anywhere; }
+.reply-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1rem; }

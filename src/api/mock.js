@@ -778,6 +778,23 @@ export async function setReportStatus(id, status) {
   save(d)
   return r
 }
+export async function replyReport(id, reply) {
+  const d = db()
+  const r = (d.reports ?? []).find((x) => x.id === id)
+  if (!r) throw new Error('Ese reporte ya no existe.')
+  if (!reply.trim()) throw new Error('Escribí la respuesta.')
+  Object.assign(r, { reply: reply.trim(), replied_at: new Date().toISOString(), reply_seen_at: null, status: 'resuelto' })
+  save(d)
+  return { ...r }
+}
+export async function myReportReplies() {
+  return (db().reports ?? []).filter((r) => r.user_id === session() && r.reply && !r.reply_seen_at)
+}
+export async function markReportRepliesSeen(ids) {
+  const d = db()
+  for (const r of d.reports ?? []) if (ids.includes(r.id)) r.reply_seen_at = new Date().toISOString()
+  save(d)
+}
 export async function deleteReport(id) {
   const d = db()
   d.reports = (d.reports ?? []).filter((r) => r.id !== id)
