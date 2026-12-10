@@ -112,10 +112,18 @@ function BuyDialog({ s, item, category, cost, balance, busy, error, done, onConf
   )
 }
 
+// Lo último que mostró la tienda: al volver aparece al instante y se actualiza por detrás
+let shopCache = { userId: null }
+const cacheFor = (userId) => (shopCache.userId === userId ? shopCache : null)
+const remember = (userId, data) => {
+  shopCache = { ...(shopCache.userId === userId ? shopCache : { userId }), ...data }
+}
+
 export default function Shop({ profile, onBack, onCollection }) {
-  const [shop, setShop] = useState(null) // [{ kind, item_id, price, sale_price }]
-  const [offer, setOffer] = useState(null) // oferta del día
-  const [items, setItems] = useState([]) // lo que ya tenés
+  const cached = cacheFor(profile.id)
+  const [shop, setShop] = useState(cached?.shop ?? null) // [{ kind, item_id, price, sale_price }]
+  const [offer, setOffer] = useState(cached?.offer ?? null) // oferta del día
+  const [items, setItems] = useState(cached?.items ?? []) // lo que ya tenés
   const [buying, setBuying] = useState(null) // el ítem de la tienda que se está por comprar (abre la confirmación)
   const [buyError, setBuyError] = useState('')
   const [bought, setBought] = useState(false) // la compra salió: el cartel muestra "¡Listo!"
@@ -127,28 +135,36 @@ export default function Shop({ profile, onBack, onCollection }) {
   const load = () =>
     Promise.all([api.shopItems(), api.dailyOffer().catch(() => null), api.myItems().catch(() => [])])
       .then(([s, o, mine]) => {
+        remember(profile.id, { shop: s, offer: o, items: mine })
         setShop(s)
         setOffer(o)
         setItems(mine)
         setMyCollection(profile.truco_collection, mine)
       })
-      .catch((e) => setMsg({ ok: false, text: e.message }))
+      .catch((e) => !cacheFor(profile.id)?.shop && setMsg({ ok: false, text: e.message }))
   useEffect(() => {
     load()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const owns = (kind, id) => kind !== 'consumables' && items.some((i) => i.kind === kind && i.item_id === id)
-  const [stock, setStock] = useState({}) // consumibles guardados
+  const [stock, setStock] = useState(cached?.stock ?? {}) // consumibles guardados
   const loadStock = () =>
     api
       .myConsumables()
-      .then((rows) => setStock(Object.fromEntries(rows.map((r) => [r.item_id, r.qty]))))
+      .then((rows) => {
+        const st = Object.fromEntries(rows.map((r) => [r.item_id, r.qty]))
+        remember(profile.id, { stock: st })
+        setStock(st)
+      })
       .catch(() => {})
-  const [boughtToday, setBoughtToday] = useState(false) // un consumible por día
+  const [boughtToday, setBoughtToday] = useState(cached?.boughtToday ?? false) // un consumible por día
   useEffect(() => {
     api
       .consumableBoughtToday?.()
-      .then(setBoughtToday)
+      .then((v) => {
+        remember(profile.id, { boughtToday: v })
+        setBoughtToday(v)
+      })
       .catch(() => {})
   }, [])
   useEffect(() => {
@@ -177,7 +193,10 @@ export default function Shop({ profile, onBack, onCollection }) {
       const r = await api.buyItem(s.kind, s.item_id)
       setBalance(r.balance)
       addNew(profile.id, s.kind, s.item_id) // aparece como "Nuevo" en tu colección
-      if (s.kind === 'consumables') setBoughtToday(true)
+      if (s.kind === 'consumables') {
+        remember(profile.id, { boughtToday: true })
+        setBoughtToday(true)
+      }
       setBought(true)
       await Promise.all([load(), loadStock()])
     } catch (e) {
