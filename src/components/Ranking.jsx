@@ -123,7 +123,46 @@ export function RankingScreen({ profile, onBack, onOpenPlayer }) {
     }
   }, [profile.id])
 
+  // Entre amigos: vos y tus amigos, por puntos (se carga al abrir la pestaña)
+  const [friendRows, setFriendRows] = useState(null)
+  useEffect(() => {
+    if (tab !== 'friends') return
+    let alive = true
+    api
+      .friendsData(profile.id)
+      .then(async (data) => {
+        const list = [profile, ...data.friends.map((f) => f.profile)]
+        const ratings = await api.ratingsByIds(list.map((p) => p.id))
+        if (!alive) return
+        setPeople((prev) => ({ ...prev, ...Object.fromEntries(list.map((p) => [p.id, p])) }))
+        setFriendRows(
+          list
+            .map((p) => ({ user_id: p.id, points: ratings[p.id]?.points ?? 0, country: ratings[p.id]?.country ?? null }))
+            .sort((a, b) => b.points - a.points)
+        )
+      })
+      .catch(() => alive && setFriendRows((r) => r ?? []))
+    return () => {
+      alive = false
+    }
+  }, [tab, profile.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const inTop = rows?.some((r) => r.user_id === profile.id)
+  const row = (r, i) => (
+    <li key={r.user_id} className={r.user_id === profile.id ? 'is-me' : ''}>
+      <button className="rank-row" onClick={() => onOpenPlayer?.(r.user_id)}>
+        <span className="rank-pos">{i < 3 ? <Medal place={i + 1} /> : i + 1}</span>
+        <Avatar profile={people[r.user_id] ?? { username: '?' }} size={36} />
+        <span className="person-text">
+          <b>
+            {r.user_id === profile.id ? 'Vos' : people[r.user_id] ? displayName(people[r.user_id]) : 'Jugador'} {flagOf(r.country)}
+          </b>
+          <LevelBadge points={r.points} />
+        </span>
+        <span className="rank-points">{r.points}</span>
+      </button>
+    </li>
+  )
   return (
     <main className="ranking">
       <button className="back" onClick={onBack}>
@@ -134,6 +173,9 @@ export function RankingScreen({ profile, onBack, onOpenPlayer }) {
       <div className="segmented" role="tablist">
         <button role="tab" aria-selected={tab === 'ranking'} onClick={() => setTab('ranking')}>
           Posiciones
+        </button>
+        <button role="tab" aria-selected={tab === 'friends'} onClick={() => setTab('friends')}>
+          Amigos
         </button>
         <button role="tab" aria-selected={tab === 'levels'} onClick={() => setTab('levels')}>
           Niveles
@@ -153,28 +195,21 @@ export function RankingScreen({ profile, onBack, onOpenPlayer }) {
             </li>
           ))}
         </ol>
+      ) : tab === 'friends' ? (
+        friendRows === null ? (
+          <p className="muted">Cargando…</p>
+        ) : friendRows.length <= 1 ? (
+          <p className="muted">Todavía no tenés amigos agregados. Buscalos en Online → Amigos y compará tus puntos con los de ellos.</p>
+        ) : (
+          <ol className="ranking-list">{friendRows.map(row)}</ol>
+        )
       ) : rows === null ? (
         <p className="muted">Cargando…</p>
       ) : rows.length === 0 ? (
         <p className="muted">Todavía nadie jugó mesas públicas. ¡Sé el primero!</p>
       ) : (
         <ol className="ranking-list">
-          {rows.map((r, i) => (
-            <li key={r.user_id} className={r.user_id === profile.id ? 'is-me' : ''}>
-              <button className="rank-row" onClick={() => onOpenPlayer?.(r.user_id)}>
-                <span className="rank-pos">{i < 3 ? <Medal place={i + 1} /> : i + 1}</span>
-                <Avatar profile={people[r.user_id] ?? { username: '?' }} size={36} />
-                <span className="person-text">
-                  <b>
-                    {r.user_id === profile.id ? 'Vos' : people[r.user_id] ? displayName(people[r.user_id]) : 'Jugador'}{' '}
-                    {flagOf(r.country)}
-                  </b>
-                  <LevelBadge points={r.points} />
-                </span>
-                <span className="rank-points">{r.points}</span>
-              </button>
-            </li>
-          ))}
+          {rows.map(row)}
           {!inTop && me?.pos && (
             <li className="is-me">
               <button className="rank-row" onClick={() => onOpenPlayer?.(profile.id)}>
